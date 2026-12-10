@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { WeaponKind } from '../data/weapons';
+import { FxKit, type FxReq } from './three/fx';
 
 export interface Look {
   gender: 'm' | 'f';
@@ -18,6 +19,7 @@ interface Props {
   ko: [boolean, boolean];
   speed: number;
   anchors: [HTMLDivElement | null, HTMLDivElement | null];
+  fxQueue: { current: FxReq[] };
   onFail: () => void;
 }
 
@@ -103,21 +105,32 @@ function buildFighter(look: Look, grad: THREE.Texture): Rig {
       part(new THREE.CapsuleGeometry(0.1, 0.5, 4, 8), robe, arm, 0, -0.32, 0);
       part(new THREE.SphereGeometry(0.09, 8, 6), SKIN, arm, 0, -0.7, 0);
     }
-    // 병기
-    const w = look.weapon;
-    const steel = '#c9ccd1', wood = '#6b4a2b';
-    const hand = new THREE.Group();
-    hand.position.set(0, -0.7, 0);
-    armR.add(hand);
-    const blade = (len: number, wid: number) => { const b = part(new THREE.BoxGeometry(wid, len, 0.03), steel, hand, 0, -len / 2 - 0.1, 0.05, 1.04); part(new THREE.BoxGeometry(0.22, 0.04, 0.08), '#8a6d2b', hand, 0, -0.08, 0.05); return b; };
-    if (w === 'sword' || w === 'dualsword' || w === 'dagger') blade(w === 'dagger' ? 0.4 : 1.0, 0.07);
-    else if (w === 'greatsword' || w === 'blade' || w === 'glaive') blade(w === 'greatsword' ? 1.3 : 0.95, 0.16);
-    else if (w === 'spear' || w === 'staff') {
-      const pole = part(new THREE.CylinderGeometry(0.035, 0.035, 2.4, 6), wood, hand, 0, -0.3, 0.05);
-      pole.rotation.x = Math.PI / 2.2;
-      if (w === 'spear') part(new THREE.ConeGeometry(0.07, 0.3, 6), steel, pole, 0, 1.3, 0);
-    } else if (w === 'fan') part(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 12, 1, false, 0, Math.PI * 0.8), '#efe3c4', hand, 0, -0.1, 0.1);
-    if (w === 'dualsword') { const h2 = new THREE.Group(); h2.position.set(0, -0.7, 0); armL.add(h2); part(new THREE.BoxGeometry(0.07, 1.0, 0.03), steel, h2, 0, -0.6, 0.05); }
+    // 병기: 장착한 종류대로 손에 쥔다 (팔을 앞으로 들면 날이 앞을 향한다)
+    const steel = '#d4d8de', wood = '#6b4a2b', gold = '#a8832b';
+    const grip = (arm: THREE.Group) => { const h = new THREE.Group(); h.position.set(0, -0.72, 0.02); h.rotation.x = -1.25; arm.add(h); return h; };
+    const blade = (h: THREE.Group, len: number, wid: number, curve = 0) => {
+      part(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 6), wood, h, 0, 0.02, 0); // 손잡이
+      part(new THREE.BoxGeometry(wid + 0.14, 0.04, 0.08), gold, h, 0, -0.1, 0); // 코등이
+      const b = part(new THREE.BoxGeometry(wid, len, 0.025), steel, h, curve * 0.5, -len / 2 - 0.12, 0, 1.05);
+      b.rotation.z = curve;
+      return b;
+    };
+    const pole = (h: THREE.Group, len: number) => part(new THREE.CylinderGeometry(0.032, 0.032, len, 8), wood, h, 0, -len * 0.2, 0);
+    switch (look.weapon) {
+      case 'sword': blade(grip(armR), 1.0, 0.06); break;
+      case 'dualsword': blade(grip(armR), 0.85, 0.055); blade(grip(armL), 0.85, 0.055); break;
+      case 'greatsword': blade(grip(armR), 1.4, 0.17); break;
+      case 'blade': blade(grip(armR), 0.95, 0.13, 0.08); break;
+      case 'dagger': blade(grip(armR), 0.38, 0.06); break;
+      case 'glaive': { const h = grip(armR); const p2 = pole(h, 2.2); part(new THREE.BoxGeometry(0.2, 0.6, 0.025), steel, p2, 0.08, -1.3, 0, 1.05); break; }
+      case 'spear': { const h = grip(armR); const p2 = pole(h, 2.4); part(new THREE.ConeGeometry(0.07, 0.34, 8), steel, p2, 0, -1.36, 0).rotation.x = Math.PI; part(new THREE.ConeGeometry(0.09, 0.18, 8), '#b0302a', p2, 0, -1.12, 0); break; }
+      case 'staff': pole(grip(armR), 2.1); break;
+      case 'tonfa': for (const arm of [armL, armR]) { const t = part(new THREE.BoxGeometry(0.06, 0.06, 0.6), wood, arm, 0, -0.62, 0.12); t.rotation.x = 0.1; } break;
+      case 'gauntlet': for (const arm of [armL, armR]) part(new THREE.BoxGeometry(0.22, 0.24, 0.22), '#8d8f94', arm, 0, -0.68, 0); break;
+      case 'fan': { const h = grip(armR); const f = part(new THREE.CylinderGeometry(0.4, 0.4, 0.02, 16, 1, false, -Math.PI * 0.4, Math.PI * 0.8), '#efe3c4', h, 0, -0.1, 0); f.rotation.z = Math.PI / 2; break; }
+      case 'whip': { const h = grip(armR); const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, -0.5, 0.1), new THREE.Vector3(-0.15, -1.0, 0.25), new THREE.Vector3(0.1, -1.5, 0.1)]); part(new THREE.TubeGeometry(curve, 24, 0.022, 6), '#4a3322', h); break; }
+      case 'shield': { const sh = part(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), '#7a5a3a', armL, 0, -0.5, 0.2); sh.rotation.x = Math.PI / 2; part(new THREE.SphereGeometry(0.07, 8, 6), gold, sh, 0, 0.05, 0); break; }
+    }
     height = look.hat ? 2.45 : 2.35;
   }
   // 기 모으기 고리
@@ -139,7 +152,30 @@ function mountains(scene: THREE.Scene) {
   }
 }
 
-export default function Stage3D({ looks, anim, ko, speed, anchors, onFail }: Props) {
+type Style = 'slash' | 'thrust' | 'punch' | 'palm' | 'throw';
+/** 무공 계열(없으면 병기)에 맞는 몸놀림 */
+function styleOf(family: FxReq['family'], weapon: WeaponKind | null): Style {
+  if (family === 'sword' || family === 'blade') return 'slash';
+  if (family === 'spear') return 'thrust';
+  if (family === 'fist') return 'punch';
+  if (family === 'palm') return 'palm';
+  if (family === 'hidden' || family === 'item' || family === 'poison') return 'throw';
+  if (weapon === 'spear' || weapon === 'glaive') return 'thrust';
+  if (weapon && !['gauntlet', 'tonfa', 'shield'].includes(weapon)) return 'slash';
+  return 'punch';
+}
+// 팔 자세 [오른팔 x, 오른팔 z, 왼팔 x, 왼팔 z, 몸 숙임]: 준비 → 들어올림 → 내지름
+const POSE: Record<Style, [number[], number[]]> = {
+  slash: [[-2.9, 0.5, -0.6, -0.2, -0.15], [-0.7, -0.6, -0.3, -0.2, 0.25]],
+  thrust: [[-1.0, 0.2, -1.0, -0.3, -0.1], [-1.6, 0, -1.4, -0.1, 0.35]],
+  punch: [[-1.2, 0.3, -1.4, -0.4, 0], [-1.65, -0.1, -0.4, -0.2, 0.3]],
+  palm: [[-0.9, 0.5, -0.9, -0.5, -0.1], [-1.6, -0.25, -1.6, 0.25, 0.3]],
+  throw: [[-3.0, 0.3, -0.3, -0.2, -0.1], [-1.2, -0.3, -0.3, -0.2, 0.2]],
+};
+const IDLE = [-0.35, 0.15, -0.25, -0.15, 0];
+const lerpPose = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k);
+
+export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFail }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const live = useRef({ anim, ko, speed, anchors });
   live.current = { anim, ko, speed, anchors };
@@ -196,14 +232,26 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, onFail }: Pro
     ro.observe(el);
     resize();
 
+    const kit = new FxKit(scene, cam);
+    const styles: Style[] = [styleOf('fist', looks[0].weapon), styleOf('fist', looks[1].weapon)];
+    const chest = (i: number) => rigs[i].root.position.clone().setY(looks[i].beast ? 0.8 : 1.35);
+    const camBase = new THREE.Vector3();
     const started: [string, number][] = [['', 0], ['', 0]];
     const v = new THREE.Vector3();
     let raf = 0;
     const clock = new THREE.Clock();
     const loop = () => {
       raf = requestAnimationFrame(loop);
-      const now = clock.getElapsedTime();
+      const rawDt = clock.getDelta();
+      const now = clock.elapsedTime;
       const { anim, ko, speed, anchors } = live.current;
+      const dt = Math.min(0.05, rawDt) * speed;
+      // 새 공격 → 몸놀림을 정하고 이펙트를 띄운다 (맞는 순간은 내딛기 0.18초 뒤)
+      for (const q of fxQueue.current.splice(0)) {
+        styles[q.side] = styleOf(q.family, looks[q.side].weapon);
+        kit.play(q, POS[q.side].clone().setY(looks[q.side].beast ? 0.8 : 1.35).addScaledVector(dirTo(q.side), 0.6), chest(1 - q.side), 0.18);
+      }
+      kit.tick(dt);
       rigs.forEach((r, i) => {
         if (started[i][0] !== anim[i]) started[i] = [anim[i], now];
         const a = anim[i], t = (now - started[i][1]) * speed;
@@ -227,10 +275,16 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, onFail }: Pro
         r.body.position.y = ko[i] ? 0 : Math.sin(now * 2.4 + i * 2) * 0.03;
         r.body.scale.y = sq;
         // 팔: 평소엔 늘어뜨리고, 공격 때 휘두르고, 막을 때 앞으로 모은다
-        r.armR.rotation.x = -0.35 - swing * 2.2 - guard * 1.3 + Math.sin(now * 2.4) * 0.05;
-        r.armR.rotation.z = 0.15 + swing * 0.4;
-        r.armL.rotation.x = -0.25 - guard * 1.3 - swing * 0.6;
-        r.armL.rotation.z = -0.15;
+        let pose = IDLE;
+        if (swing > 0 || a.startsWith('lunge')) {
+          const [wind, strike] = POSE[styles[i]];
+          pose = k < 0.3 ? lerpPose(IDLE, wind, k / 0.3) : k < 0.5 ? lerpPose(wind, strike, (k - 0.3) / 0.2) : lerpPose(strike, IDLE, (k - 0.5) / 0.5);
+        }
+        r.armR.rotation.x = pose[0] - guard * 1.3 + Math.sin(now * 2.4) * 0.05;
+        r.armR.rotation.z = pose[1];
+        r.armL.rotation.x = pose[2] - guard * 1.3;
+        r.armL.rotation.z = pose[3];
+        r.body.rotation.x += pose[4];
         if (a === 'charge') r.root.position.x += Math.sin(now * 60) * 0.02;
         const red = a.startsWith('hurt') && glow > 0;
         for (const m of r.mats) m.emissive.set(red ? '#c0281c' : glow > 0 ? '#e0b040' : '#000000').multiplyScalar(red ? 0.8 : glow);
@@ -248,11 +302,14 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, onFail }: Pro
           anc.style.left = `${fx}px`; anc.style.top = `${hy}px`; anc.style.height = `${h}px`; anc.style.width = `${h * 0.6}px`;
         }
       });
+      if (kit.shake > 0) { camBase.copy(cam.position); cam.position.x += (Math.random() - 0.5) * 0.12 * kit.shake; cam.position.y += (Math.random() - 0.5) * 0.12 * kit.shake; }
       renderer.render(scene, cam);
+      if (kit.shake > 0) cam.position.copy(camBase);
     };
     loop();
     return () => {
       cancelAnimationFrame(raf);
+      kit.clear();
       ro.disconnect();
       scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); } });
       grad.dispose();

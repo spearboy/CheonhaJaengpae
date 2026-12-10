@@ -1,18 +1,20 @@
-// 전투 화면: 자동 재생, '개입'을 누르면 수동 전투(공격·아이템·회피·방어)
+// 전투 화면: 기본은 수동 전투(공격·아이템·회피·방어), 버튼 하나로 자동 전투로 바꾼다
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BATTLE_ITEMS, type Battle, type BattleEvent, type BattleResult } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
 import { startBattle } from '../core/game';
 import { battleLines, repOf, seedOf, ultimateShout } from '../core/dialogue';
-import { SECT, monthOf } from '../core/rules';
+import { ART, SECT, monthOf } from '../core/rules';
 import type { Fighter, Person } from '../core/types';
 import { asset } from './assets';
 import type { Look } from './Stage3D';
+import type { FxReq } from './three/fx';
 import { GROUP_COLOR, Bar, Modal, personRealm, sectName, weaponLabel } from './common';
 import { getGame } from './store';
 import { isMuted, setMuted, sfx } from './sfx';
 
 const Stage3D = lazy(() => import('./Stage3D'));
+const ART_BY_NAME = new Map(Object.values(ART).map((a) => [a.name, a]));
 
 export interface BattleRequest {
   enemy: Person;
@@ -33,7 +35,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [b] = useState<Battle>(() => startBattle(g, req.enemy, req.self));
   const [lines] = useState(() => battleLines(req.enemy, g.player, repOf(g.player, g.world.top10.includes('player'), monthOf(g.world.day)), g.world.top10, seedOf(req.enemy.id + g.world.day)));
   const [, setTick] = useState(0);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(() => req.allowManual !== false && g.settings.battleMode !== 'auto');
   const [awaiting, setAwaiting] = useState(false);
   const [menu, setMenu] = useState<Menu>('root');
   const [speed, setSpeed] = useState(1);
@@ -45,6 +47,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [mute, setMute] = useState(isMuted());
   const [use3d, setUse3d] = useState(true);
+  const fxQueue = useRef<FxReq[]>([]);
   const anchors = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
   const [looks] = useState<[Look, Look]>(() => [lookOf(g.player, g.player.gender), lookOf(req.enemy, seedOf(req.enemy.id) % 3 === 0 ? 'f' : 'm')]);
   const logRef = useRef<HTMLDivElement>(null);
@@ -79,6 +82,9 @@ export function BattleView({ req }: { req: BattleRequest }) {
     const d = (ult ? 1000 : 0) + (dot ? 0 : 180); // 비기는 외침이 먼저, 내딛고 나서 맞는다
     if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(1250, () => setCutin(null)); move(e.side, 'charge', 0, 1000); }
     if (!dot) move(e.side, ult ? 'lunge big' : 'lunge', d - 180, 420);
+    const art = ART_BY_NAME.get(e.art);
+    const family: FxReq['family'] = dot ? 'poison' : e.tier === 'item' ? 'item' : art?.family ?? 'fist';
+    later(dot ? d : d - 180, () => fxQueue.current.push({ side: e.side, family, natures: art?.natures ?? (e.art === '주작의 불꽃' ? ['yang'] : []), tier: e.tier, miss: e.miss, crit: e.crit }));
     if (e.miss) move(foe, 'dodge', d - 40, 420);
     else if (e.dmg > 0) move(foe, e.crit || ult ? 'hurt big' : 'hurt', d, 420);
     if (e.miss) { pop(foe, e.note?.includes('피함') ? '회피' : '빗나감', 'miss', d); later(d, () => sfx.miss()); return; }
@@ -152,7 +158,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
         <div className="stage" style={{ ['--spd' as string]: speed, backgroundImage: bg ? `url(${bg})` : undefined }}>
           {use3d && (
             <Suspense fallback={null}>
-              <Stage3D looks={looks} anim={anim} speed={speed} anchors={anchors.current} onFail={() => setUse3d(false)}
+              <Stage3D looks={looks} anim={anim} speed={speed} anchors={anchors.current} fxQueue={fxQueue} onFail={() => setUse3d(false)}
                 ko={[finished && !cutin && b.winner !== 0, finished && !cutin && b.winner !== 1]} />
             </Suspense>
           )}
@@ -216,7 +222,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
               {[1, 2, 4].map((v) => <button key={v} className={speed === v ? 'on' : ''} onClick={() => setSpeed(v)}>×{v}</button>)}
             </div>
             <div className="row">
-              {req.allowManual !== false && <button className={`btn sm ${manual ? 'seal' : 'ghost'}`} onClick={() => setManual(!manual)}>{manual ? '수동 전투 중' : '개입'}</button>}
+              {req.allowManual !== false && <button className="btn sm ghost" onClick={() => setManual(!manual)}>{manual ? '자동 전투로' : '수동 전투로'}</button>}
               <button className="btn sm ghost" onClick={skip}>결과 보기</button>
             </div>
           </div>

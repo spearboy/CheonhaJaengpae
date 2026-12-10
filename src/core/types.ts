@@ -287,7 +287,7 @@ export interface GameState {
   world: World;
   notices: Notice[];
   log: { month: number; text: string }[];
-  settings: { speed: number; paused: boolean; autosave?: boolean };
+  settings: { speed: number; paused: boolean; autosave?: boolean; battleMode?: 'manual' | 'auto' }; // 전투 기본: 수동(기본값) 또는 자동
   playMs: number;
   lastBattle?: { title: string; out: import('./game').FightOutcome } | null;
 }

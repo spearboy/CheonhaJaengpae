@@ -53,6 +53,19 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
       {page === 'main' && (
         <div className="stack">
           <div className="section">
+            <h3>전투</h3>
+            <div className="card between">
+              <div>
+                <div>전투 기본 방식</div>
+                <div className="muted small">전투 중에도 버튼 하나로 바꿀 수 있다</div>
+              </div>
+              <div className="seg" style={{ flex: 'none' }}>
+                <button className={g.settings.battleMode !== 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); saveNow(); }}>수동</button>
+                <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); saveNow(); }}>자동</button>
+              </div>
+            </div>
+          </div>
+          <div className="section">
             <h3>저장</h3>
             <div className="card between">
               <div>
@@ -259,7 +272,7 @@ function SystemGuide() {
         <p>숙련도 0~100. 입문 85% 위력에서 극성 100%로. 비전은 절정부터 대성, 화경부터 극성까지, 핵심 상위는 절정부터 극성까지 익힐 수 있다.</p>
       </>)}
       {sec('전투', <>
-        <p>기본은 자동 전투. 전투 화면에서 '개입'을 누르면 내 차례마다 공격·아이템·회피·방어를 고른다.</p>
+        <p>기본은 수동 전투. 내 차례마다 공격·아이템·회피·방어를 고른다. 전투 화면의 '자동 전투로' 버튼이나 설정의 '전투 기본 방식'으로 자동 전투로 바꿀 수 있다.</p>
         <p>생명력 = 체력×3 + 내공×1.5. 공격력 = 무공 위력 × (주 능력치×0.8 + 보조×0.2) × 초식 위력. 피해 감소 = (체력×0.3+내공×0.7) ÷ (그 값+500), 최대 75%.</p>
         <p>초식: 위력 0.85~1.0배, 명중 92~100%. 절초: 1.25~1.4배, 명중 78~86%, 쓰고 나면 두 차례 쉰다. 비기: 숙련도에 따라 1.15~1.65배, 명중 70%, 한 전투에 한 번.</p>
         <p>회피 자세는 민첩에 비례해 다음 공격을 피할 확률을, 방어 자세는 체력·내공에 비례해 다음 피해를 줄인다.</p>
