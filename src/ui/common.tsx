@@ -3,10 +3,10 @@ import { GRADE_NAMES, LEGEND, WEAPON_TYPES } from '../data/weapons';
 import { ART, SECT, gradeLabel, masteryName, realmName } from '../core/rules';
 import type { Person, Weapon } from '../core/types';
 
-export function Modal({ children, kind, onClose, wide }: { children: ReactNode; kind?: string; onClose?: () => void; wide?: boolean }) {
+export function Modal({ children, kind, onClose, wide, full }: { children: ReactNode; kind?: string; onClose?: () => void; wide?: boolean; full?: boolean }) {
   return (
-    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
-      <div className={`modal ${kind ?? ''}`} style={wide ? { maxWidth: 680 } : undefined} role="dialog" aria-modal="true">{children}</div>
+    <div className={`overlay ${full ? 'full' : ''}`} onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
+      <div className={`modal ${kind ?? ''} ${full ? 'full' : ''}`} style={wide ? { maxWidth: 680 } : undefined} role="dialog" aria-modal="true">{children}</div>
     </div>
   );
 }

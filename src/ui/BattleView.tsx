@@ -121,7 +121,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const portrait = (p: Person, side: 0 | 1) => (side === 1 && p.role === 'beast' ? null : asset(side === 0 ? 'portrait-player' : `portrait-${p.sectId ? 'sect' : 'wanderer'}`));
 
   return (
-    <Modal kind={req.lethal ? 'bad' : 'event'} wide>
+    <Modal kind={req.lethal ? 'bad' : 'event'} full>
       <div className={`battle ${shake}`}>
         <div className="between">
           <h2>{req.title}</h2>

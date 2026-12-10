@@ -241,3 +241,15 @@ table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
 kbd { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; opacity: 0.6; margin-left: 2px; }
 .bar > i { transition: width 0.4s cubic-bezier(0.3, 0.9, 0.4, 1); }
 @media (prefers-reduced-motion: reduce) { .battle.shake-s, .battle.shake-l, .fighter.hit .portrait { animation: none; } .pop { animation-duration: 0.01s; } }
+
+/* 전투는 전체 화면 */
+.overlay.full { padding: 0; }
+.modal.full { max-width: none; max-height: none; height: 100%; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; display: flex; flex-direction: column; padding: 16px max(16px, calc((100% - 900px) / 2)); }
+.modal.full .battle { flex: 1; min-height: 0; }
+.modal.full .blog { flex: 1; height: auto; min-height: 120px; }
+.modal.full .fighters { padding: 12px 0; }
+.modal.full .fighter .portrait { width: clamp(84px, 22vw, 150px); height: clamp(84px, 22vw, 150px); }
+.modal.full .fighter .name { font-size: 1.35rem; }
+.modal.full .vs { font-size: 2.4rem; }
+.modal.full .stamp { width: 120px; height: 120px; margin: -60px 0 0 -60px; font-size: 4.6rem; }
+.modal.full .movelist { max-height: 34vh; }
