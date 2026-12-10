@@ -1,6 +1,7 @@
 // 전투 화면: 자동 재생, '개입'을 누르면 수동 전투(공격·아이템·회피·방어)
 import { useEffect, useRef, useState } from 'react';
 import { BATTLE_ITEMS, type Battle, type BattleEvent, type BattleResult } from '../core/combat';
+import type { MoveInfo } from '../core/moves';
 import { startBattle } from '../core/game';
 import { battleLines, repOf, seedOf, ultimateShout } from '../core/dialogue';
 import { monthOf } from '../core/rules';
@@ -8,6 +9,7 @@ import type { Fighter, Person } from '../core/types';
 import { asset } from './assets';
 import { Bar, Modal, personRealm, sectName, weaponLabel } from './common';
 import { getGame } from './store';
+import { isMuted, setMuted, sfx } from './sfx';
 
 export interface BattleRequest {
   enemy: Person;
@@ -19,6 +21,8 @@ export interface BattleRequest {
 }
 
 type Menu = 'root' | 'attack' | 'item';
+interface Pop { id: number; side: 0 | 1; text: string; kind: string }
+type Pick = { slot: 0 | 1; move: MoveInfo };
 
 export function BattleView({ req }: { req: BattleRequest }) {
   const g = getGame()!;
@@ -31,28 +35,65 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [menu, setMenu] = useState<Menu>('root');
   const [speed, setSpeed] = useState(1);
   const [hitSide, setHitSide] = useState<0 | 1 | null>(null);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [shake, setShake] = useState('');
+  const [cutin, setCutin] = useState<{ side: 0 | 1; move: string; art: string; shout: string } | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [mute, setMute] = useState(isMuted());
   const logRef = useRef<HTMLDivElement>(null);
+  const seen = useRef(0);
+  const popId = useRef(0);
+  const ended = useRef(false);
   const finished = b.done;
 
   const rerender = () => setTick((t) => t + 1);
-  const flash = (ev: BattleEvent | undefined) => {
-    if (ev && ev.dmg > 0) { setHitSide(ev.side === 0 ? 1 : 0); setTimeout(() => setHitSide(null), 260); }
+  const later = (ms: number, fn: () => void) => setTimeout(fn, ms / speed);
+  const pop = (side: 0 | 1, text: string, kind: string, delay = 0) => {
+    const id = ++popId.current;
+    later(delay, () => setPops((ps) => [...ps, { id, side, text, kind }]));
+    later(delay + 1100, () => setPops((ps) => ps.filter((x) => x.id !== id)));
   };
+  const quake = (k: string, delay = 0) => { later(delay, () => setShake(k)); later(delay + 400, () => setShake('')); };
+
+  // 새로 생긴 전투 기록을 연출로 바꾼다 (렌더 뒤에 실행)
+  const play = (e: BattleEvent) => {
+    const foe = (e.side === 0 ? 1 : 0) as 0 | 1;
+    if (e.tier === 'stance') { pop(e.side, e.art, 'info'); sfx.block(); return; }
+    if (e.dmg < 0) { pop(e.side, `+${-e.dmg}`, 'heal'); sfx.heal(); return; }
+    if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); return; }
+    const ult = e.tier === 'ultimate';
+    const d = ult ? 1000 : 0; // 비기는 외침이 먼저
+    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(1250, () => setCutin(null)); }
+    if (e.miss) { pop(foe, e.note?.includes('피함') ? '회피' : '빗나감', 'miss', d); later(d, () => sfx.miss()); return; }
+    if (e.dmg === 0) { if (e.note) pop(foe, e.note, 'info', d); return; }
+    const heavy = !!e.crit || e.tier === 'finisher' || ult;
+    later(d, () => {
+      setHitSide(foe); setTimeout(() => setHitSide(null), 300);
+      if (e.note === '막아냄') sfx.block();
+      if (e.crit) sfx.crit(); else sfx.hit(heavy);
+    });
+    pop(foe, `${e.crit ? '치명 ' : ''}${e.dmg}`, ult ? 'ult' : e.crit ? 'crit' : e.tier === 'finisher' ? 'fin' : 'dmg', d);
+    if (e.note && e.note !== '막아냄' && e.note !== '전력') pop(foe, e.note, 'info', d + 150);
+    if (heavy) quake(ult || e.crit ? 'shake-l' : 'shake-s', d);
+  };
+  useEffect(() => {
+    while (seen.current < b.events.length) play(b.events[seen.current++]);
+    if (b.done && !ended.current) { ended.current = true; later(cutin ? 1300 : 300, () => sfx.end(b.winner === 0)); }
+  });
 
   // 한 수 진행
   const step = () => {
-    if (b.done || awaiting) return;
+    if (b.done || awaiting || cutin) return;
     const i = b.next();
     if (i === null) { rerender(); return; }
     if (i === 0 && manual) { setAwaiting(true); setMenu('root'); rerender(); return; }
     const { action, allout } = b.auto(i);
     b.act(i, action, allout);
-    flash(b.events[b.events.length - 1]);
     rerender();
   };
 
   useEffect(() => {
-    if (finished || awaiting) return;
+    if (finished || awaiting || cutin) return;
     const t = setTimeout(step, 750 / speed);
     return () => clearTimeout(t);
   });
@@ -60,8 +101,8 @@ export function BattleView({ req }: { req: BattleRequest }) {
 
   const doManual = (fn: () => void) => {
     fn();
-    flash(b.events[b.events.length - 1]);
     setAwaiting(false);
+    setPick(null);
     setMenu('root');
     rerender();
   };
@@ -69,6 +110,8 @@ export function BattleView({ req }: { req: BattleRequest }) {
     setManual(false);
     if (awaiting) { const { action } = b.auto(0); b.act(0, action); setAwaiting(false); }
     while (!b.done) { const i = b.next(); if (i === null) break; const { action, allout } = b.auto(i); b.act(i, action, allout); }
+    seen.current = b.events.length; // 넘긴 수는 연출하지 않는다
+    setCutin(null);
     rerender();
   };
 
@@ -79,10 +122,13 @@ export function BattleView({ req }: { req: BattleRequest }) {
 
   return (
     <Modal kind={req.lethal ? 'bad' : 'event'} wide>
-      <div className="battle">
+      <div className={`battle ${shake}`}>
         <div className="between">
           <h2>{req.title}</h2>
-          {req.lethal && <span className="seal-mark">생사결</span>}
+          <span className="row">
+            {req.lethal && <span className="seal-mark">생사결</span>}
+            <button className="btn sm ghost" aria-label={mute ? '소리 켜기' : '소리 끄기'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? '🔇' : '🔊'}</button>
+          </span>
         </div>
         <div className="fighters">
           {([0, 1] as const).map((side) => {
@@ -90,7 +136,11 @@ export function BattleView({ req }: { req: BattleRequest }) {
             const img = portrait(p, side);
             return (
               <div key={side} className={`fighter ${hitSide === side ? 'hit' : ''}`} style={{ order: side === 0 ? 0 : 2 }}>
-                <div className="portrait" style={{ backgroundImage: img ? `url(${img})` : undefined }} />
+                <div className="portrait" style={{ backgroundImage: img ? `url(${img})` : undefined }}>
+                  {!img && <span className="beast">獸</span>}
+                  {hitSide === side && <svg className="slash" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 88 Q 50 52 94 8" /></svg>}
+                </div>
+                {pops.filter((x) => x.side === side).map((x) => <span key={x.id} className={`pop ${x.kind}`}>{x.text}</span>)}
                 <div className="name">{p.name}</div>
                 <div className="muted small">{sectName(p.sectId)} · {personRealm(p)}</div>
                 <div className="muted small">{weaponLabel(p.weapon)}</div>
@@ -100,6 +150,14 @@ export function BattleView({ req }: { req: BattleRequest }) {
             );
           })}
           <div className="vs" style={{ order: 1 }}>對</div>
+          {cutin && (
+            <div className={`cutin ${cutin.side === 0 ? 'me' : 'foe'}`} role="status">
+              <div className="cutin-who">{name(cutin.side)} · {cutin.art}</div>
+              <div className="cutin-move">{cutin.move}</div>
+              <div className="cutin-shout">“{cutin.shout}”</div>
+            </div>
+          )}
+          {finished && !cutin && <div className={`stamp ${b.winner === 0 ? 'win' : 'lose'}`}>{b.winner === 0 ? '勝' : '敗'}</div>}
         </div>
 
         <div className="card" style={{ marginBottom: 0 }}>
@@ -117,8 +175,10 @@ export function BattleView({ req }: { req: BattleRequest }) {
             <h3 style={{ textAlign: 'center', color: b.winner === 0 ? 'var(--jade)' : 'var(--seal)' }}>{b.winner === 0 ? '승리' : req.lethal ? '패배… 목숨이 다했다' : '패배'}</h3>
             <button className="btn block" onClick={() => req.onDone(b.result())}>확인</button>
           </div>
+        ) : awaiting && pick ? (
+          <FocusBar tier={pick.move.tier} onDone={(focus) => { sfx.focus(focus); doManual(() => b.act(0, { type: 'attack', slot: pick.slot, move: pick.move, focus })); }} />
         ) : awaiting ? (
-          <ManualMenu b={b} menu={menu} setMenu={setMenu} doManual={doManual} />
+          <ManualMenu b={b} menu={menu} setMenu={setMenu} doManual={doManual} onPick={setPick} />
         ) : (
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <div className="seg" style={{ flex: 'none' }}>
@@ -151,8 +211,64 @@ function LogLine({ e, name }: { e: BattleEvent; name: (s: 0 | 1) => string }) {
   return <div className={cls}>{text}</div>;
 }
 
-function ManualMenu({ b, menu, setMenu, doManual }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void }) {
+/** 기세 판정: 움직이는 표식이 금빛 칸에 들어올 때 누르면 위력·명중이 오른다 */
+function FocusBar({ tier, onDone }: { tier: MoveInfo['tier']; onDone: (f: 0 | 1 | 2) => void }) {
+  const [zone] = useState(() => 0.25 + Math.random() * 0.5);
+  const [result, setResult] = useState<0 | 1 | 2 | null>(null);
+  const mark = useRef<HTMLDivElement>(null);
+  const pos = useRef(0);
+  const period = tier === 'ultimate' ? 700 : tier === 'finisher' ? 850 : 1000;
+  const perfect = tier === 'ultimate' ? 0.035 : 0.05, good = 0.12;
+  const done = useRef(false);
+  const press = () => {
+    if (done.current) return;
+    done.current = true;
+    const dist = Math.abs(pos.current - zone);
+    const f: 0 | 1 | 2 = dist <= perfect ? 2 : dist <= good ? 1 : 0;
+    setResult(f);
+    setTimeout(() => onDone(f), 450);
+  };
+  useEffect(() => {
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const ph = ((t - t0) / period) % 2;
+      pos.current = ph < 1 ? ph : 2 - ph;
+      if (mark.current) mark.current.style.left = `${pos.current * 100}%`;
+      if (t - t0 > period * 6) press(); // 망설이면 그냥 나간다
+      else if (!done.current) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const key = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); press(); } };
+    window.addEventListener('keydown', key);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="stack">
+      <div className="between"><b>기세를 모은다</b><span className="muted small">금빛 칸에서 누르기 (스페이스)</span></div>
+      <button className="focusbar" onClick={press} aria-label="기세 판정">
+        <span className="zone good" style={{ left: `${(zone - good) * 100}%`, width: `${good * 200}%` }} />
+        <span className="zone perfect" style={{ left: `${(zone - perfect) * 100}%`, width: `${perfect * 200}%` }} />
+        <div className="mark" ref={mark} />
+      </button>
+      <div className={`focus-result r${result ?? ''}`}>{result === 2 ? '기세 완벽! 위력 +15% · 명중 +15%' : result === 1 ? '기세 좋음 · 위력 +6% · 명중 +6%' : result === 0 ? '기세가 흩어졌다' : '\u00a0'}</div>
+    </div>
+  );
+}
+
+function ManualMenu({ b, menu, setMenu, doManual, onPick }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void }) {
   const items = Object.entries(b.S[0].items).filter(([, n]) => n > 0);
+  useEffect(() => {
+    if (menu !== 'root') return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === '1') setMenu('attack');
+      else if (e.key === '2') setMenu('item');
+      else if (e.key === '3') doManual(() => b.act(0, { type: 'evade' }));
+      else if (e.key === '4') doManual(() => b.act(0, { type: 'defend' }));
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
   if (menu === 'attack') {
     const opts = b.options(0);
     return (
@@ -163,7 +279,7 @@ function ManualMenu({ b, menu, setMenu, doManual }: { b: Battle; menu: Menu; set
             <div key={o.slot} className="stack" style={{ gap: 3 }}>
               <div className="muted small">{o.art.name}</div>
               {o.moves.map((m) => (
-                <button key={m.name} className="movebtn" disabled={!m.ready} onClick={() => doManual(() => b.act(0, { type: 'attack', slot: o.slot, move: m }))}>
+                <button key={m.name} className="movebtn" disabled={!m.ready} onClick={() => onPick({ slot: o.slot, move: m })}>
                   <span className="move-name">{m.name}</span>
                   <span className={`tag ${m.tier}`}>{m.tier === 'move' ? '초식' : m.tier === 'finisher' ? '절초' : '비기'}</span>
                   <span className="small">위력 {m.power.toFixed(2)}×</span>
@@ -173,7 +289,7 @@ function ManualMenu({ b, menu, setMenu, doManual }: { b: Battle; menu: Menu; set
             </div>
           ))}
         </div>
-        <p className="muted small">절초는 쓰고 나면 두 차례 쉬어야 하고, 비기는 한 전투에 한 번뿐이다.</p>
+        <p className="muted small">초식을 고르면 기세 판정이 나온다. 절초는 쓰고 나면 두 차례 쉬어야 하고, 비기는 한 전투에 한 번뿐이다.</p>
       </div>
     );
   }
@@ -193,10 +309,10 @@ function ManualMenu({ b, menu, setMenu, doManual }: { b: Battle; menu: Menu; set
     <div className="stack">
       <b>내 차례</b>
       <div className="actions4">
-        <button className="btn" onClick={() => setMenu('attack')}>공격</button>
-        <button className="btn ghost" onClick={() => setMenu('item')}>아이템{items.length ? ` (${items.reduce((s, [, n]) => s + n, 0)})` : ''}</button>
-        <button className="btn ghost" title="민첩에 비례해 다음 공격을 피할 확률이 오른다" onClick={() => doManual(() => b.act(0, { type: 'evade' }))}>회피 {Math.round(b.stanceValue(0, 'evade'))}%</button>
-        <button className="btn ghost" title="체력·내공에 비례해 다음 공격의 피해를 줄인다" onClick={() => doManual(() => b.act(0, { type: 'defend' }))}>방어 −{Math.round(b.stanceValue(0, 'defend'))}%</button>
+        <button className="btn" onClick={() => setMenu('attack')}>공격 <kbd>1</kbd></button>
+        <button className="btn ghost" onClick={() => setMenu('item')}>아이템{items.length ? ` (${items.reduce((s, [, n]) => s + n, 0)})` : ''} <kbd>2</kbd></button>
+        <button className="btn ghost" title="민첩에 비례해 다음 공격을 피할 확률이 오른다" onClick={() => doManual(() => b.act(0, { type: 'evade' }))}>회피 {Math.round(b.stanceValue(0, 'evade'))}% <kbd>3</kbd></button>
+        <button className="btn ghost" title="체력·내공에 비례해 다음 공격의 피해를 줄인다" onClick={() => doManual(() => b.act(0, { type: 'defend' }))}>방어 −{Math.round(b.stanceValue(0, 'defend'))}% <kbd>4</kbd></button>
       </div>
     </div>
   );

@@ -139,7 +139,7 @@ export const BATTLE_ITEMS: Record<string, { name: string; desc: string }> = {
 };
 
 export type Action =
-  | { type: 'attack'; slot: 0 | 1; move: MoveInfo }
+  | { type: 'attack'; slot: 0 | 1; move: MoveInfo; focus?: 0 | 1 | 2 } // focus: 수동 전투 타이밍 판정 (0 실패, 1 좋음, 2 완벽)
   | { type: 'item'; id: string }
   | { type: 'evade' }
   | { type: 'defend' }
@@ -353,8 +353,10 @@ export class Battle {
     if (m.tier === 'ultimate') me.ultUsed[a.slot] = true;
     if (m.tier === 'finisher') me.cooldown[m.name] = 2;
     if (m.tier === 'move') me.moveIdx[a.slot]++;
-    let power = slot.atk * m.power * (allout ? 1.25 : 1);
-    this.hit(i, power, m.acc, slot.art.name, allout ? '전력' : undefined, { move: m.name, tier: m.tier });
+    const focus = a.focus ?? 0;
+    let power = slot.atk * m.power * (allout ? 1.25 : 1) * [1, 1.06, 1.15][focus];
+    const acc = Math.min(1, m.acc + [0, 0.06, 0.15][focus]);
+    this.hit(i, power, acc, slot.art.name, allout ? '전력' : focus === 2 ? '기세 완벽' : focus === 1 ? '기세' : undefined, { move: m.name, tier: m.tier });
     const l = me.d.legend?.effect;
     if (l?.type === 'double' && foe.hp > 0 && this.rng.chance(l.chance)) {
       const ms = moveStats(slot.art, slot.mastery).filter((x) => x.tier === 'move');
