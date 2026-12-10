@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look } from './three/figure';
-import { ATTACK, CHARGE, Cloth, PoseSpring, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
+import { ATTACK, CHARGE, Cloth, PoseSpring, effFamily, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
 
 export type { Look };
 
@@ -116,7 +116,7 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         const hits = (m?.hits ?? [A.hit]).map((h) => h * A.dur);
         const main = hits.pop()!;
         const from = POS[q.side].clone().setY(looks[q.side].beast ? 0.85 : 1.4).addScaledVector(dirTo(q.side), big ? 2.0 : 1.2);
-        kit.play(q, from, chest(1 - q.side), main, hits);
+        kit.play({ ...q, family: effFamily(q.family, looks[q.side].weapon) }, from, chest(1 - q.side), main, hits);
       }
       kit.tick(dt);
       ghostT -= dt;

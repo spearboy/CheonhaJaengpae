@@ -7,7 +7,7 @@ import type { MoveInfo } from '../core/moves';
 import { sfx } from './sfx';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look, type Rig } from './three/figure';
-import { CHARGE, COMBOS, Cloth, PoseSpring, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
+import { CHARGE, COMBOS, Cloth, PoseSpring, effFamily, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
 interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
@@ -190,13 +190,13 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       const j = (1 - i) as 0 | 1;
       const d = toFoe(i);
       const dist = d.length();
-      const reach = reachOf(act.skill.family, act.big);
+      const reach = reachOf(effFamily(act.skill.family, looks[i].weapon), act.big);
       const ang = facing(i).angleTo(d.clone().normalize());
       const inRange = dist <= reach && ang < (act.big ? 1.2 : 0.9) && Math.abs(A[i].pos.y - A[j].pos.y) < 1.6;
       const from = A[i].pos.clone().setY(1.4), to = A[j].pos.clone().setY(1.4);
       if (!inRange) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
       if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); } return; }
-      const q: FxReq = { side: i, family: act.skill.family, natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
+      const q: FxReq = { side: i, family: effFamily(act.skill.family, looks[i].weapon), natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
       const heavy = act.big || act.step === 2;
       if (heavy) q.tier = act.big ? 'ultimate' : 'finisher';
       if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[j].hurt = Math.max(A[j].hurt, 0.12); sfx.hit(false); return; }
@@ -237,7 +237,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       const me = A[1], you = A[0];
       ai.think -= dt; ai.cd -= dt;
       const d = toFoe(1), dist = d.length();
-      const want = reachOf(basicsFoe()[0]?.family ?? 'fist', false) * 0.85;
+      const want = reachOf(effFamily(basicsFoe()[0]?.family ?? 'fist', looks[1].weapon), false) * 0.85;
       // 플레이어가 공격을 시작하면 경지·회피만큼 피하거나 막는다
       if (you.act && you.act.t < 0.05 && dist < 4 && !me.act) {
         const r = Math.random();

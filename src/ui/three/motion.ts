@@ -110,8 +110,20 @@ export const ULT: Record<string, Motion> = {
   palm: { keys: [START, K(0.4, { sLx: 0.5, sLo: 0.6, eL: -1.2, sRx: 0.5, sRo: 0.6, eR: -1.2, hL: -0.9, kL: 1.2, hR: 0.4, kR: 1.0, lean: -0.15, twist: -0.3 }, -0.3), K(B, { sLx: -1.5, eL: 0, sRx: -1.5, eR: 0, sLo: 0, sRo: 0, ...LUNGE_LEGS, lean: 0.45, twist: 0 }, 1.0), K(0.85, { sLx: -1.45, sRx: -1.45, ...LUNGE_LEGS, lean: 0.4 }, 0.9), BACK], hits: [B] }, // 기를 모아 쌍장
 };
 
+/** 손에 쥔 병기가 있으면 그 병기로 친다: 동작·이펙트의 계열을 병기에 맞춘다 (암기·독은 그대로 던진다) */
+export function effFamily(family: FxReq['family'], weapon: WeaponKind | null): FxReq['family'] {
+  if (family === 'hidden' || family === 'poison' || family === 'item') return family;
+  switch (weapon) {
+    case 'sword': case 'dualsword': case 'dagger': case 'fan': case 'whip': return 'sword';
+    case 'greatsword': case 'blade': return 'blade';
+    case 'spear': case 'glaive': case 'staff': return 'spear';
+    default: return family; // 맨손·권갑·곤·방패는 무공 계열대로
+  }
+}
+
 /** 무공 계열(없으면 병기)에 맞는 몸놀림 */
 export function styleOf(family: FxReq['family'], weapon: WeaponKind | null): Style {
+  family = effFamily(family, weapon);
   if (family === 'sword' || family === 'blade') return 'slash';
   if (family === 'spear') return 'thrust';
   if (family === 'fist') return 'punch';
@@ -125,6 +137,7 @@ const hashStr = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)
 
 /** 초식마다 정해진 동작: 같은 초식은 늘 같은 몸놀림, 절초는 큰 동작 쪽, 비기는 계열 전용 */
 export function motionOf(q: FxReq, weapon: WeaponKind | null): Motion {
+  q = { ...q, family: effFamily(q.family, weapon) };
   const style = styleOf(q.family, weapon);
   if (q.tier === 'ultimate') {
     const fam = q.family === 'sword' || q.family === 'blade' || q.family === 'spear' || q.family === 'fist' || q.family === 'palm' ? q.family
@@ -184,6 +197,7 @@ export function animateTiger(r: Rig, a: string, k: number, now: number, i: numbe
 /** 무공 계열과 병기로 정하는 싸움 갈래 */
 export type Kind = 'sword' | 'blade' | 'dual' | 'spear' | 'staff' | 'fist' | 'palm' | 'hidden';
 export function kindOf(family: FxReq['family'], weapon: WeaponKind | null): Kind {
+  family = effFamily(family, weapon);
   if (family === 'sword') return weapon === 'dualsword' ? 'dual' : 'sword';
   if (family === 'blade') return 'blade';
   if (family === 'spear') return weapon === 'staff' ? 'staff' : 'spear';
