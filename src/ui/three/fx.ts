@@ -9,6 +9,7 @@ export interface FxReq {
   tier?: string;
   miss?: boolean;
   crit?: boolean;
+  move?: string; // 초식 이름 (동작 고르기)
 }
 
 /** 이펙트 하나: 매 프레임 update가 false를 돌려주면 치운다 */
@@ -24,10 +25,79 @@ export const fxColor = (n: Nature[]) => new THREE.Color(NATURE_COLOR.find(([k]) 
 const glowMat = (c: THREE.Color, opacity = 1) =>
   new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
 
+let soft: THREE.Texture | null = null;
+/** 가장자리가 부드럽게 사라지는 둥근 입자 */
+function softTex() {
+  if (soft) return soft;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  soft = new THREE.CanvasTexture(c);
+  return soft;
+}
+let splat: THREE.Texture | null = null;
+/** 먹물 자국: 가운데 덩어리 + 흩어진 방울 */
+function splatTex() {
+  if (splat) return splat;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#000';
+  const blob = (cx: number, cy: number, r: number) => { x.beginPath(); for (let a = 0; a <= 24; a++) { const t = (a / 24) * Math.PI * 2, rr = r * (0.75 + Math.random() * 0.4); x.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr); } x.fill(); };
+  blob(64, 64, 26);
+  for (let i = 0; i < 22; i++) { const t = Math.random() * Math.PI * 2, d = 28 + Math.random() * 30; blob(64 + Math.cos(t) * d, 64 + Math.sin(t) * d, 2 + Math.random() * 6); }
+  splat = new THREE.CanvasTexture(c);
+  return splat;
+}
+const INK_C = new THREE.Color('#1a1410');
+
+/** 무기 끝이 지나간 자리를 따라 그리는 궤적 리본 */
+export class Trail {
+  private n = 16;
+  private pts: THREE.Vector3[] = [];
+  mesh: THREE.Mesh;
+  private pos: Float32Array; private col: Float32Array;
+  color = new THREE.Color('#ffffff');
+  constructor(scene: THREE.Scene) {
+    const g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(this.n * 2 * 3);
+    this.col = new Float32Array(this.n * 2 * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
+    const idx: number[] = [];
+    for (let i = 0; i < this.n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+  }
+  /** active일 때 새 점을 쌓고, 아니면 끝으로 모아 사라지게 한다 */
+  update(tip: THREE.Vector3, base: THREE.Vector3, active: boolean) {
+    if (active) { this.pts.unshift(tip.clone(), base.clone()); }
+    else if (this.pts.length) { this.pts.splice(-2, 2); }
+    if (this.pts.length > this.n * 2) this.pts.length = this.n * 2;
+    const m = this.pts.length / 2;
+    for (let i = 0; i < this.n; i++) {
+      const j = Math.min(i, Math.max(0, m - 1));
+      const a = this.pts[j * 2] ?? tip, b = this.pts[j * 2 + 1] ?? base;
+      this.pos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6);
+      const al = m ? Math.max(0, 1 - i / m) * 0.85 : 0;
+      this.col.set([this.color.r, this.color.g, this.color.b, al, this.color.r, this.color.g, this.color.b, al * 0.15], i * 8);
+    }
+    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
 /** 이펙트를 만드는 도구 상자: 장면·카메라와 시간 배율을 안다 */
 export class FxKit {
   list: Fx[] = [];
   shake = 0;
+  stop = 0; // 타격 순간 잠깐 멈춤(초)
+  private timers: { t: number; fn: () => void }[] = [];
+  later(t: number, fn: () => void) { this.timers.push({ t, fn }); }
   scene: THREE.Scene;
   cam: THREE.Camera;
   constructor(scene: THREE.Scene, cam: THREE.Camera) { this.scene = scene; this.cam = cam; }
@@ -53,6 +123,7 @@ export class FxKit {
   }
 
   tick(dt: number) {
+    this.timers = this.timers.filter((x) => { x.t -= dt; if (x.t <= 0) { x.fn(); return false; } return true; });
     this.list = this.list.filter((f) => { const alive = f.update(dt); if (!alive) f.dispose(); return alive; });
     this.shake = Math.max(0, this.shake - dt * 3);
   }
@@ -192,9 +263,77 @@ export class FxKit {
     this.add(m, 0.5, (k, o) => { o.scale.setScalar(0.3 + k * 2.6 * size); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - k); }, delay);
   }
 
+  /** 부드러운 기운 입자가 퍼진다 */
+  qi(at: THREE.Vector3, c: THREE.Color, n = 24, spread = 1, delay = 0, life = 0.7) {
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3), vel: THREE.Vector3[] = [];
+    for (let i = 0; i < n; i++) { vel.push(new THREE.Vector3().randomDirection().multiplyScalar((0.6 + Math.random()) * spread)); pos.set([at.x, at.y, at.z], i * 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: c, size: 0.35 * spread, map: softTex(), transparent: true, depthWrite: false }));
+    let last = 0;
+    this.add(p, life, (k) => {
+      const dt = (k - last) * life; last = k;
+      for (let i = 0; i < n; i++) { pos[i * 3] += vel[i].x * dt; pos[i * 3 + 1] += vel[i].y * dt + 0.3 * dt; pos[i * 3 + 2] += vel[i].z * dt; vel[i].multiplyScalar(0.94); }
+      g.attributes.position.needsUpdate = true;
+      (p.material as THREE.PointsMaterial).opacity = 0.9 * (1 - k);
+    }, delay);
+  }
+
+  /** 먹물이 튄다: 방울이 떨어져 땅에 자국을 남긴다 */
+  ink(at: THREE.Vector3, dir: THREE.Vector3, n = 22, power = 1, delay = 0) {
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3), vel: THREE.Vector3[] = [];
+    for (let i = 0; i < n; i++) {
+      vel.push(dir.clone().multiplyScalar(2 + Math.random() * 2).add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3)).multiplyScalar(power));
+      pos.set([at.x, at.y, at.z], i * 3);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ color: INK_C, size: 0.13, map: softTex(), transparent: true, depthWrite: false, alphaTest: 0.05 }));
+    let last = 0;
+    this.add(p, 0.7, (k) => {
+      const dt = (k - last) * 0.7; last = k;
+      for (let i = 0; i < n; i++) {
+        if (pos[i * 3 + 1] <= 0.03) continue;
+        vel[i].y -= 9 * dt;
+        pos[i * 3] += vel[i].x * dt; pos[i * 3 + 1] = Math.max(0.03, pos[i * 3 + 1] + vel[i].y * dt); pos[i * 3 + 2] += vel[i].z * dt;
+      }
+      g.attributes.position.needsUpdate = true;
+      (p.material as THREE.PointsMaterial).opacity = k < 0.7 ? 1 : (1 - k) / 0.3;
+    }, delay);
+    this.decal(at.clone().addScaledVector(dir, 0.6).setY(0.025), 0.9 * power, delay + 0.25);
+  }
+
+  /** 땅에 번지는 먹 자국 (천천히 옅어진다) */
+  decal(at: THREE.Vector3, size = 1, delay = 0) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6 * size, 1.6 * size), new THREE.MeshBasicMaterial({ color: INK_C, alphaMap: splatTex(), transparent: true, opacity: 0.55, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = Math.random() * Math.PI * 2;
+    m.position.copy(at);
+    this.add(m, 2.6, (k, o) => { o.scale.setScalar(0.6 + Math.min(1, k * 6) * 0.4); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.55 * (k < 0.6 ? 1 : (1 - k) / 0.4); }, delay);
+  }
+
+  /** 발밑에서 이는 흙먼지 */
+  dust(at: THREE.Vector3, size = 1, delay = 0) {
+    this.qi(at.clone().setY(0.15), new THREE.Color('#b9a98a'), 14, 0.9 * size, delay, 0.6);
+  }
+
+  /** 타격 순간: 화면 멈춤·흔들림 */
+  private impactAt(t: number, stop: number, shake: number) {
+    this.later(t, () => { this.stop = Math.max(this.stop, stop); this.shake = Math.max(this.shake, shake); });
+  }
+
   /** 공격 하나를 계열·성질에 맞는 이펙트로 바꾼다. from/to는 공격자·상대의 가슴 위치 */
-  play(r: FxReq, from: THREE.Vector3, to: THREE.Vector3, impact: number) {
+  play(r: FxReq, from: THREE.Vector3, to: THREE.Vector3, impact: number, extraHits: number[] = []) {
     const c = fxColor(r.natures);
+    const dir = to.clone().sub(from).setY(0).normalize();
+    // 연타의 앞선 타격들: 작은 불티·먹물·충격
+    if (!r.miss) for (const t of extraHits) {
+      this.sparks(to, c, 14, 0.8, t);
+      this.ink(to, dir, 8, 0.6, t);
+      if (r.family === 'sword' || r.family === 'blade') this.slash(to, c, 0.8, t);
+      else this.ring(to, c, 0.6, t, 0.35);
+      this.impactAt(t, 0.035, 0.3);
+    }
     const big = r.tier === 'ultimate', fin = r.tier === 'finisher';
     const hitAt = r.miss ? to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.4, (Math.random() - 0.5) * 1.5)) : to;
     const size = big ? 1.8 : fin ? 1.35 : 1;
@@ -234,9 +373,12 @@ export class FxKit {
         this.ring(to, c, size, impact);
     }
     if (big) { this.pillar(from.clone().setY(0), c, 1.1); this.blast(to, c, 1.2, impact + 0.05); }
+    this.dust(from.clone().addScaledVector(dir, -0.3), big ? 1.4 : 0.8, Math.max(0, impact - 0.15));
     if (!r.miss) {
       this.sparks(to, r.crit ? new THREE.Color('#d01818') : c, r.crit || big ? 60 : 30, r.crit || big ? 1.5 : 1, impact);
-      if (r.crit || big || fin) this.shake = Math.max(this.shake, big ? 1 : 0.6);
+      this.qi(to, c, big ? 40 : 18, big ? 1.6 : 0.9, impact);
+      this.ink(to, dir, big ? 40 : r.crit || fin ? 28 : 16, big ? 1.4 : 1, impact);
+      this.impactAt(impact, big ? 0.16 : r.crit || fin ? 0.09 : 0.05, big ? 1 : r.crit || fin ? 0.6 : 0.25);
     }
   }
 }

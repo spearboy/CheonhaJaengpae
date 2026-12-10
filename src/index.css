@@ -228,7 +228,7 @@ table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .battle.shake-s { animation: bshake 0.3s; }
 .battle.shake-l { animation: bshake 0.4s 2; }
 @keyframes bshake { 20% { transform: translate(-5px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, -1px); } 80% { transform: translate(3px, 1px); } }
-.cutin { position: absolute; left: -16px; right: -16px; top: 50%; transform: translateY(-50%); z-index: 5; padding: 14px 16px; text-align: center; background: linear-gradient(90deg, transparent, rgba(20, 12, 6, 0.92) 15%, rgba(20, 12, 6, 0.92) 85%, transparent); color: #f3ead8; animation: cutin 1.25s ease-out forwards; pointer-events: none; }
+.cutin { position: absolute; left: -16px; right: -16px; top: 50%; transform: translateY(-50%); z-index: 5; padding: 14px 16px; text-align: center; background: linear-gradient(90deg, transparent, rgba(20, 12, 6, 0.92) 15%, rgba(20, 12, 6, 0.92) 85%, transparent); color: #f3ead8; animation: cutin 0.9s ease-out forwards; pointer-events: none; }
 .cutin.foe { background: linear-gradient(90deg, transparent, rgba(110, 20, 14, 0.93) 15%, rgba(110, 20, 14, 0.93) 85%, transparent); }
 .cutin-who { font-size: 0.8rem; opacity: 0.8; letter-spacing: 0.1em; }
 .cutin-move { font-family: 'Song Myung', serif; font-size: clamp(1.8rem, 8vw, 2.8rem); letter-spacing: 0.15em; animation: brush 0.6s ease-out; }

@@ -53,6 +53,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [looks] = useState<[Look, Look]>(() => [lookOf(g.player, g.player.gender), lookOf(req.enemy, seedOf(req.enemy.id) % 3 === 0 ? 'f' : 'm')]);
   const logRef = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
+  const busy = useRef(0); // 연출이 끝나는 시각: 그 전에는 다음 수를 두지 않는다
   const popId = useRef(0);
   const ended = useRef(false);
   const finished = b.done;
@@ -80,12 +81,15 @@ export function BattleView({ req }: { req: BattleRequest }) {
     if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); move(e.side, 'glow', 0, 700); return; }
     const ult = e.tier === 'ultimate';
     const dot = !e.tier && (e.art === '독' || e.art === '주작의 불꽃'); // 독·화상은 몸을 움직이지 않는다
-    const d = (ult ? 1000 : 0) + (dot ? 0 : 180); // 비기는 외침이 먼저, 내딛고 나서 맞는다
-    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(1250, () => setCutin(null)); move(e.side, 'charge', 0, 1000); }
-    if (!dot) move(e.side, ult ? 'lunge big' : 'lunge', d - 180, 420);
+    // 비기: 외침·기 모으기 0.9초 → 0.8초짜리 큰 동작, 0.5초째에 맞는다. 보통: 0.42초 동작, 0.18초째에 맞는다
+    const lead = ult ? 500 : 180;
+    const d = (ult ? 900 : 0) + (dot ? 0 : lead);
+    busy.current = Math.max(busy.current, performance.now() + (d + (ult ? 450 : 250)) / speed);
+    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(900, () => setCutin(null)); move(e.side, 'charge', 0, 900); }
+    if (!dot) move(e.side, ult ? 'lunge big' : 'lunge', d - lead, ult ? 800 : 420);
     const art = ART_BY_NAME.get(e.art);
     const family: FxReq['family'] = dot ? 'poison' : e.tier === 'item' ? 'item' : art?.family ?? 'fist';
-    later(dot ? d : d - 180, () => fxQueue.current.push({ side: e.side, family, natures: art?.natures ?? (e.art === '주작의 불꽃' ? ['yang'] : []), tier: e.tier, miss: e.miss, crit: e.crit }));
+    later(dot ? d : d - lead, () => fxQueue.current.push({ side: e.side, family, natures: art?.natures ?? (e.art === '주작의 불꽃' ? ['yang'] : []), tier: e.tier, miss: e.miss, crit: e.crit, move: e.move }));
     if (e.miss) move(foe, 'dodge', d - 40, 420);
     else if (e.dmg > 0) move(foe, e.crit || ult ? 'hurt big' : 'hurt', d, 420);
     if (e.miss) { pop(foe, e.note?.includes('피함') ? '회피' : '빗나감', 'miss', d); later(d, () => sfx.miss()); return; }
@@ -118,7 +122,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
 
   useEffect(() => {
     if (finished || awaiting || cutin) return;
-    const t = setTimeout(step, 750 / speed);
+    const t = setTimeout(step, Math.max(750 / speed, busy.current - performance.now()));
     return () => clearTimeout(t);
   });
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); });
