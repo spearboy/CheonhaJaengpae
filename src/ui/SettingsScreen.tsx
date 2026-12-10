@@ -1,4 +1,5 @@
 // 설정: 저장, 캐릭터 선택으로 돌아가기, 도감, 시스템 설명
+import { canAction } from './BattleView';
 import { useRef, useState } from 'react';
 import { GRADE_MULT, GRADE_NAMES, GRADE_PRICE, LEGENDS, WEAPON_TYPES } from '../data/weapons';
 import { REGION, REGIONS } from '../data/world';
@@ -59,8 +60,9 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
               <span className="icon-badge"><Icon name="swords" size={20} /></span>
               <div className="set-label">전투 기본<Hint>전투 중에도 버튼 하나로 바꿀 수 있다</Hint></div>
               <div className="seg" style={{ flex: 'none' }}>
-                <button className={g.settings.battleMode !== 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); saveNow(); }}>수동</button>
+                <button className={g.settings.battleMode !== 'auto' && g.settings.battleMode !== 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); saveNow(); }}>턴제</button>
                 <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); saveNow(); }}>자동</button>
+                {canAction() && <button className={g.settings.battleMode === 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'action'; refresh(); saveNow(); }}>액션</button>}
               </div>
             </div>
             <div className="set-row">

@@ -15,6 +15,9 @@ import { getGame } from './store';
 import { isMuted, setMuted, sfx } from './sfx';
 
 const Stage3D = lazy(() => import('./Stage3D'));
+const ActionBattle = lazy(() => import('./ActionBattle'));
+/** 액션 전투는 마우스가 있는 넓은 화면에서만 */
+export const canAction = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
 const ART_BY_NAME = new Map(Object.values(ART).map((a) => [a.name, a]));
 
 export interface BattleRequest {
@@ -37,6 +40,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [lines] = useState(() => battleLines(req.enemy, g.player, repOf(g.player, g.world.top10.includes('player'), monthOf(g.world.day)), g.world.top10, seedOf(req.enemy.id + g.world.day)));
   const [, setTick] = useState(0);
   const [manual, setManual] = useState(() => req.allowManual !== false && g.settings.battleMode !== 'auto');
+  const [action, setAction] = useState(() => req.allowManual !== false && g.settings.battleMode === 'action' && canAction());
   const [awaiting, setAwaiting] = useState(false);
   const [menu, setMenu] = useState<Menu>('root');
   const [speed, setSpeed] = useState(1);
@@ -105,6 +109,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
     if (heavy) quake(ult || e.crit ? 'shake-l' : 'shake-s', d);
   };
   useEffect(() => {
+    if (action) seen.current = b.events.length; // 액션 전투는 스스로 연출한다
     while (seen.current < b.events.length) play(b.events[seen.current++]);
     if (b.done && !ended.current) { ended.current = true; later(cutin ? 1300 : 300, () => sfx.end(b.winner === 0)); }
   });
@@ -121,7 +126,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   };
 
   useEffect(() => {
-    if (finished || awaiting || cutin) return;
+    if (finished || awaiting || cutin || action) return;
     const t = setTimeout(step, Math.max(750 / speed, busy.current - performance.now()));
     return () => clearTimeout(t);
   });
@@ -157,6 +162,13 @@ export function BattleView({ req }: { req: BattleRequest }) {
 
   return (
     <Modal kind={req.lethal ? 'bad' : 'event'} full>
+      {action && !finished && (
+        <Suspense fallback={<div className="action" />}>
+          <ActionBattle b={b} looks={looks} names={[me.name, foe.name]}
+            onEnd={() => { seen.current = b.events.length; setAction(false); rerender(); }}
+            onTurnMode={() => { seen.current = b.events.length; setAction(false); setManual(true); rerender(); }} />
+        </Suspense>
+      )}
       <div className={`battle ${shake} ${awaiting ? 'choosing' : ''}`}>
         <div className="between">
           <h2>{req.title}</h2>
@@ -226,13 +238,14 @@ export function BattleView({ req }: { req: BattleRequest }) {
         ) : awaiting && pick ? (
           <FocusBar tier={pick.move.tier} onDone={(focus) => { sfx.focus(focus); doManual(() => b.act(0, { type: 'attack', slot: pick.slot, move: pick.move, focus })); }} />
         ) : awaiting ? (
-          <ManualMenu b={b} menu={menu} setMenu={setMenu} doManual={doManual} onPick={setPick} onAuto={toAuto} />
+          <ManualMenu b={b} menu={menu} setMenu={setMenu} doManual={doManual} onPick={setPick} onAuto={toAuto} onAction={req.allowManual !== false && canAction() ? () => { setAwaiting(false); setAction(true); } : undefined} />
         ) : (
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <div className="seg" style={{ flex: 'none' }}>
               {[1, 2, 4].map((v) => <button key={v} className={speed === v ? 'on' : ''} onClick={() => setSpeed(v)}>×{v}</button>)}
             </div>
             <div className="row">
+              {req.allowManual !== false && canAction() && <button className="btn sm ghost" onClick={() => setAction(true)}>액션 전투로</button>}
               {req.allowManual !== false && <button className="btn sm ghost" onClick={() => setManual(!manual)}>{manual ? '자동 전투로' : '수동 전투로'}</button>}
               <button className="btn sm ghost" onClick={skip}>결과 보기</button>
             </div>
@@ -305,7 +318,7 @@ function FocusBar({ tier, onDone }: { tier: MoveInfo['tier']; onDone: (f: 0 | 1 
   );
 }
 
-function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void }) {
+function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void; onAction?: () => void }) {
   const items = Object.entries(b.S[0].items).filter(([, n]) => n > 0);
   const [artIdx, setArtIdx] = useState(0);
   useEffect(() => {
@@ -367,7 +380,7 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto }: { b: Battle;
   }
   return (
     <div className="stack">
-      <div className="between"><b>내 차례</b><button className="btn sm ghost" onClick={onAuto}>자동 전투로</button></div>
+      <div className="between"><b>내 차례</b><span className="row">{onAction && <button className="btn sm ghost" onClick={onAction}>액션 전투로</button>}<button className="btn sm ghost" onClick={onAuto}>자동 전투로</button></span></div>
       <div className="actions4">
         <button className="btn" onClick={() => setMenu('attack')}>공격 <kbd>1</kbd></button>
         <button className="btn ghost" onClick={() => setMenu('item')}>아이템{items.length ? ` (${items.reduce((s, [, n]) => s + n, 0)})` : ''} <kbd>2</kbd></button>

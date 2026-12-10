@@ -1,0 +1,418 @@
+// 액션 전투 (데스크톱 전용): 내 인물을 직접 조종한다. 피해 계산은 턴제와 같은 Battle 객체를 쓴다.
+// 조작: 마우스 시점, 왼클릭 공격, 오른클릭 방어, Shift 대시, Space 점프, WASD 이동, 1~4 스킬 장전 → 왼클릭으로 발동
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import type { Battle, BattleEvent } from '../core/combat';
+import type { MoveInfo } from '../core/moves';
+import { sfx } from './sfx';
+import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
+import { buildFigure, toonGradient, type Look, type Rig } from './three/figure';
+import { CHARGE, GUARD, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion, type Pose } from './three/motion';
+
+interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures'] }
+interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean }
+interface Actor {
+  pos: THREE.Vector3; vy: number; yaw: number; act: Act | null;
+  dash: number; dashCd: number; hurt: number; dodge: number; block: boolean; walk: number; moving: number;
+  cd: Record<string, number>; // 절초 쿨타임(초)
+}
+
+const ARENA = 9;
+const GRAV = 16;
+
+/** 공격 사거리: 계열·병기에 따라 */
+function reachOf(family: FxReq['family'], big: boolean) {
+  const base = family === 'spear' ? 2.7 : family === 'sword' || family === 'blade' ? 2.3 : family === 'hidden' || family === 'item' || family === 'poison' ? 7 : family === 'palm' ? 2.6 : 1.9;
+  return base + (big ? 1.2 : 0);
+}
+
+export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
+  b: Battle; looks: [Look, Look]; names: [string, string]; onEnd: () => void; onTurnMode: () => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const [locked, setLocked] = useState(false);
+  const startRef = useRef<() => void>(() => {});
+  const [hud, setHud] = useState({ hp: [b.S[0].hp, b.S[1].hp], loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, banner: '' as string });
+  const [pops, setPops] = useState<{ id: number; x: number; y: number; text: string; kind: string }[]>([]);
+  // 스킬 1~4: 절초·비기 (없으면 두 번째 무공의 초식)
+  const [skills] = useState<Skill[]>(() => {
+    const opts = b.options(0);
+    const all = opts.flatMap((o) => o.moves.map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures })));
+    const special = all.filter((s) => s.move.tier !== 'move');
+    const extra = all.filter((s) => s.move.tier === 'move' && s.slot === 1);
+    return [...special, ...extra].slice(0, 4);
+  });
+  const basics = (() => {
+    const o = b.options(0)[0];
+    return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures })) : [];
+  })();
+
+  useEffect(() => {
+    const el = host.current!;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onTurnMode(); return; }
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(renderer.domElement);
+    const canvas = renderer.domElement;
+    const scene = new THREE.Scene();
+    const sky = '#ebe2cd';
+    scene.background = new THREE.Color(sky);
+    scene.fog = new THREE.Fog(sky, 14, 40);
+    const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
+    scene.add(new THREE.HemisphereLight('#fff8ea', '#8a7a60', 1.5));
+    const sun = new THREE.DirectionalLight('#fff4e0', 1.6);
+    sun.position.set(-5, 10, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 30 });
+    scene.add(sun);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(50, 64), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA - 0.08, ARENA, 96), new THREE.MeshBasicMaterial({ color: '#8a7a5a', transparent: true, opacity: 0.6 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
+    scene.add(ring);
+    scenery(scene, 2.4);
+    const grad = toonGradient();
+    const rigs: Rig[] = looks.map((lk) => { const r = buildFigure(lk, grad); scene.add(r.root); return r; });
+    const kit = new FxKit(scene, cam);
+    const trails = rigs.map(() => new Trail(scene));
+    const A: [Actor, Actor] = [0, 1].map((i) => ({
+      pos: new THREE.Vector3(i ? 2.5 : -2.5, 0, i ? -2.5 : 2.5), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {},
+    })) as [Actor, Actor];
+    A.forEach((a, i) => { const d = A[1 - i].pos.clone().sub(a.pos); a.yaw = Math.atan2(d.x, d.z); });
+
+    // 능력치 → 움직임: 속도가 빠를수록 빨리 걷고, 경지가 높을수록 반응이 빠르고 자주 친다
+    const spd = (i: 0 | 1) => Math.min(1.5, Math.max(0.75, b.S[i].d.speed / Math.max(1, b.S[0].d.speed)));
+    const stage = b.S[1].f.stage;
+    const foeSkill = Math.min(1, stage / 18 + spd(1) * 0.15); // 0~1
+    const ai = { think: 0, strafe: 1, cd: 1.2, wantBlock: 0 };
+
+    // 입력
+    const keys = new Set<string>();
+    // 카메라는 내 인물 뒤에서 적을 바라보게 시작한다
+    let yaw = Math.atan2(A[0].pos.x - A[1].pos.x, A[0].pos.z - A[1].pos.z), pitch = 0.25, clickQ = false, blocking = false, loaded = -1, paused = true, combo = 0, free = false; // free: 포인터 잠금이 안 되는 환경에서 잠금 없이 조작
+    const onKey = (e: KeyboardEvent, down: boolean) => {
+      if (e.code === 'Escape') { if (free) { paused = true; setLocked(false); keys.clear(); } return; }
+      if (down) keys.add(e.code); else keys.delete(e.code);
+      if (!down || paused) return;
+      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+      if (n >= 0 && skills[n]) { loaded = loaded === n ? -1 : n; sfx.focus(1); }
+      if (e.code === 'Space' && A[0].pos.y <= 0.001) { A[0].vy = 6.2; e.preventDefault(); }
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && A[0].dashCd <= 0) { A[0].dash = 0.28; A[0].dashCd = 1.1; A[0].dodge = 0.3; kit.dust(A[0].pos.clone(), 0.8); sfx.miss(); }
+    };
+    const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
+    const mm = (e: MouseEvent) => { if (paused) return; yaw -= e.movementX * 0.0032; pitch = Math.max(-0.2, Math.min(0.9, pitch + e.movementY * 0.0026)); };
+    const md = (e: MouseEvent) => {
+      if (paused) { canvas.requestPointerLock(); return; }
+      if (e.button === 0) clickQ = true;
+      if (e.button === 2) blocking = true;
+    };
+    const mu = (e: MouseEvent) => { if (e.button === 2) blocking = false; };
+    const lockCh = () => { paused = document.pointerLockElement !== canvas; setLocked(!paused); if (paused) { keys.clear(); blocking = false; } };
+    const lockErr = () => { free = true; paused = false; setLocked(true); };
+    startRef.current = () => { if (free) { paused = false; setLocked(true); } else canvas.requestPointerLock(); };
+    const ctx = (e: Event) => e.preventDefault();
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md); window.addEventListener('mouseup', mu);
+    document.addEventListener('pointerlockchange', lockCh); document.addEventListener('pointerlockerror', lockErr); canvas.addEventListener('contextmenu', ctx);
+
+    const resize = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(resize); ro.observe(el); resize();
+
+    let popId = 0;
+    const pop = (at: THREE.Vector3, text: string, kind: string) => {
+      const v = at.clone().setY(at.y + 2.2).project(cam);
+      const id = ++popId;
+      setPops((ps) => [...ps, { id, x: (v.x + 1) / 2 * el.clientWidth, y: (1 - v.y) / 2 * el.clientHeight, text, kind }]);
+      setTimeout(() => setPops((ps) => ps.filter((p) => p.id !== id)), 1000);
+    };
+    const facing = (i: 0 | 1) => new THREE.Vector3(Math.sin(A[i].yaw), 0, Math.cos(A[i].yaw));
+    const toFoe = (i: 0 | 1) => A[1 - i].pos.clone().sub(A[i].pos).setY(0);
+
+    /** 공격 시작 */
+    const startAttack = (i: 0 | 1, skill: Skill) => {
+      const big = skill.move.tier === 'ultimate';
+      const q: FxReq = { side: i, family: skill.family, natures: skill.natures, tier: skill.move.tier, move: skill.move.name };
+      const motion = looks[i].beast ? MOTIONS.punch[0] : motionOf(q, looks[i].weapon);
+      const base = big ? 0.8 : 0.42;
+      const dur = base / (big ? 1 : spd(i) * (i === 0 ? 1.05 : 1));
+      A[i].act = { kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big };
+      trails[i].color.copy(fxColor(skill.natures));
+      if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i]} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
+      if (skill.move.tier === 'finisher') A[i].cd[skill.move.name] = 4.5;
+    };
+
+    /** 타격 판정: 사거리·방향이 맞으면 Battle.act로 실제 피해를 계산한다 */
+    const resolve = (i: 0 | 1, act: Act, main: boolean) => {
+      const j = (1 - i) as 0 | 1;
+      const d = toFoe(i);
+      const dist = d.length();
+      const reach = reachOf(act.skill.family, act.big);
+      const ang = facing(i).angleTo(d.clone().normalize());
+      const inRange = dist <= reach && ang < (act.big ? 1.2 : 0.9) && Math.abs(A[i].pos.y - A[j].pos.y) < 1.6;
+      const from = A[i].pos.clone().setY(1.4), to = A[j].pos.clone().setY(1.4);
+      if (!inRange) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
+      if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); } return; }
+      const q: FxReq = { side: i, family: act.skill.family, natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name };
+      if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[j].hurt = Math.max(A[j].hurt, 0.12); sfx.hit(false); return; }
+      if (A[j].block) b.S[j].stance = 'defend';
+      const n0 = b.events.length;
+      b.act(i, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: i === 0 ? 1 : 0 });
+      b.S[i].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
+      const evs = b.events.slice(n0) as BattleEvent[];
+      for (const e of evs) {
+        const tgt = e.side === i ? A[j] : A[i];
+        if (e.miss) { pop(tgt.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); continue; }
+        if (e.dmg <= 0) continue;
+        kit.play({ ...q, crit: e.crit }, from, to, 0);
+        pop(tgt.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, act.big ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
+        if (e.note === '막아냄') { sfx.block(); pop(tgt.pos, '막아냄', 'info'); } else if (e.crit) sfx.crit(); else sfx.hit(act.big || act.skill.move.tier === 'finisher');
+        const hurtTime = act.big || e.crit ? 0.45 : 0.28;
+        tgt.hurt = Math.max(tgt.hurt, hurtTime);
+        if (tgt.act && !tgt.act.big) tgt.act = null; // 비기 중에는 끊기지 않는다
+        tgt.pos.addScaledVector(d.clone().normalize().multiplyScalar(e.side === i ? 1 : -1), act.big ? 1.2 : 0.45);
+      }
+      b.S[j].stance = null;
+      setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp] }));
+    };
+
+    /** 적의 생각: 다가가기·돌기·물러서기·공격·막기·피하기 */
+    const think = (dt: number) => {
+      const me = A[1], you = A[0];
+      ai.think -= dt; ai.cd -= dt;
+      const d = toFoe(1), dist = d.length();
+      const want = reachOf(basicsFoe()[0]?.family ?? 'fist', false) * 0.85;
+      // 플레이어가 공격을 시작하면 경지·회피만큼 피하거나 막는다
+      if (you.act && you.act.t < 0.05 && dist < 4 && !me.act) {
+        const r = Math.random();
+        if (r < b.S[1].d.evade / 100 * 1.4 * (0.5 + foeSkill)) { me.dash = 0.25; me.dodge = 0.3; me.yaw = Math.atan2(-d.z, -d.x) + (Math.random() - 0.5) * 2; }
+        else if (r < 0.15 + foeSkill * 0.35) ai.wantBlock = 0.5;
+      }
+      me.block = ai.wantBlock > 0; ai.wantBlock -= dt;
+      if (me.act || me.hurt > 0) return { move: new THREE.Vector3() };
+      if (ai.think <= 0) { ai.think = 0.6 + Math.random() * 0.8 - foeSkill * 0.3; ai.strafe = Math.random() < 0.5 ? -1 : 1; }
+      const dirN = d.clone().normalize();
+      const side = new THREE.Vector3(dirN.z, 0, -dirN.x).multiplyScalar(ai.strafe);
+      if (dist > want) return { move: dirN.add(side.multiplyScalar(0.3)).normalize() };
+      if (ai.cd <= 0) {
+        ai.cd = (1.5 - foeSkill * 0.9) / spd(1) + Math.random() * 0.4;
+        const { action } = b.auto(1);
+        if (action.type === 'attack') {
+          const o = b.options(1).find((x) => x.slot === action.slot) ?? b.options(1)[0];
+          startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [] });
+        } else if (action.type === 'defend') ai.wantBlock = 0.8;
+        else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } }
+        return { move: new THREE.Vector3() };
+      }
+      return { move: side.add(dirN.multiplyScalar(dist < want * 0.6 ? -0.6 : 0)).normalize().multiplyScalar(0.6) };
+    };
+    const basicsFoe = () => (b.options(1)[0]?.moves ?? []).map(() => ({ family: (b.options(1)[0]?.art.family ?? 'fist') as FxReq['family'] }));
+
+    const clock = new THREE.Clock();
+    let raf = 0, now = 0, endT = -1;
+    const v = new THREE.Vector3(), v2 = new THREE.Vector3();
+    let hudT = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const raw = Math.min(0.05, clock.getDelta());
+      const slow = kit.stop > 0 ? 0.08 : 1;
+      kit.stop = Math.max(0, kit.stop - raw);
+      const dt = (paused && endT < 0 ? 0 : raw) * slow;
+      now += dt;
+      kit.tick(dt);
+      if (!b.done && !paused) {
+        // ── 내 인물
+        const me = A[0];
+        const camF = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const camR = new THREE.Vector3(-camF.z, 0, camF.x);
+        const wish = new THREE.Vector3();
+        if (keys.has('KeyW')) wish.add(camF); if (keys.has('KeyS')) wish.sub(camF);
+        if (keys.has('KeyD')) wish.add(camR); if (keys.has('KeyA')) wish.sub(camR);
+        me.block = blocking && !me.act;
+        if (clickQ && !me.act && me.hurt <= 0) {
+          clickQ = false;
+          let sk: Skill | undefined;
+          if (loaded >= 0) {
+            const s = skills[loaded];
+            const ready = s.move.tier === 'ultimate' ? !b.S[0].ultUsed[s.slot] : !(me.cd[s.move.name] > 0);
+            if (ready) { sk = s; loaded = -1; } else { pop(me.pos, '아직 못 쓴다', 'info'); loaded = -1; }
+          }
+          sk ??= basics.length ? basics[combo++ % basics.length] : undefined;
+          if (sk) {
+            const d = toFoe(0);
+            me.yaw = d.length() < 7 && camF.angleTo(d.clone().normalize()) < 1.3 ? Math.atan2(d.x, d.z) : Math.atan2(camF.x, camF.z);
+            startAttack(0, sk);
+          }
+        } else if (clickQ && me.act) { /* 연타 입력은 버린다 */ clickQ = false; }
+        stepActor(0, wish.lengthSq() ? wish.normalize() : wish, dt, 5.2 * spd(0));
+        // ── 적
+        const { move } = think(dt);
+        stepActor(1, move, dt, 4.6 * spd(1) * (0.8 + foeSkill * 0.3));
+        // 둘이 겹치지 않게
+        const sep = A[1].pos.clone().sub(A[0].pos).setY(0);
+        if (sep.length() < 0.9) { const push = sep.normalize().multiplyScalar((0.9 - sep.length() || 0.05) / 2); A[1].pos.add(push); A[0].pos.sub(push); }
+        if (b.done) { endT = now; }
+      }
+      if (endT >= 0 && now - endT > 1.4) { endT = -2; onEnd(); }
+      // ── 그리기
+      rigs.forEach((r, i) => drawActor(r, i as 0 | 1));
+      // 카메라: 내 인물 뒤
+      const me = A[0];
+      const dist = 5.2;
+      const camPos = me.pos.clone().add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * dist, 1.6 + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist));
+      if (cam.position.lengthSq() === 0) cam.position.copy(camPos);
+      cam.position.lerp(camPos, 0.35);
+      if (kit.shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.15 * kit.shake; cam.position.y += (Math.random() - 0.5) * 0.15 * kit.shake; }
+      cam.lookAt(me.pos.x, me.pos.y + 1.5, me.pos.z);
+      renderer.render(scene, cam);
+      hudT -= raw;
+      if (hudT <= 0) {
+        hudT = 0.1;
+        setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp], loaded, dashCd: A[0].dashCd, cds: skills.map((s) => s.move.tier === 'ultimate' ? (b.S[0].ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
+      }
+    };
+
+    /** 한 인물의 이동·점프·대시·공격 진행 */
+    function stepActor(i: 0 | 1, wish: THREE.Vector3, dt: number, speed: number) {
+      const a = A[i];
+      a.dashCd = Math.max(0, a.dashCd - dt); a.dodge = Math.max(0, a.dodge - dt); a.hurt = Math.max(0, a.hurt - dt);
+      for (const k of Object.keys(a.cd)) a.cd[k] = Math.max(0, a.cd[k] - dt);
+      // 공격 진행: 키프레임의 앞으로 나감(f)을 실제 이동으로 쓴다
+      if (a.act) {
+        const act = a.act;
+        const k0 = Math.min(1, act.t / act.dur);
+        act.t += dt;
+        const k1 = Math.min(1, act.t / act.dur);
+        const df = sample(act.motion, k1).f - sample(act.motion, k0).f;
+        const fwd = facing(i);
+        const d = toFoe(i);
+        const room = Math.max(0, d.length() - 0.95);
+        a.pos.addScaledVector(fwd, Math.max(-1, Math.min(room, df * 0.75)));
+        const hits = act.motion.hits;
+        while (act.hitIdx < hits.length && k1 >= hits[act.hitIdx]) { resolve(i, act, act.hitIdx === hits.length - 1); act.hitIdx++; }
+        if (k1 >= 1) a.act = null;
+        wish = new THREE.Vector3();
+      }
+      if (a.hurt > 0) wish = new THREE.Vector3();
+      const sp = speed * (a.block ? 0.4 : 1);
+      if (a.dash > 0) {
+        a.dash -= dt;
+        const dir = wish.lengthSq() ? wish : facing(i);
+        a.pos.addScaledVector(dir, 14 * dt);
+      } else a.pos.addScaledVector(wish, sp * dt);
+      a.moving = wish.lengthSq() > 0 ? Math.min(1, a.moving + dt * 6) : Math.max(0, a.moving - dt * 6);
+      if (a.moving > 0) a.walk += dt * sp * 2.2;
+      if (wish.lengthSq() && !a.act) {
+        const target = i === 0 && !a.block ? Math.atan2(wish.x, wish.z) : Math.atan2(toFoe(i).x, toFoe(i).z);
+        let dy = target - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        a.yaw += dy * Math.min(1, dt * 12);
+      } else if (!a.act && i === 1) a.yaw = Math.atan2(toFoe(1).x, toFoe(1).z);
+      // 중력·땅
+      a.vy -= GRAV * dt; a.pos.y = Math.max(0, a.pos.y + a.vy * dt); if (a.pos.y <= 0) a.vy = 0;
+      // 경기장 밖으로 못 나간다
+      const r = Math.hypot(a.pos.x, a.pos.z);
+      if (r > ARENA - 0.5) { a.pos.x *= (ARENA - 0.5) / r; a.pos.z *= (ARENA - 0.5) / r; }
+    }
+
+    function drawActor(r: Rig, i: 0 | 1) {
+      const a = A[i];
+      let pose: Pose = STANCE, up = 0, spin = 0, swinging = false;
+      const gait = Math.sin(a.walk);
+      const runPose = P({ hL: -0.7 * gait - 0.1, hR: 0.7 * gait - 0.1, kL: 0.5 + Math.max(0, gait) * 0.8, kR: 0.5 + Math.max(0, -gait) * 0.8, sLx: -0.6 + gait * 0.5, sRx: -0.6 - gait * 0.5, eL: -1.2, eR: -1.2, lean: 0.25, twist: gait * 0.15 });
+      if (a.act) {
+        const k = Math.min(1, a.act.t / a.act.dur);
+        const s = sample(a.act.motion, k);
+        pose = s.pose; up = s.up; spin = s.spin; swinging = k > 0.1 && k < 0.8;
+      } else if (a.hurt > 0) pose = mix(STANCE, HURT, Math.min(1, a.hurt * 4));
+      else if (a.dash > 0) pose = P({ lean: 0.6, sLx: 0.6, sRx: 0.6, eL: -0.2, eR: -0.2, hL: -0.9, kL: 1.2, hR: 0.6, kR: 0.4 });
+      else if (a.block) pose = GUARD;
+      else if (a.pos.y > 0.05) pose = P({ hL: -1.2, kL: 1.8, hR: -0.6, kR: 1.6, sLx: -1.8, sLo: 0.6, sRx: -1.8, sRo: 0.6, eL: -0.4, eR: -0.4 });
+      else if (a.moving > 0) pose = mix(STANCE, runPose, a.moving);
+      if (b.done && b.winner !== i) pose = CHARGE;
+      r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
+      r.root.rotation.y = a.yaw + spin;
+      if (r.beast) animateTiger(r, a.act ? 'lunge' : a.hurt > 0 ? 'hurt' : '', a.act ? Math.min(1, a.act.t / a.act.dur) : 0.5, now, i);
+      else applyPose(r, pose, Math.sin(now * 2.2 + i * 2) * 0.04);
+      r.sway.forEach((s, j) => { s.rotation.x = Math.sin(now * 3.2 + j * 1.7 + i) * 0.06 + (a.moving + (a.dash > 0 ? 1 : 0)) * 0.3 * (j % 2 ? -1 : 1) * (j < 2 ? 1 : 0.5); });
+      // 쓰러짐
+      const ko = b.done && b.winner !== i;
+      const down = ko ? Math.min(1, (now - (r.root.userData.koAt ??= now)) * 1.6) : 0;
+      if (r.beast) r.root.rotation.z = down * 1.3;
+      else if (down > 0) { r.hips.rotation.x = -down * 1.45; r.hips.position.y = r.hips.position.y * (1 - down) + 0.3 * down; }
+      else r.hips.rotation.x = 0;
+      r.root.updateMatrixWorld(true);
+      trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
+      const red = a.hurt > 0.15;
+      const glow = a.act?.big ? 0.5 : a.dodge > 0 ? 0.3 : 0;
+      for (const m of r.mats) m.emissive.set(red ? '#c0281c' : glow ? '#e0b040' : '#000000').multiplyScalar(red ? 0.6 : glow);
+      (r.aura.material as THREE.MeshBasicMaterial).opacity = a.act?.big ? 0.85 : 0;
+      r.aura.scale.setScalar(1 + ((now * 1.5) % 1) * 0.6);
+    }
+
+    loop();
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku);
+      document.removeEventListener('mousemove', mm); canvas.removeEventListener('mousedown', md); window.removeEventListener('mouseup', mu);
+      document.removeEventListener('pointerlockchange', lockCh); document.removeEventListener('pointerlockerror', lockErr);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      kit.clear(); trails.forEach((t) => t.dispose()); ro.disconnect();
+      scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); } });
+      grad.dispose(); renderer.dispose(); el.removeChild(canvas);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hpPct = (i: 0 | 1) => `${Math.max(0, hud.hp[i] / b.maxHp[i]) * 100}%`;
+  return (
+    <div className="action">
+      <div ref={host} className="action-canvas" />
+      <div className="ahud top">
+        {([0, 1] as const).map((i) => (
+          <div key={i} className={`ahp ${i ? 'foe' : 'me'}`}>
+            <b>{names[i]}</b>
+            <div className="ahp-bar"><i style={{ width: hpPct(i) }} /></div>
+            <span className="small">{Math.max(0, Math.round(hud.hp[i]))} / {Math.round(b.maxHp[i])}</span>
+          </div>
+        ))}
+      </div>
+      {hud.banner && <div className="abanner">{hud.banner}</div>}
+      <div className="crosshair" />
+      {pops.map((p) => <span key={p.id} className={`apop pop ${p.kind}`} style={{ left: p.x, top: p.y }}>{p.text}</span>)}
+      <div className="ahud bottom">
+        {skills.map((s, n) => {
+          const cd = hud.cds[n] ?? 0;
+          return (
+            <div key={n} className={`askill ${s.move.tier} ${hud.loaded === n ? 'loaded' : ''} ${cd !== 0 ? 'cool' : ''}`}>
+              <kbd>{n + 1}</kbd>
+              <span className="move-name">{s.move.name}</span>
+              <span className="small">{cd < 0 ? '사용함' : cd > 0 ? `${cd.toFixed(1)}초` : s.move.tier === 'ultimate' ? '비기' : s.move.tier === 'finisher' ? '절초' : b.S[0].d.arts[s.slot]?.art.name ?? ''}</span>
+            </div>
+          );
+        })}
+        <div className={`askill dash ${hud.dashCd > 0 ? 'cool' : ''}`}><kbd>Shift</kbd><span className="move-name">대시</span><span className="small">{hud.dashCd > 0 ? `${hud.dashCd.toFixed(1)}초` : '준비'}</span></div>
+      </div>
+      {!locked && (
+        <div className="apause">
+          <div className="apause-card">
+            <h2>액션 전투</h2>
+            <p className="small">화면을 클릭하면 시작 · Esc로 멈춤</p>
+            <table className="keys small"><tbody>
+              <tr><td>마우스</td><td>시점</td><td>WASD</td><td>이동</td></tr>
+              <tr><td>왼클릭</td><td>공격</td><td>오른클릭</td><td>방어 (누르는 동안)</td></tr>
+              <tr><td>Shift</td><td>대시 (무적)</td><td>Space</td><td>점프</td></tr>
+              <tr><td>1~4</td><td colSpan={3}>절초·비기 장전 → 왼클릭으로 발동</td></tr>
+            </tbody></table>
+            <div className="row" style={{ justifyContent: 'center', marginTop: 10 }}>
+              <button className="btn seal" onClick={() => startRef.current()}>시작</button>
+              <button className="btn ghost" onClick={onTurnMode}>턴제로 싸운다</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
