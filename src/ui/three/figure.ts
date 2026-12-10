@@ -7,7 +7,7 @@ import { clothMap, clothNormal, hairMap, hairNormal, skinMap, steelMap, steelRou
 // 색으로 재질을 고른다: 비단·피부·머리카락·쇠·금·나무·가죽·수놓은 테두리
 const STEEL = new Set(['#dde1e6', '#8d9096']), GOLD = new Set(['#b08a2b', '#c9a227']), WOOD = new Set(['#6b4a2b', '#7a5a3a', '#8a6d3a', '#c2a066']);
 const LEATHER = new Set(['#221c17', '#3b2a20', '#4a3322', '#2a1d18']), TRIM = new Set(['#efe2c4', '#e6dcc4']);
-function surface(c: string, map?: THREE.Texture): THREE.MeshStandardMaterial {
+export function surface(c: string, map?: THREE.Texture): THREE.MeshStandardMaterial {
   if (map) return new THREE.MeshStandardMaterial({ map, normalMap: clothNormal(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.8 });
   if (c === SKIN) return new THREE.MeshPhysicalMaterial({ color: c, map: skinMap(), roughness: 0.5, sheen: 0.3, sheenColor: new THREE.Color('#ffb59a') });
   if (c === INK) return new THREE.MeshStandardMaterial({ color: '#ffffff', map: hairMap(), normalMap: hairNormal(), roughness: 0.35, metalness: 0.1 });
@@ -37,7 +37,7 @@ export interface Rig {
   mats: THREE.MeshStandardMaterial[]; aura: THREE.Mesh; height: number; beast: boolean;
 }
 
-const SKIN = '#ecc9a3', INK = '#1a1511';
+export const SKIN = '#ecc9a3', INK = '#1a1511';
 
 export function toonGradient() {
   const d = new Uint8Array([70, 140, 200, 255]);
@@ -227,10 +227,10 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
   return { root, hips, torso, head, arm, leg, sway, mats, aura, height: look.hat ? 2.45 : 2.3, beast: false, ...ends };
 }
 
-type Part = (g: THREE.BufferGeometry, color: string, parent: THREE.Object3D, x?: number, y?: number, z?: number, ol?: THREE.Material | null, map?: THREE.Texture) => THREE.Mesh;
-type Grp = (parent: THREE.Object3D, x?: number, y?: number, z?: number) => THREE.Group;
+export type Part = (g: THREE.BufferGeometry, color: string, parent: THREE.Object3D, x?: number, y?: number, z?: number, ol?: THREE.Material | null, map?: THREE.Texture) => THREE.Mesh;
+export type Grp = (parent: THREE.Object3D, x?: number, y?: number, z?: number) => THREE.Group;
 
-function makeAura(root: THREE.Group) {
+export function makeAura(root: THREE.Group) {
   const aura = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: '#e0b040', transparent: true, opacity: 0 }));
   aura.rotation.x = Math.PI / 2;
   aura.position.y = 0.05;
@@ -239,7 +239,7 @@ function makeAura(root: THREE.Group) {
 }
 
 /** 병기: 장착한 종류대로 손에 쥔다 (팔을 앞으로 들면 날이 앞을 향한다) */
-function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part, grp: Grp, thin: THREE.Material): { tip: THREE.Object3D; base: THREE.Object3D } | null {
+export function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part, grp: Grp, thin: THREE.Material): { tip: THREE.Object3D; base: THREE.Object3D } | null {
   const steel = '#dde1e6', wood = '#6b4a2b', gold = '#b08a2b', wrap = '#7a2a22';
   const grip = (L: Limb) => { const h = grp(L.end, 0, 0, 0.02); h.rotation.x = -1.3; return h; };
   /** 칼날: 끝이 뾰족한 납작한 모양 (휘면 도) */

@@ -297,7 +297,7 @@ export class PoseSpring {
 export class Cloth {
   private ang: number[] = []; private vel: number[] = [];
   private prev = new THREE.Vector3(); private pv = new THREE.Vector3(); private init = false;
-  update(r: Rig, dt: number, now: number, wind = 1) {
+  update(r: { root: THREE.Object3D; sway: THREE.Object3D[] }, dt: number, now: number, wind = 1) {
     const h = Math.min(Math.max(dt, 1e-4), 1 / 30);
     const p = r.root.position;
     const v = this.init ? p.clone().sub(this.prev).divideScalar(h) : new THREE.Vector3();

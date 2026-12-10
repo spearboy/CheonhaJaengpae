@@ -6,9 +6,10 @@ import type { Battle, BattleEvent } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
 import { sfx } from './sfx';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
-import { buildFigure, toonGradient, type Look, type Rig } from './three/figure';
+import type { Look } from './three/figure';
+import { createBody, type Body, type BodyState } from './three/avatar';
 import { createStage, type Stage } from './three/render';
-import { CHARGE, COMBOS, Cloth, PoseSpring, effFamily, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
+import { COMBOS, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kind, type Motion } from './three/motion';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
 interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
@@ -71,11 +72,9 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + (k % 3) * 0.3, 0), edgeM); rock.position.set(Math.cos(t) * rr, 0.25, Math.sin(t) * rr); rock.rotation.set(k, k * 2, 0); rock.castShadow = rock.receiveShadow = true; scene.add(rock);
       }
     }
-    const grad = toonGradient();
-    const rigs: Rig[] = looks.map((lk) => { const r = buildFigure(lk, grad); scene.add(r.root); return r; });
+    const rigs: Body[] = looks.map((lk) => { const r = createBody(lk); scene.add(r.root); return r; });
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
-    const springs = rigs.map(() => new PoseSpring()), cloths = rigs.map(() => new Cloth());
     let frameDt = 0, ghostT = 0, ghostNow = false;
     const A: [Actor, Actor] = [0, 1].map((i) => ({
       pos: new THREE.Vector3(i ? 3 : -3, 0, i ? -3 : 3), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {}, next: 0, comboWin: 0, queued: false, down: 0, blockHit: 0,
@@ -366,40 +365,31 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       if (r > ARENA - 0.5) { a.pos.x *= (ARENA - 0.5) / r; a.pos.z *= (ARENA - 0.5) / r; }
     }
 
-    function drawActor(r: Rig, i: 0 | 1) {
+    function drawActor(r: Body, i: 0 | 1) {
       const a = A[i];
-      let pose: Pose = STANCE, up = 0, spin = 0, swinging = false;
-      const gait = Math.sin(a.walk);
-      const runPose = P({ hL: -0.7 * gait - 0.1, hR: 0.7 * gait - 0.1, kL: 0.5 + Math.max(0, gait) * 0.8, kR: 0.5 + Math.max(0, -gait) * 0.8, sLx: -0.6 + gait * 0.5, sRx: -0.6 - gait * 0.5, eL: -1.2, eR: -1.2, lean: 0.25, twist: gait * 0.15 });
+      let up = 0, spin = 0, swinging = false;
+      let st: BodyState = { mode: 'idle' };
       if (a.act) {
         const k = Math.min(1, a.act.t / a.act.dur);
         const s = sample(a.act.motion, k);
-        pose = s.pose; up = s.up; spin = s.spin; swinging = k > 0.1 && k < 0.8;
-      } else if (a.hurt > 0) pose = mix(STANCE, HURT, Math.min(1, a.hurt * 4));
-      else if (a.dash > 0) pose = P({ lean: 0.6, sLx: 0.6, sRx: 0.6, eL: -0.2, eR: -0.2, hL: -0.9, kL: 1.2, hR: 0.6, kR: 0.4 });
-      else if (a.block) { pose = guardOf(kinds[i], looks[i].weapon); if (a.blockHit > 0) pose = mix(pose, HURT, a.blockHit * 1.2); }
-      else if (a.pos.y > 0.05) pose = P({ hL: -1.2, kL: 1.8, hR: -0.6, kR: 1.6, sLx: -1.8, sLo: 0.6, sRx: -1.8, sRo: 0.6, eL: -0.4, eR: -0.4 });
-      else if (a.moving > 0) pose = mix(STANCE, runPose, a.moving);
-      if (b.done && b.winner !== i) pose = CHARGE;
+        up = s.up; spin = s.spin; swinging = k > 0.1 && k < 0.8;
+        st = { mode: 'attack', k, motion: a.act.motion, kind: kinds[i], step: Math.max(0, a.act.step), big: a.act.big };
+      } else if (a.down > 0) st = { mode: 'ko' }; // 넘어졌다가 일어난다
+      else if (a.hurt > 0) st = { mode: 'hurt', k: Math.max(0, 1 - a.hurt / 0.45), big: a.hurt > 0.3 };
+      else if (a.dash > 0) st = { mode: 'dash', k: 1 - a.dash / 0.28 };
+      else if (a.block) st = { mode: 'block' };
+      else if (a.pos.y > 0.05) st = { mode: 'jump' };
+      else if (a.moving > 0.2) st = { mode: 'run', speed: 1 };
+      if (b.done) st = b.winner !== i ? { mode: 'ko' } : { mode: 'idle' };
       r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
       r.root.rotation.y = a.yaw + spin;
-      if (r.beast) animateTiger(r, a.act ? 'lunge' : a.hurt > 0 ? 'hurt' : '', a.act ? Math.min(1, a.act.t / a.act.dur) : 0.5, now, i);
-      else applyPose(r, springs[i].update(pose, frameDt), Math.sin(now * 2.2 + i * 2) * 0.04);
-      if ((a.dash > 0 || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
-      cloths[i].update(r, frameDt, now);
-      // 쓰러짐
-      const ko = b.done && b.winner !== i;
-      // 넘어짐: 쓰러졌다가(0.25초) 누워 있다가 일어난다(마지막 0.35초)
-      const knock = a.down > 0 ? (a.down > 0.85 ? (1.1 - a.down) / 0.25 : a.down < 0.35 ? a.down / 0.35 : 1) : 0;
-      const down = ko ? Math.min(1, (now - (r.root.userData.koAt ??= now)) * 1.6) : knock;
-      if (r.beast) r.root.rotation.z = down * 1.3;
-      else if (down > 0) { r.hips.rotation.x = -down * 1.45; r.hips.position.y = r.hips.position.y * (1 - down) + 0.3 * down; }
-      else r.hips.rotation.x = 0;
+      r.set(st, frameDt, now);
+      if (r.ghostable && (a.dash > 0 || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
       r.root.updateMatrixWorld(true);
       trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
       const red = a.hurt > 0.15;
       const glow = a.act?.big ? 0.5 : a.dodge > 0 ? 0.3 : 0;
-      for (const m of r.mats) m.emissive.set(red ? '#c0281c' : glow ? '#e0b040' : '#000000').multiplyScalar(red ? 0.6 : glow);
+      r.tint(red ? '#c0281c' : glow ? '#e0b040' : null, red ? 0.6 : glow);
       (r.aura.material as THREE.MeshBasicMaterial).opacity = a.act?.big ? 0.85 : 0;
       r.aura.scale.setScalar(1 + ((now * 1.5) % 1) * 0.6);
     }
@@ -412,7 +402,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       document.removeEventListener('pointerlockchange', lockCh); document.removeEventListener('pointerlockerror', lockErr);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       kit.clear(); trails.forEach((t) => t.dispose()); ro.disconnect();
-      grad.dispose(); stage.dispose();
+      stage.dispose();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

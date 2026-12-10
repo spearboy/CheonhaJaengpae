@@ -3,9 +3,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
-import { buildFigure, toonGradient, type Look } from './three/figure';
+import type { Look } from './three/figure';
+import { createBody, type BodyState } from './three/avatar';
 import { createStage, platform, type Stage } from './three/render';
-import { ATTACK, CHARGE, Cloth, PoseSpring, effFamily, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
+import { ATTACK, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kind, type Motion } from './three/motion';
 
 export type { Look };
 
@@ -32,12 +33,11 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
     try { stage = createStage(el, { fov: 36, shadow: 7, groundR: 50, fog: [10, 36] }); } catch { onFail(); return; }
     const { scene, cam } = stage;
     scenery(scene);
-    const grad = toonGradient();
     const rigs = looks.map((lk, i) => {
       const plat = platform(1.25, 1.4);
       plat.position.copy(POS[i]).setY(0.0);
       scene.add(plat);
-      const r = buildFigure(lk, grad);
+      const r = createBody(lk);
       r.root.position.copy(POS[i]);
       scene.add(r.root);
       return r;
@@ -63,9 +63,10 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
 
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
-    const springs = rigs.map(() => new PoseSpring()), cloths = rigs.map(() => new Cloth());
     let ghostT = 0;
     const motions: (Motion | null)[] = [null, null];
+    const kinds: Kind[] = ['fist', 'fist'], steps = [0, 0];
+    const hash = (x: string) => [...x].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
     const chest = (i: number) => rigs[i].root.position.clone().setY(looks[i].beast ? 0.85 : 1.4);
     const started: [string, number][] = [['', 0], ['', 0]];
     const v = new THREE.Vector3(), v2 = new THREE.Vector3(), look = new THREE.Vector3();
@@ -86,6 +87,8 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         const big = q.tier === 'ultimate';
         const m = looks[q.side].beast ? null : motionOf(q, looks[q.side].weapon);
         motions[q.side] = m;
+        kinds[q.side] = kindOf(q.family, looks[q.side].weapon);
+        steps[q.side] = q.tier === 'move' ? hash(q.move ?? '') % 2 : 2;
         trails[q.side].color.copy(fxColor(q.natures));
         const A = big ? ATTACK.big : ATTACK.normal;
         const hits = (m?.hits ?? [A.hit]).map((h) => h * A.dur);
@@ -109,51 +112,36 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         const k = Math.min(1, t / A.dur), arc = Math.sin(Math.PI * Math.min(1, t / 0.42));
         const dir = dirTo(i), base = POS[i];
         let off = 0, up = 0, spin = 0, glow = 0;
-        let pose = STANCE;
+        let st: BodyState = { mode: 'idle' };
         let swinging = false;
         if (a.startsWith('lunge')) {
+          const m = motions[i] ?? MOTIONS.punch[0];
           if (r.beast) { off = Math.sin(Math.PI * k) * (big ? 2.6 : 1.7); up = Math.sin(Math.PI * k) * 0.5; }
-          else {
-            const m = motions[i] ?? MOTIONS.punch[0];
-            const s = sample(m, k);
-            pose = s.pose; off = s.f; up = s.up; spin = s.spin;
-            swinging = k > 0.1 && k < 0.8;
-          }
+          else { const s = sample(m, k); off = s.f; up = s.up; spin = s.spin; swinging = k > 0.1 && k < 0.8; }
+          st = { mode: 'attack', k, motion: m, kind: kinds[i], step: steps[i], big };
           if (big) pull = Math.max(pull, Math.sin(Math.PI * k));
         } else if (a.startsWith('hurt')) {
           off = -arc * (a.includes('big') ? 0.7 : 0.35);
-          pose = mix(STANCE, HURT, arc);
+          st = { mode: 'hurt', k: Math.min(1, t / 0.5), big: a.includes('big') };
           glow = t < 0.2 ? 1 : 0;
-        } else if (a === 'dodge') {
-          off = -arc * 0.8; up = arc * 0.45;
-          pose = mix(STANCE, P({ lean: -0.25, twist: -0.6, hL: -0.9, kL: 1.3, hR: -0.3, kR: 1.2 }), arc);
-        } else if (a === 'guard') pose = mix(STANCE, guardOf(kindOf('mind', looks[i].weapon), looks[i].weapon), Math.sin(Math.PI * Math.min(1, t / 0.6)));
-        else if (a === 'ready') { up = Math.sin(Math.PI * Math.min(1, t / 0.5)) * 0.4; pose = mix(STANCE, P({ hL: -0.9, kL: 1.4, hR: -0.6, kR: 1.3 }), Math.min(1, up * 2)); }
+        } else if (a === 'dodge') { off = -arc * 0.8; st = { mode: 'dash', k: Math.min(1, t / 0.42) }; }
+        else if (a === 'guard') st = { mode: 'block' };
+        else if (a === 'ready') up = Math.sin(Math.PI * Math.min(1, t / 0.5)) * 0.3;
         else if (a === 'glow') glow = 0.6 * Math.sin(Math.PI * Math.min(1, t / 0.7));
-        else if (a === 'charge') { glow = 0.5 + 0.3 * Math.sin(now * 20); pose = mix(STANCE, CHARGE, Math.min(1, t / 0.3)); }
+        else if (a === 'charge') { glow = 0.5 + 0.3 * Math.sin(now * 20); st = { mode: 'charge' }; }
+        if (ko[i]) st = { mode: 'ko' };
         r.root.position.set(base.x + dir.x * off, up, base.z + dir.z * off);
         r.root.rotation.y = faceY[i] + spin;
         if (a === 'charge') r.root.position.x += Math.sin(now * 60) * 0.015;
-
-        if (r.beast) animateTiger(r, a, k, now, i);
-        else applyPose(r, springs[i].update(pose, dt), Math.sin(now * 2.2 + i * 2) * 0.04);
-        // 비기 돌진·회피 때 잔상
-        if ((a === 'lunge big' || a === 'dodge') && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
-        cloths[i].update(r, dt, now);
-        // 쓰러짐
-        const down = ko[i] ? Math.min(1, (now - (r.root.userData.koAt ??= now)) * 1.6) : 0;
-        if (!ko[i]) r.root.userData.koAt = undefined;
-        if (r.beast) r.root.rotation.z = down * 1.3;
-        else if (down > 0) {
-          r.hips.rotation.x = -down * 1.45;
-          r.hips.position.y = r.hips.position.y * (1 - down) + 0.3 * down;
-        } else r.hips.rotation.x = 0;
+        r.set(st, dt, now);
+        // 비기 돌진·회피 때 잔상 (도형 인물만)
+        if (r.ghostable && (a === 'lunge big' || a === 'dodge') && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
         // 궤적
         r.root.updateMatrixWorld(true);
         trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
 
         const red = a.startsWith('hurt') && glow > 0;
-        for (const m of r.mats) m.emissive.set(red ? '#c0281c' : glow > 0 ? '#e0b040' : '#000000').multiplyScalar(red ? 0.7 : glow);
+        r.tint(red ? '#c0281c' : glow > 0 ? '#e0b040' : null, red ? 0.7 : glow);
         (r.aura.material as THREE.MeshBasicMaterial).opacity = a === 'charge' || a === 'glow' || (big && k < 0.6) ? 0.85 : 0;
         r.aura.scale.setScalar(1 + ((now * 1.5) % 1) * 0.6);
         // 피해 숫자·베기 자국을 놓을 화면 위치
@@ -182,7 +170,6 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
       kit.clear();
       trails.forEach((t) => t.dispose());
       ro.disconnect();
-      grad.dispose();
       stage.dispose();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
