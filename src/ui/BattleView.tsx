@@ -129,6 +129,11 @@ export function BattleView({ req }: { req: BattleRequest }) {
     setMenu('root');
     rerender();
   };
+  const toAuto = () => {
+    setManual(false);
+    if (awaiting) { const { action, allout } = b.auto(0); b.act(0, action, allout); setAwaiting(false); setPick(null); }
+    rerender();
+  };
   const skip = () => {
     setManual(false);
     if (awaiting) { const { action } = b.auto(0); b.act(0, action); setAwaiting(false); }
@@ -215,7 +220,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
         ) : awaiting && pick ? (
           <FocusBar tier={pick.move.tier} onDone={(focus) => { sfx.focus(focus); doManual(() => b.act(0, { type: 'attack', slot: pick.slot, move: pick.move, focus })); }} />
         ) : awaiting ? (
-          <ManualMenu b={b} menu={menu} setMenu={setMenu} doManual={doManual} onPick={setPick} />
+          <ManualMenu b={b} menu={menu} setMenu={setMenu} doManual={doManual} onPick={setPick} onAuto={toAuto} />
         ) : (
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <div className="seg" style={{ flex: 'none' }}>
@@ -293,7 +298,7 @@ function FocusBar({ tier, onDone }: { tier: MoveInfo['tier']; onDone: (f: 0 | 1 
   );
 }
 
-function ManualMenu({ b, menu, setMenu, doManual, onPick }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void }) {
+function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void }) {
   const items = Object.entries(b.S[0].items).filter(([, n]) => n > 0);
   useEffect(() => {
     if (menu !== 'root') return;
@@ -344,7 +349,7 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick }: { b: Battle; menu: M
   }
   return (
     <div className="stack">
-      <b>내 차례</b>
+      <div className="between"><b>내 차례</b><button className="btn sm ghost" onClick={onAuto}>자동 전투로</button></div>
       <div className="actions4">
         <button className="btn" onClick={() => setMenu('attack')}>공격 <kbd>1</kbd></button>
         <button className="btn ghost" onClick={() => setMenu('item')}>아이템{items.length ? ` (${items.reduce((s, [, n]) => s + n, 0)})` : ''} <kbd>2</kbd></button>

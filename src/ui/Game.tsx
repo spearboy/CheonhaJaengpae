@@ -6,7 +6,9 @@ import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, monthOf } f
 import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
 import { BattleView } from './BattleView';
-import { Modal, personRealm } from './common';
+import { Emblem, Modal, personRealm } from './common';
+import { asset } from './assets';
+import { Chip, Icon } from './Icon';
 import { act, closeResult, fastForward, refresh, saveNow, toast, toasts, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
@@ -131,35 +133,37 @@ function TopBar({ g, onSettings, onSkip }: { g: GameState; onSettings: () => voi
     }
   }
   const paused = g.settings.paused || ui.userPaused;
+  const cycle = () => { const i = SPEEDS.indexOf(g.settings.speed); g.settings.speed = SPEEDS[(i + 1) % SPEEDS.length]; ui.userPaused = false; g.settings.paused = false; refresh(); };
+  const face = asset('portrait-player');
   return (
     <header className="topbar">
       <div className="who">
-        <b>{p.name}</b>
-        <span className={old ? 'old' : ''}>{a}세</span>
-        <span>{personRealm(p)}</span>
-        {p.nickname && <span className="muted small">「{p.nickname}」</span>}
+        <div className="avatar" style={{ backgroundImage: face ? `url(${face})` : undefined }}>{m && <span className="avatar-sect"><Emblem sectId={m.sectId} size={20} /></span>}</div>
+        <div className="who-text">
+          <b>{p.name}{p.nickname && <span className="muted small"> 「{p.nickname}」</span>}</b>
+          <span className="small"><span className="realm">{personRealm(p)}</span> · <span className={old ? 'old' : ''}>{a}세</span></span>
+        </div>
       </div>
-      <div className="speed" role="group" aria-label="시간 배율">
-        <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label="일시정지">{paused ? '▶' : '❚❚'}</button>
-        {SPEEDS.map((v) => <button key={v} className={g.settings.speed === v && !paused ? 'on' : ''} onClick={() => { g.settings.speed = v; ui.userPaused = false; g.settings.paused = false; refresh(); }}>{v}×</button>)}
-        <button onClick={() => saveNow().then(() => toast('저장했다', 'good'))} title="저장하기" aria-label="저장하기">저장</button>
-        <button onClick={onSkip} title="시간 넘기기" aria-label="시간 넘기기">⏩</button>
-        <button onClick={onSettings} title="설정·도감" aria-label="설정">⚙</button>
+      <div className="speed" role="group" aria-label="시간">
+        <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label={paused ? '시간 흐르게' : '일시정지'} title={paused ? '재생' : '일시정지'}><Icon name={paused ? 'play' : 'pause'} size={16} /></button>
+        <button onClick={cycle} title="시간 배율 (누를 때마다 바뀐다)" aria-label={`시간 배율 ${g.settings.speed}배`} className="spd">{g.settings.speed}×</button>
+        <button onClick={onSkip} title="시간 넘기기" aria-label="시간 넘기기"><Icon name="ff" size={16} /></button>
+        <button onClick={() => saveNow().then(() => toast('저장했다', 'good'))} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
+        <button onClick={onSettings} title="설정·도감" aria-label="설정"><Icon name="gear" size={16} /></button>
       </div>
       <div className="status-row">
-        <span className="date">{fmtDate(g.world.day, g.world.startYear)}</span>
-        <span className="pill">{fmtMoney(p.silver)}</span>
-        <span className="pill">명성 {p.fame}</span>
-        {m ? <span className="pill">{SECT[m.sectId].name}</span> : <span className="pill">무소속</span>}
-        {warn && <span className="pill warn">{warn}</span>}
-        {isInjured(g) && <span className="pill warn">부상 ~{fmtDate((p.injuryUntil ?? 0) * DAYS_PER_MONTH, g.world.startYear).split(' ').slice(0, 2).join(' ')}</span>}
-        {p.travel && <span className="pill gold">이동 중</span>}
-        {p.seclusion && <span className="pill gold">폐관 중</span>}
-        {g.world.day < p.busyUntilDay && !p.travel && <span className="pill gold">{p.busyLabel} ({p.busyUntilDay - g.world.day}일)</span>}
-        {life !== Infinity && a >= life - 3 && <span className="pill warn">수명 {life}세</span>}
-        {!p.alive && <span className="pill warn">사망</span>}
-        {p.retired && <span className="pill">은거</span>}
-        <span className="muted small">{monthOf(g.world.day) % 12 === 11 ? '경매철' : ''}</span>
+        <Chip icon="calendar">{fmtDate(g.world.day, g.world.startYear)}</Chip>
+        <Chip icon="coin" tone="gold" title="재산">{fmtMoney(p.silver)}</Chip>
+        <Chip icon="fame" title="강호 명성">{p.fame}</Chip>
+        {warn && <Chip icon="skull" tone="warn">{warn}</Chip>}
+        {isInjured(g) && <Chip icon="injury" tone="warn" title="부상">~{fmtDate((p.injuryUntil ?? 0) * DAYS_PER_MONTH, g.world.startYear).split(' ').slice(0, 2).join(' ')}</Chip>}
+        {p.travel && <Chip icon="travel" tone="gold">이동 중</Chip>}
+        {p.seclusion && <Chip icon="meditate" tone="gold">폐관</Chip>}
+        {g.world.day < p.busyUntilDay && !p.travel && <Chip icon="hourglass" tone="gold">{p.busyLabel} {p.busyUntilDay - g.world.day}일</Chip>}
+        {life !== Infinity && a >= life - 3 && <Chip icon="heart" tone="warn">수명 {life}세</Chip>}
+        {!p.alive && <Chip icon="skull" tone="warn">사망</Chip>}
+        {p.retired && <Chip icon="mountain">은거</Chip>}
+        {monthOf(g.world.day) % 12 === 11 && <Chip icon="shop" tone="gold">경매철</Chip>}
       </div>
     </header>
   );

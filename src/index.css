@@ -67,26 +67,30 @@ p { margin: 0.3em 0; }
 /* 상단 막대 */
 .topbar {
   position: sticky; top: 0; z-index: 20; background: var(--paper-2); border-bottom: 1px solid var(--line);
-  padding: 8px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center;
+  padding: 8px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center;
 }
-.topbar .who { font-size: 0.92rem; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
-.topbar .who b { font-family: 'Song Myung', serif; font-size: 1.1rem; font-weight: 400; }
+.topbar .who { display: flex; gap: 9px; align-items: center; min-width: 0; }
+.avatar { position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid var(--seal); background: var(--paper-3) center/cover; }
+.avatar-sect { position: absolute; right: -6px; bottom: -6px; line-height: 0; }
+.who-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.who-text b { font-family: 'Song Myung', serif; font-size: 1.1rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who-text .realm { color: var(--seal); }
 .topbar .date { font-size: 0.85rem; color: var(--ink-2); }
-.speed { display: flex; gap: 2px; }
-.speed button { border: 1px solid var(--line); background: var(--paper); padding: 2px 7px; font-size: 0.8rem; border-radius: 4px; cursor: pointer; min-width: 30px; }
-.speed button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.status-row { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; }
+.speed { display: flex; gap: 3px; }
+.speed button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: var(--paper); width: 34px; height: 32px; padding: 0; font-size: 0.82rem; border-radius: 8px; cursor: pointer; color: var(--ink); }
+.speed button.on { background: var(--seal); color: #fff; border-color: var(--seal); }
+.speed button.spd { width: 40px; font-weight: 700; }
+.status-row { grid-column: 1 / -1; display: flex; gap: 5px; flex-wrap: wrap; font-size: 0.8rem; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px 1px 7px; background: var(--paper); white-space: nowrap; font-size: 0.8rem; line-height: 1.5; }
+.chip svg { color: var(--ink-2); }
+.chip.gold { border-color: var(--gold); background: var(--gold-soft); } .chip.gold svg { color: var(--gold); }
+.chip.warn { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); } .chip.warn svg { color: var(--seal); }
+.chip.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); } .chip.good svg { color: var(--jade); }
 .pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; background: var(--paper); white-space: nowrap; }
 .pill.warn { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); }
 .pill.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); }
 .pill.gold { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
 .old { color: var(--seal); }
-@media (max-width: 600px) {
-  /* 모바일: 시간 버튼 줄을 한 줄 전체로 내려 가로로 넘치지 않게 */
-  .topbar { grid-template-columns: minmax(0, 1fr); padding: 6px 10px; }
-  .speed { width: 100%; }
-  .speed button { flex: 1 1 0; min-width: 0; padding: 4px 0; white-space: nowrap; }
-}
 
 /* 본문 */
 .main { flex: 1; padding: 12px 16px 90px; }
@@ -337,3 +341,28 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .stage3d { position: absolute; inset: 0; }
 .stage3d canvas { width: 100% !important; height: 100% !important; display: block; }
 .sprite.anchor { animation: none !important; transform: translateX(-50%); right: auto; bottom: auto; pointer-events: none; }
+/* 전투는 무대가 주인공: 무대가 남는 높이를 차지하고 기록은 몇 줄만 */
+.modal.full .stage { flex: 1 1 auto; height: auto; min-height: 200px; }
+.modal.full .blog { flex: none; height: 118px; min-height: 0; }
+.battle.choosing .stage { height: auto !important; min-height: 170px; }
+@media (max-width: 600px) { .modal.full .blog { height: 92px; } }
+
+/* 공용: 도움말 버튼, 아이콘 수치 타일, 아이콘 타일 버튼 */
+.hint-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: none; background: transparent; color: var(--ink-3); cursor: pointer; padding: 0; vertical-align: middle; }
+.hint-btn[aria-expanded="true"] { color: var(--seal); }
+.hint-body { flex-basis: 100%; width: 100%; color: var(--ink-2); background: var(--paper-3); border-radius: 6px; padding: 6px 9px; margin: 4px 0 6px; line-height: 1.5; }
+.istat { display: flex; gap: 8px; align-items: center; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 10px; }
+.istat-icon { width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--jade-soft); color: var(--jade); }
+.istat-icon.red { background: var(--seal-soft); color: var(--seal); }
+.istat-icon.gold { background: var(--gold-soft); color: var(--gold); }
+.istat-body { flex: 1; min-width: 0; }
+.istat-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.istat-top b { font-size: 1.05rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); cursor: pointer; color: var(--ink); font-size: 0.85rem; text-align: center; }
+.tile svg { color: var(--ink-2); }
+.tile.on { border-color: var(--seal); background: var(--seal-soft); color: var(--seal); box-shadow: inset 0 0 0 1px var(--seal); }
+.tile.on svg { color: var(--seal); }
+.tile:disabled { opacity: 0.45; cursor: not-allowed; }
+.tile .sub { font-size: 0.72rem; color: var(--ink-3); }
+.icon-badge { width: 38px; height: 38px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--paper-3); color: var(--ink-2); }

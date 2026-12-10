@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Icon } from './Icon';
 import { GRADE_NAMES, LEGEND, WEAPON_TYPES } from '../data/weapons';
 import { ART, SECT, gradeLabel, masteryName, realmName } from '../core/rules';
 import type { Person, Weapon } from '../core/types';
@@ -51,6 +52,30 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
     <div className="card" style={{ padding: '6px 10px', marginBottom: 0 }} title={hint}>
       <div className="muted small">{label}</div>
       <div style={{ fontSize: '1.05rem' }}>{value}</div>
+    </div>
+  );
+}
+
+/** 설명은 숨겨 두고 ⓘ를 누르면 펼친다 (화면의 글자를 줄이기 위해) */
+export function Hint({ children, label = '설명' }: { children: ReactNode; label?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="hint-btn" aria-expanded={open} aria-label={label} title={label} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}><Icon name="info" size={15} /></button>
+      {open && <div className="hint-body small">{children}</div>}
+    </>
+  );
+}
+
+/** 아이콘 + 이름 + 큰 숫자 (+ 막대) 타일 */
+export function IconStat({ icon, label, value, max, tone }: { icon: string; label: string; value: ReactNode; max?: { v: number; of: number }; tone?: 'red' | 'gold' }) {
+  return (
+    <div className="istat">
+      <span className={`istat-icon ${tone ?? ''}`}><Icon name={icon} size={18} /></span>
+      <div className="istat-body">
+        <div className="istat-top"><span className="muted small">{label}</span><b>{value}</b></div>
+        {max && <Bar value={max.v} max={max.of} kind={tone} />}
+      </div>
     </div>
   );
 }
