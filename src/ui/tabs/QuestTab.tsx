@@ -8,7 +8,7 @@ import type { GameState, Quest, QuestChoice, Tag } from '../../core/types';
 import { SECT, fmtMoney, realmName } from '../uiRules';
 import { Modal } from '../common';
 import { clientLine, seedOf } from '../../core/dialogue';
-import { act, openBattle, showResult, toast, tryAct, useGame } from '../store';
+import { act, openBattle, showResult, skipBusy, toast, tryAct, useGame } from '../store';
 
 const DIFF_COLOR = ['', 'var(--jade)', 'var(--ink-2)', 'var(--gold)', 'var(--seal)'];
 
@@ -87,6 +87,7 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
     if (res.twist) { setTwist(true); return; }
     onClose();
     showResult(title, res.text, res.success ? 'good' : 'bad');
+    skipBusy();
   };
 
   const choose = (idx: number) => {

@@ -635,7 +635,6 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   // 반전 확인: 20% 확률로 산적이 굶주린 농민이었다
   if (choice.twist) {
     const twist = useRng(s, (r) => r.chance(0.2));
-    busy(s, 2, '사정 파악');
     if (twist) { res.twist = true; res.text.push('캐보니 산적들은 굶주린 농민이었다. 새 선택지가 열렸다.'); return res; }
     res.text.push('딱히 사연은 없었다. 그냥 도적일 뿐이다.');
     return res;

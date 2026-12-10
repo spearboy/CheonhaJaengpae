@@ -90,6 +90,13 @@ export function toast(text: string, kind: Toast['kind'] = 'info') {
 export function tryAct(fn: (s: GameState) => string | null | void, okText?: string) {
   const r = act(fn);
   if (typeof r === 'string') toast(r, 'warn');
-  else if (okText) toast(okText, 'good');
+  else { if (okText) toast(okText, 'good'); skipBusy(); }
   return r;
+}
+
+/** 의뢰·전수·비무처럼 몸이 묶이는 일을 했으면 그 기간을 바로 넘긴다 */
+export function skipBusy() {
+  const g = game;
+  if (!g || g.player.travel || g.player.seclusion || g.world.day >= g.player.busyUntilDay) return;
+  fastForward((s) => s.world.day >= s.player.busyUntilDay, g.player.busyUntilDay - g.world.day);
 }

@@ -12,7 +12,7 @@ import {
   ALIGN_NAMES, ART, BODY, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, realmName,
 } from '../uiRules';
 import { Emblem, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
-import { act, openBattle, refresh, showResult, toast, tryAct, useGame } from '../store';
+import { act, openBattle, refresh, showResult, skipBusy, toast, tryAct, useGame } from '../store';
 
 type Sub = 'me' | 'sect' | 'top' | 'gear' | 'rivals';
 
@@ -87,7 +87,7 @@ function fightThen(title: string, enemy: Person, run: () => FightOutcome | strin
     onDone: (r) => {
       const out = act(() => withPreset(r, run));
       if (typeof out === 'string') toast(out, 'warn');
-      else showResult(title, [out.text], out.won ? 'good' : 'bad');
+      else { showResult(title, [out.text], out.won ? 'good' : 'bad'); skipBusy(); }
     },
   });
 }
