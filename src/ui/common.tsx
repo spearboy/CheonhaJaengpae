@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { GRADE_NAMES, LEGEND, WEAPON_TYPES } from '../data/weapons';
 import { ART, SECT, gradeLabel, masteryName, realmName } from '../core/rules';
 import type { Person, Weapon } from '../core/types';
-import { asset } from './assets';
 
 export function Modal({ children, kind, onClose, wide }: { children: ReactNode; kind?: string; onClose?: () => void; wide?: boolean }) {
   return (
@@ -30,14 +29,20 @@ export const artLine = (id: string, mastery: number) => {
 };
 export const weaponLabel = (w: Weapon | null) => (!w ? '없음' : w.legendId ? LEGEND[w.legendId].name : `${GRADE_NAMES[w.grade]} ${WEAPON_TYPES[w.kind].name}`);
 
-/** 문파 문양: 생성 이미지가 있으면 쓰고 없으면 첫 글자 */
+/** 문파 문양: 세력 색 낙관 테두리 + 문파 이름 첫 글자 (코드로 그린다) */
+const GROUP_COLOR: Record<string, string> = {
+  ninesects: '#a17a2a', orthodox: '#2f5d8a', clan: '#2f6b5a', unorthodox: '#4a4a4a', demonic: '#a8322a', neutral: '#7a5230', outland: '#b8692a', imperial: '#b89412',
+};
 export function Emblem({ sectId, size = 44 }: { sectId: string | null; size?: number }) {
   const s = sectId ? SECT[sectId] : null;
-  const img = s ? asset(`emblem-${s.group}`) : null;
+  const color = s ? GROUP_COLOR[s.group] : 'var(--ink-3)';
+  const ch = s ? s.name.replace(/\(.*\)/, '')[0] : '無';
   return (
-    <span className="emblem" style={{ width: size, height: size, backgroundImage: img ? `url(${img})` : undefined, fontSize: size * 0.42 }}>
-      {!img && (s?.name[0] ?? '無')}
-    </span>
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ flex: 'none' }}>
+      <circle cx="20" cy="20" r="18" fill="var(--paper)" stroke={color} strokeWidth="3" />
+      <circle cx="20" cy="20" r="14.5" fill="none" stroke={color} strokeWidth="0.8" strokeDasharray="2 1.2" />
+      <text x="20" y="27" textAnchor="middle" fontSize="19" fontFamily="'Song Myung', serif" fill={color}>{ch}</text>
+    </svg>
   );
 }
 

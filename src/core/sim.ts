@@ -35,6 +35,18 @@ export function skipDays(s: GameState, days: number) {
   if (!s.settings.paused) s.settings.paused = wasPaused;
 }
 
+/** 조건이 맞거나 멈춰야 할 알림이 뜰 때까지 시간을 넘긴다. 넘긴 일수를 돌려준다 */
+export function skipUntil(s: GameState, done: (s: GameState) => boolean, maxDays: number): number {
+  let n = 0;
+  s.settings.paused = false;
+  while (n < maxDays && !done(s) && s.player.alive && !s.player.retired) {
+    stepDay(s);
+    n++;
+    if (s.settings.paused || s.notices.some((x) => x.pause)) break;
+  }
+  return n;
+}
+
 export function stepDay(s: GameState) {
   const before = monthOf(s.world.day);
   s.world.day++;

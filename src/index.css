@@ -182,6 +182,7 @@ table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* 지도 */
 .worldmap { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 70vh; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper-2) center/cover; }
+.worldmap::before { content: ''; position: absolute; inset: 0; background: var(--paper); opacity: 0.55; } /* 배경 그림을 옅게 */
 .worldmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .region-dot { cursor: pointer; }
 .region-dot text { font-family: 'Song Myung', serif; font-size: 3.4px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 0.8px; }

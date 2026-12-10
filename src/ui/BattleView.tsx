@@ -75,7 +75,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const me = g.player, foe = req.enemy;
   const S = b.S;
   const name = (side: 0 | 1) => (side === 0 ? me.name : foe.name);
-  const portrait = (p: Person, side: 0 | 1) => asset(side === 0 ? 'portrait-player' : `portrait-${p.sectId ? 'sect' : 'wanderer'}`);
+  const portrait = (p: Person, side: 0 | 1) => (side === 1 && p.role === 'beast' ? null : asset(side === 0 ? 'portrait-player' : `portrait-${p.sectId ? 'sect' : 'wanderer'}`));
 
   return (
     <Modal kind={req.lethal ? 'bad' : 'event'} wide>

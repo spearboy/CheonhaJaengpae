@@ -12,23 +12,23 @@ RAW = ROOT / 'art-src'
 MANIFEST = ROOT / 'src' / 'ui' / 'art-manifest.json'
 
 INK = 'traditional chinese ink wash painting, sumi-e, black ink on aged cream rice paper, elegant, minimal, no text, no letters, no watermark'
-SEAL = 'circular emblem, chinese martial arts sect crest, ink brush and red cinnabar seal style, centered on plain cream paper, symmetrical, no text, no letters'
+SEAL = 'simple bold ink brush icon, single symbol only, centered, thick round brush-stroke ring border, flat, plain white paper background, absolutely no writing, no characters, no calligraphy, no letters, no text'
 PORTRAIT = 'portrait bust, chinese wuxia character, ink wash painting with light color, cream paper background, centered face, no text'
 
 ART = {
     'title': (f'misty mountain peaks and a lone swordsman with flowing robes standing on a cliff edge, vast valley below, {INK}, small red seal', 768, 1344, 11),
     'map': ('very faint aged parchment paper texture, subtle light ink wash clouds and distant mountain silhouettes at the edges, mostly empty light cream center, top-down, no text, no labels, no borders', 1024, 1024, 31),
-    'emblem-ninesects': (f'{SEAL}, buddhist lotus and crossed sword, temple bell', 512, 512, 41),
-    'emblem-orthodox': (f'{SEAL}, plum blossom over a straight sword, five sacred mountains', 512, 512, 42),
-    'emblem-clan': (f'{SEAL}, noble family crest with a soaring crane and a jade ring', 512, 512, 43),
-    'emblem-unorthodox': (f'{SEAL}, black wolf head and crossed broadswords, rough brush strokes', 512, 512, 44),
-    'emblem-demonic': (f'{SEAL}, black flame and a demon eye, blood red accents, menacing', 512, 512, 45),
-    'emblem-neutral': (f'{SEAL}, coins and a merchant scale with a caravan flag', 512, 512, 46),
-    'emblem-outland': (f'{SEAL}, eagle over desert dunes and snowy peaks, nomad bow', 512, 512, 47),
-    'emblem-imperial': (f'{SEAL}, golden dragon coiled around an imperial seal, regal', 512, 512, 48),
+    'emblem-ninesects': (f'{SEAL}, a lotus flower, black ink with golden ring', 512, 512, 141),
+    'emblem-orthodox': (f'{SEAL}, a plum blossom branch, black ink with deep blue ring', 512, 512, 142),
+    'emblem-clan': (f'{SEAL}, a flying crane, black ink with jade green ring', 512, 512, 143),
+    'emblem-unorthodox': (f'{SEAL}, a snarling wolf head, black ink with dark gray ring', 512, 512, 144),
+    'emblem-demonic': (f'{SEAL}, a black flame, black ink with blood red ring', 512, 512, 145),
+    'emblem-neutral': (f'{SEAL}, an ancient chinese square-holed coin, black ink with brown ring', 512, 512, 146),
+    'emblem-outland': (f'{SEAL}, a soaring eagle, black ink with sand orange ring', 512, 512, 147),
+    'emblem-imperial': (f'{SEAL}, a coiled dragon, black ink with imperial yellow ring', 512, 512, 148),
     'portrait-player': (f'young determined wuxia hero, about fifteen years old, simple hemp robe, hair tied up, {PORTRAIT}', 512, 512, 51),
-    'portrait-sect': (f'stern middle aged martial artist in sect robes with a sword on his back, {PORTRAIT}', 512, 512, 52),
-    'portrait-wanderer': (f'scarred rough wandering bandit with a broadsword, bamboo hat, {PORTRAIT}', 512, 512, 53),
+    'portrait-sect': (f'stern middle-aged chinese martial arts master with a short black beard, about forty-five years old, sect robes, calm dignified face, {PORTRAIT}', 512, 512, 152),
+    'portrait-wanderer': (f'rough middle-aged bandit man with stubble and a scar across his cheek, bamboo hat, tattered clothes, menacing glare, {PORTRAIT}', 512, 512, 153),
 }
 
 
@@ -64,10 +64,10 @@ def process(name, data):
 
 
 def main():
-    names = sys.argv[1:] or list(ART)
+    names = [a for a in sys.argv[1:] if not a.startswith('--')] or list(ART)
     for i, name in enumerate(names):
         prompt, w, h, seed = ART[name]
-        if len(sys.argv) > 1 and '--seed' not in sys.argv:
+        if len(names) < len(ART) and '--seed' not in sys.argv:
             seed += int(time.time()) % 1000  # 다시 만들 때는 다른 그림
         print(f'[{i + 1}/{len(names)}] {name}', flush=True)
         process(name, fetch(prompt, w, h, seed))
