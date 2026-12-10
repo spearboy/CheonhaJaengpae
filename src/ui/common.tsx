@@ -30,7 +30,7 @@ export const artLine = (id: string, mastery: number) => {
 export const weaponLabel = (w: Weapon | null) => (!w ? '없음' : w.legendId ? LEGEND[w.legendId].name : `${GRADE_NAMES[w.grade]} ${WEAPON_TYPES[w.kind].name}`);
 
 /** 문파 문양: 세력 색 낙관 테두리 + 문파 이름 첫 글자 (코드로 그린다) */
-const GROUP_COLOR: Record<string, string> = {
+export const GROUP_COLOR: Record<string, string> = {
   ninesects: '#a17a2a', orthodox: '#2f5d8a', clan: '#2f6b5a', unorthodox: '#4a4a4a', demonic: '#a8322a', neutral: '#7a5230', outland: '#b8692a', imperial: '#b89412',
 };
 export function Emblem({ sectId, size = 44 }: { sectId: string | null; size?: number }) {

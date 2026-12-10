@@ -1,15 +1,18 @@
 // 전투 화면: 자동 재생, '개입'을 누르면 수동 전투(공격·아이템·회피·방어)
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BATTLE_ITEMS, type Battle, type BattleEvent, type BattleResult } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
 import { startBattle } from '../core/game';
 import { battleLines, repOf, seedOf, ultimateShout } from '../core/dialogue';
-import { monthOf } from '../core/rules';
+import { SECT, monthOf } from '../core/rules';
 import type { Fighter, Person } from '../core/types';
 import { asset } from './assets';
-import { Bar, Modal, personRealm, sectName, weaponLabel } from './common';
+import type { Look } from './Stage3D';
+import { GROUP_COLOR, Bar, Modal, personRealm, sectName, weaponLabel } from './common';
 import { getGame } from './store';
 import { isMuted, setMuted, sfx } from './sfx';
+
+const Stage3D = lazy(() => import('./Stage3D'));
 
 export interface BattleRequest {
   enemy: Person;
@@ -41,6 +44,9 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [cutin, setCutin] = useState<{ side: 0 | 1; move: string; art: string; shout: string } | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [mute, setMute] = useState(isMuted());
+  const [use3d, setUse3d] = useState(true);
+  const anchors = useRef<[HTMLDivElement | null, HTMLDivElement | null]>([null, null]);
+  const [looks] = useState<[Look, Look]>(() => [lookOf(g.player, g.player.gender), lookOf(req.enemy, seedOf(req.enemy.id) % 3 === 0 ? 'f' : 'm')]);
   const logRef = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const popId = useRef(0);
@@ -144,6 +150,12 @@ export function BattleView({ req }: { req: BattleRequest }) {
           </span>
         </div>
         <div className="stage" style={{ ['--spd' as string]: speed, backgroundImage: bg ? `url(${bg})` : undefined }}>
+          {use3d && (
+            <Suspense fallback={null}>
+              <Stage3D looks={looks} anim={anim} speed={speed} anchors={anchors.current} onFail={() => setUse3d(false)}
+                ko={[finished && !cutin && b.winner !== 0, finished && !cutin && b.winner !== 1]} />
+            </Suspense>
+          )}
           {([1, 0] as const).map((side) => {
             const p = side === 0 ? me : foe;
             const img = sprite(p, side);
@@ -151,12 +163,12 @@ export function BattleView({ req }: { req: BattleRequest }) {
             const ko = finished && !cutin && b.winner !== side;
             return (
               <Fragment key={side}>
-                <div className={`plat p${side}`} />
-                <div className={`sprite s${side} ${anim[side]} ${ko ? 'ko' : ''} ${hitSide === side ? 'hit' : ''} ${p.role === 'beast' ? 'beast' : ''}`}>
-                  <div className="bob">
+                {!use3d && <div className={`plat p${side}`} />}
+                <div ref={(el) => { anchors.current[side] = el; }} className={`sprite s${side} ${use3d ? 'anchor' : `${anim[side]} ${ko ? 'ko' : ''}`} ${hitSide === side ? 'hit' : ''} ${p.role === 'beast' ? 'beast' : ''}`}>
+                  {!use3d && <div className="bob">
                     {img ? <img src={img} alt={p.name} draggable={false} />
                       : <div className="token" style={{ backgroundImage: pic ? `url(${pic})` : undefined }}>{!pic && <span>{p.role === 'beast' ? '虎' : '人'}</span>}</div>}
-                  </div>
+                  </div>}
                   {hitSide === side && <svg className="slash" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 88 Q 50 52 94 8" /></svg>}
                   {pops.filter((x) => x.side === side).map((x) => <span key={x.id} className={`pop ${x.kind}`}>{x.text}</span>)}
                 </div>
@@ -335,4 +347,16 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick }: { b: Battle; menu: M
       </div>
     </div>
   );
+}
+
+/** 3D 인물 겉모습: 성별·세력 색·병기·삿갓 */
+function lookOf(p: Person, gender: 'm' | 'f'): Look {
+  const sect = p.sectId ? SECT[p.sectId] : null;
+  return {
+    gender,
+    robe: sect ? GROUP_COLOR[sect.group] : p.id === 'player' ? '#c9b98f' : '#7a5a3a',
+    weapon: p.weapon?.kind ?? null,
+    beast: p.role === 'beast',
+    hat: !sect && p.id !== 'player',
+  };
 }

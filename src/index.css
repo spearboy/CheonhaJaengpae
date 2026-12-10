@@ -284,7 +284,7 @@ kbd { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 3px; padd
 body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크롤되지 않게 */
 
 /* 전투 무대: 두 인물이 대각선으로 마주 선다 (앞쪽 왼아래가 나, 뒤쪽 오른위가 상대) */
-.stage { --spd: 1; position: relative; flex: none; height: clamp(200px, 44vh, 470px); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+.stage { --spd: 1; position: relative; flex: none; height: clamp(220px, 54vh, 600px); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
   background: linear-gradient(180deg, var(--paper-2), var(--paper-3)) center/cover; }
 .stage::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(243, 234, 216, 0.25)); pointer-events: none; }
 .plat { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 30, 20, 0.38), rgba(40, 30, 20, 0.12) 70%, transparent); }
@@ -334,3 +334,6 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .stage .cutin { left: 0; right: 0; z-index: 6; }
 .stage .stamp { z-index: 6; }
 @media (prefers-reduced-motion: reduce) { .sprite, .sprite .bob, .sprite img { animation: none !important; } }
+.stage3d { position: absolute; inset: 0; }
+.stage3d canvas { width: 100% !important; height: 100% !important; display: block; }
+.sprite.anchor { animation: none !important; transform: translateX(-50%); right: auto; bottom: auto; pointer-events: none; }
