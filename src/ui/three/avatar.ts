@@ -6,8 +6,12 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { INK, SKIN, attachWeapon, buildFigure, makeAura, surface, toonGradient, type Limb, type Look, type Part, type Rig } from './figure';
 import { CHARGE, Cloth, HURT, P, PoseSpring, STANCE, animateTiger, applyPose, guardOf, mix, sample, type Kind, type Motion } from './motion';
 import { clothMap, clothNormal } from './textures';
+import { retargetClips } from './retarget';
 import { HAND, handGuard, sampleHand, type HKey } from './handmotion';
 
+/** 창·봉을 두 손으로 잡는 자세: 오른손은 허리 앞, 왼손은 자루 앞쪽, 끝은 상대를 향해 비스듬히 */
+const HOLD: HKey = { t: 0, R: [0.3, 1.1, 0.3], D: [-0.05, 0.42, 0.9], grip: 0.55, tw: -0.25 };
+const HOLD_RUN: HKey = { t: 0, R: [0.3, 1.15, 0.2], D: [0, 0.2, 1], grip: 0.5 };
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QD = new THREE.Quaternion();
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), E1 = new THREE.Vector3(), E2 = new THREE.Vector3();
 const clamp1 = (x: number) => Math.max(-1, Math.min(1, x));
@@ -54,9 +58,26 @@ export interface Body {
   tint(color: string | null, amount: number): void;
 }
 
-let lib: Promise<GLTF> | null = null;
-const load = () => (lib ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/ual.gltf`));
-const ARMED: Kind[] = ['sword', 'blade', 'dual', 'spear', 'staff'];
+let lib: Promise<{ g: GLTF; clips: THREE.AnimationClip[] }> | null = null;
+/** 1편 모델·동작 + 2편 동작(검 연속기·막기·돌진·갈고리·넉백·닌자 점프·던지기)을 1편 뼈대로 옮겨 붙인 것 */
+const load = () => (lib ??= (async () => {
+  const loader = new GLTFLoader(), base = import.meta.env.BASE_URL;
+  const g = await loader.loadAsync(`${base}models/ual.gltf`);
+  let extra: THREE.AnimationClip[] = [];
+  try { const g2 = await loader.loadAsync(`${base}models/ual2.glb`); extra = retargetClips(g2.scene, g2.animations, g.scene); } catch { /* 2편이 없어도 1편 동작으로 돈다 */ }
+  return { g, clips: [...g.animations, ...extra] };
+})());
+/** 쥔 병기로 정하는 몸놀림 갈래 */
+function weaponKind(w: Look['weapon']): Kind | null {
+  switch (w) {
+    case 'sword': case 'dagger': case 'fan': case 'whip': return 'sword';
+    case 'dualsword': return 'dual';
+    case 'greatsword': case 'blade': return 'blade';
+    case 'spear': case 'glaive': return 'spear';
+    case 'staff': return 'staff';
+    default: return null;
+  }
+}
 
 export function createBody(look: Look): Body {
   return look.beast ? new ProcBody(look) : new AvatarBody(look);
@@ -67,7 +88,7 @@ class AvatarBody implements Body {
   root = new THREE.Group();
   tip: THREE.Object3D = new THREE.Object3D(); base: THREE.Object3D = new THREE.Object3D();
   aura: THREE.Mesh;
-  height = 2.3; beast = false; ghostable = false;
+  height = 2.3; beast = false; ghostable = true;
   private mats: THREE.MeshStandardMaterial[] = [];
   private mixer: THREE.AnimationMixer | null = null;
   private actions: Record<string, THREE.AnimationAction> = {};
@@ -87,13 +108,13 @@ class AvatarBody implements Body {
     this.tip.position.set(0.3, 1.3, 0.3); this.base.position.set(0.3, 1.1, 0);
     this.root.add(this.tip, this.base);
     this.aura = makeAura(this.root);
-    load().then((g) => this.build(g)).catch(() => { // 모델을 못 읽으면 도형 인물로
+    load().then(({ g, clips }) => this.build(g, clips)).catch(() => { // 모델을 못 읽으면 도형 인물로
       this.fallback = new ProcBody(look, this.root);
       this.tip = this.fallback.tip; this.base = this.fallback.base;
     });
   }
 
-  private build(g: GLTF) {
+  private build(g: GLTF, clips: THREE.AnimationClip[]) {
     const look = this.look, fem = look.gender === 'f';
     const model = cloneSkinned(g.scene);
     model.updateMatrixWorld(true);
@@ -293,32 +314,38 @@ class AvatarBody implements Body {
     this.model = model;
     for (const n of ['spine.002', 'upper_arm.L', 'forearm.L', 'hand.L', 'upper_arm.R', 'forearm.R', 'hand.R', 'thigh.R', 'shin.R', 'foot.R']) this.bones[n] = bone(`DEF-${n}`);
     this.mixer = new THREE.AnimationMixer(model);
-    for (const clip of g.animations) this.actions[clip.name] = this.mixer.clipAction(clip);
+    for (const clip of clips) this.actions[clip.name] = this.mixer.clipAction(clip);
   }
 
   /** 상태에 맞는 동작을 고른다. scrub이 있으면 그 진행도(0~1)로 직접 맞춘다 */
   private pick(st: BodyState): { name: string; scrub?: number; once?: boolean; rate?: number } {
-    const stance = this.armed ? { name: 'Sword_Idle' } : { name: 'Punch_Enter', scrub: 0.999 };
+    const wk = weaponKind(this.look.weapon), blades = wk === 'sword' || wk === 'blade' || wk === 'dual';
+    const shield = this.look.weapon === 'shield';
+    const stance = shield ? { name: 'Idle_Shield_Loop' } : wk ? { name: 'Sword_Idle' } : { name: 'Punch_Enter', scrub: 0.999 };
     const k = st.k ?? 0;
     switch (st.mode) {
       case 'attack': {
-        const reps = Math.min(4, st.motion?.hits.length ?? 1); // 연타는 동작을 그만큼 되풀이한다
+        const kind = st.kind ?? 'fist', step = Math.min(2, st.step ?? 0);
+        const reps = Math.min(4, st.motion?.hits.length ?? 1);
+        if (blades && (kind === 'sword' || kind === 'blade' || kind === 'dual')) // 검 연속기: 1·2·3타, 비기는 연속 콤보
+          return st.big ? { name: 'Sword_Regular_Combo', scrub: k } : { name: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'][step], scrub: k };
+        if (wk === 'spear' || wk === 'staff' || kind === 'palm') return stance; // 창·봉·장은 손으로 짠 동작을 얹는다
+        if (kind === 'hidden') return { name: 'OverhandThrow', scrub: k };
         const rk = (k * reps) % 1, n = Math.floor(k * reps);
-        const kind = st.kind ?? 'fist';
-        const authored = (this.armed || kind === 'palm') && HAND[kind]?.[Math.min(2, st.big ? 2 : st.step ?? 0)]?.length;
-        if (ARMED.includes(kind) && this.armed && (kind === 'sword' || kind === 'blade') && (st.step ?? 0) === 0 && !st.big) return { name: 'Sword_Attack', scrub: rk }; // 1타는 제작 동작 그대로
-        if (authored) return stance; // 내가 짠 동작은 기본 자세 위에서 재생한다
-        if (kind === 'hidden') return { name: 'Spell_Simple_Shoot', scrub: rk };
-        if (kind === 'palm' && (st.step === 2 || st.big) && reps === 1) return { name: 'Spell_Simple_Shoot', scrub: rk };
-        return { name: ((st.step ?? 0) + n) % 2 ? 'Punch_Cross' : 'Punch_Jab', scrub: rk };
+        if (st.big || (step === 2 && reps === 1)) return { name: 'Melee_Hook', scrub: k };
+        return { name: (step + n) % 2 ? 'Punch_Cross' : 'Punch_Jab', scrub: rk };
       }
+      case 'block':
+        if (shield) return { name: 'Shield_OneShot', scrub: 0.35 };
+        if (blades) return { name: 'Sword_Block', scrub: 0.3 };
+        return stance;
       case 'run': return { name: (st.speed ?? 1) > 1.25 ? 'Sprint_Loop' : 'Jog_Fwd_Loop', rate: Math.max(0.7, st.speed ?? 1) };
-      case 'dash': return { name: 'Roll', scrub: k };
-      case 'jump': return { name: 'Jump_Loop' };
-      case 'hurt': return { name: st.big ? 'Hit_Head' : 'Hit_Chest', scrub: k };
+      case 'dash': return blades ? { name: 'Sword_Dash_RM', scrub: 0.25 + k * 0.35 } : { name: 'Sprint_Loop', scrub: 0.3 }; // 구르지 않고 몸을 숙여 내달린다
+      case 'jump': return { name: 'NinjaJump_Idle_Loop' };
+      case 'hurt': return st.big ? { name: 'Hit_Knockback', scrub: k } : { name: 'Hit_Chest', scrub: k };
       case 'ko': return { name: 'Death01', once: true };
       case 'charge': return { name: 'Spell_Simple_Idle_Loop' };
-      default: return stance; // idle·block
+      default: return stance;
     }
   }
 
@@ -341,24 +368,19 @@ class AvatarBody implements Body {
       if (want.scrub !== undefined) a.time = Math.min(0.999, Math.max(0, want.scrub)) * a.getClip().duration;
     }
     this.mixer.update(dt);
-    // 막기: 몸을 낮추고 앞으로 숙인다
-    const g = st.mode === 'block' ? 1 : 0;
-    this.model.rotation.x += (g * 0.16 - this.model.rotation.x) * Math.min(1, dt * 12);
-    this.model.position.y += (-g * 0.1 - this.model.position.y) * Math.min(1, dt * 12);
-    // 손으로 짠 동작을 덮어쓴다: 병기별 연속기·발차기·쌍장, 병기별 막기
-    this.guardW += ((st.mode === 'block' ? 1 : 0) - this.guardW) * Math.min(1, dt * 14);
-    const kind = st.kind ?? (this.armed ? 'sword' : 'fist');
-    if (st.mode === 'attack') {
-      const list = HAND[this.armed || kind === 'fist' || kind === 'palm' ? kind : 'fist'];
-      const reps = Math.min(4, st.motion?.hits.length ?? 1);
-      const keys = list?.[Math.min(2, st.big ? 2 : st.step ?? 0)];
-      const pure = this.armed && (kind === 'sword' || kind === 'blade') && (st.step ?? 0) === 0 && !st.big;
-      const h = !pure && keys && sampleHand(keys, reps > 1 && !st.big ? (st.k ?? 0) : ((st.k ?? 0) * reps) % 1);
-      if (h) this.applyHand(h.key, h.w);
-    } else if (this.guardW > 0.02) this.applyHand(handGuard(this.guardKind ??= kind, this.look.weapon), this.guardW);
+    // 손으로 짠 동작을 덮어쓴다: 창·봉 연속기와 잡는 자세, 장법, 병기에 맞는 막기
+    const wk = weaponKind(this.look.weapon), pole = wk === 'spear' || wk === 'staff';
+    const clipBlock = this.look.weapon === 'shield' || wk === 'sword' || wk === 'blade' || wk === 'dual';
+    this.guardW += ((st.mode === 'block' && !clipBlock ? 1 : 0) - this.guardW) * Math.min(1, dt * 14);
+    const kind = st.kind ?? wk ?? 'fist';
+    if (st.mode === 'attack' && (pole || kind === 'palm')) {
+      const keys = HAND[pole ? wk! : 'palm']?.[Math.min(2, st.big ? 2 : st.step ?? 0)];
+      const h = keys && sampleHand(keys, st.k ?? 0);
+      if (h) { if (pole) this.applyHand(HOLD, 1); this.applyHand(h.key, h.w); }
+    } else if (this.guardW > 0.02) this.applyHand(handGuard(kind, this.look.weapon), this.guardW);
+    else if (pole && st.mode !== 'ko' && st.mode !== 'hurt') this.applyHand(st.mode === 'run' || st.mode === 'dash' ? HOLD_RUN : HOLD, 1); // 창은 두 손으로 비스듬히 겨눈다
     this.cloth.update({ root: this.root, sway: this.sway }, dt, now);
   }
-  private guardKind: Kind | undefined;
 
   /** 손·발 목표(인물 기준 좌표)를 IK로 풀어 뼈에 입힌다. w는 원래 동작과 섞는 세기 */
   private applyHand(key: HKey, w: number) {

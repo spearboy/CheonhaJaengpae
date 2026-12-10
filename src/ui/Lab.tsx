@@ -17,6 +17,7 @@ export default function Lab() {
     const stage = createStage(el, { fov: 36, shadow: 6, groundR: 40, fog: [20, 60] });
     const body = createBody({ gender: q.get('g') === 'f' ? 'f' : 'm', robe: q.get('robe') ?? '#2f5d8a', weapon, beast: false, hat: q.get('hat') === '1', mind: q.get('mind') ? { art: q.get('mind')!, natures: [] } : undefined });
     stage.scene.add(body.root);
+    (window as unknown as { body: unknown }).body = body;
     const clock = new THREE.Clock();
     let raf = 0, t = 0;
     const loop = () => {

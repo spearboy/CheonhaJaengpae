@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Family, Nature } from '../../core/types';
 import { brushArc, flameTex, smokeTex } from './textures';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export interface FxReq {
   side: 0 | 1;
@@ -477,9 +478,13 @@ export class FxKit {
 
   /** 잔상: 몸의 반투명한 그림자가 남았다가 사라진다 (도형은 원본과 함께 쓰므로 재질만 버린다) */
   ghost(src: THREE.Object3D, c: THREE.Color, life = 0.32) {
-    const g = src.clone(true);
-    const mat = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.32, depthWrite: false });
+    // 뼈대 인물은 뼈까지 복제해 그 순간의 자세를 굳힌다
+    let skinned = false; src.traverse((o) => { if (o instanceof THREE.SkinnedMesh) skinned = true; });
+    const g = skinned ? cloneSkinned(src) : src.clone(true);
+    g.matrixAutoUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.6), transparent: true, opacity: 0.32, depthWrite: false });
     g.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = mat; o.castShadow = false; } });
+    if (skinned) g.updateMatrixWorld(true);
     this.scene.add(g);
     let t = 0;
     this.list.push({ update: (dt) => { t += dt; mat.opacity = 0.32 * Math.max(0, 1 - t / life); return t < life; }, dispose: () => { this.scene.remove(g); mat.dispose(); } });
