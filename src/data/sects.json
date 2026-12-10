@@ -1,0 +1,672 @@
+[
+ {
+  "id": "s0",
+  "name": "소림사",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "하남 숭산, 불가. 무림의 태산북두",
+  "intro": "천 년 넘게 무림의 중심을 지켜 온 불가의 본산. 규율이 엄하고 살생을 꺼리지만, 익힐 수 있는 절기가 가장 많다",
+  "fits": "느리지만 확실하게 강해지고 싶은 플레이",
+  "title": "금강나한"
+ },
+ {
+  "id": "s1",
+  "name": "무당파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "호북 무당산, 도가. 내가권의 본산",
+  "intro": "도가 내가권의 본산. 부드러움으로 강함을 이기는 무공을 전하며 소림과 함께 정파의 양대 기둥이다",
+  "fits": "방어와 반격 위주의 끈질긴 싸움",
+  "title": "태극진인"
+ },
+ {
+  "id": "s2",
+  "name": "화산파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "섬서 화산, 도가. 검의 명문",
+  "intro": "매화검으로 이름난 도가 검문. 한때 몰락했다가 다시 일어선 문파로, 자존심이 강하고 검에 모든 것을 건다",
+  "fits": "검 하나로 이름을 떨치는 성장",
+  "title": "매화검주"
+ },
+ {
+  "id": "s3",
+  "name": "아미파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "사천 아미산, 불가. 주로 비구니",
+  "intro": "비구니가 이끄는 불가 문파. 맑고 엄한 계율을 지키며, 여성 제자가 많고 검과 장법이 고르다",
+  "fits": "계율을 지키며 정의를 실천하는 플레이",
+  "title": "보현검니"
+ },
+ {
+  "id": "s4",
+  "name": "곤륜파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "청해 곤륜산, 도가. 경공의 명문, 마교와 대립",
+  "intro": "서쪽 끝 설산의 도가 문파. 경공이 뛰어나고 마교와 국경을 맞대고 싸워 왔다",
+  "fits": "빠른 몸놀림과 마교 토벌",
+  "title": "운룡검객"
+ },
+ {
+  "id": "s5",
+  "name": "공동파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "감숙 공동산. 강맹한 권법",
+  "intro": "서북의 거친 땅에서 강맹한 권법을 다듬은 문파. 칠상권처럼 대가를 치르고 힘을 얻는 무공이 있다",
+  "fits": "위험을 감수하는 공격형",
+  "title": "칠상권왕"
+ },
+ {
+  "id": "s6",
+  "name": "점창파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "운남 점창산. 쾌검",
+  "intro": "남쪽 운남의 쾌검 문파. 첫 수에 승부를 거는 빠른 검이 특징이다",
+  "fits": "선제공격과 치명타",
+  "title": "사일검호"
+ },
+ {
+  "id": "s7",
+  "name": "청성파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "사천 청성산, 도가",
+  "intro": "사천의 도가 문파. 부드러운 검과 날카로운 장법을 함께 쓴다",
+  "fits": "균형 잡힌 도가 무공",
+  "title": "송풍검선"
+ },
+ {
+  "id": "s8",
+  "name": "종남파",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "섬서 종남산, 도가. 화산의 경쟁 문파",
+  "intro": "화산과 오래 경쟁해 온 섬서의 도가 문파. 정통성과 명예를 중시한다",
+  "fits": "라이벌 문파와 겨루는 이야기",
+  "title": "종남검협"
+ },
+ {
+  "id": "s9",
+  "name": "개방",
+  "align": "orthodox",
+  "group": "ninesects",
+  "desc": "전국에 분타, 거지들의 방. 정보망",
+  "intro": "천하의 거지들이 모인 방. 전국에 분타를 두어 정보가 가장 빠르고, 의협을 첫째로 친다",
+  "fits": "정보와 의협, 강맹한 장법",
+  "title": "항룡신개"
+ },
+ {
+  "id": "s10",
+  "name": "숭산파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "하남 숭산, 오악검파. 패권 지향",
+  "intro": "오악검파의 맏이. 중원 무림을 하나로 묶으려는 야심이 있다",
+  "fits": "세력 확장과 정치",
+  "title": "숭산검패"
+ },
+ {
+  "id": "s11",
+  "name": "태산파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "산동 태산, 오악검파. 무겁고 단단한 검",
+  "intro": "동악 태산의 검파. 무겁고 흔들림 없는 검을 쓴다",
+  "fits": "정면으로 버티는 싸움",
+  "title": "태악검웅"
+ },
+ {
+  "id": "s12",
+  "name": "형산파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "호남 형산, 오악검파. 환상적인 변초",
+  "intro": "남악 형산의 검파. 환상처럼 변하는 검과 음률을 사랑하는 기풍이 있다",
+  "fits": "변칙적인 검술",
+  "title": "낙안검객"
+ },
+ {
+  "id": "s13",
+  "name": "항산파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "산서 항산, 오악검파. 비구니 검파",
+  "intro": "북악 항산의 비구니 검파. 여럿이 함께 펼치는 검진으로 지킨다",
+  "fits": "수비와 동료",
+  "title": "항산검니"
+ },
+ {
+  "id": "s14",
+  "name": "전진교",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "섬서 종남산 중양궁, 도교",
+  "intro": "도가 전진교의 무공 문파. 북두칠성 검진과 선천공으로 이름 높다",
+  "fits": "도가 정통과 진법",
+  "title": "중양진인"
+ },
+ {
+  "id": "s15",
+  "name": "모산파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "강소 모산, 도교 술법",
+  "intro": "부적과 술법을 다루는 도가 문파. 귀신과 강시를 다스린다고 알려졌다",
+  "fits": "술법과 기예 위주의 색다른 플레이",
+  "title": "모산천사"
+ },
+ {
+  "id": "s16",
+  "name": "해남파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "해남도, 섬 검파. 바다와 바람의 검",
+  "intro": "남쪽 바다 섬의 쾌검 문파. 중원과 거리를 두고 독자적으로 지낸다",
+  "fits": "변방에서 시작하는 쾌검사",
+  "title": "해남검룡"
+ },
+ {
+  "id": "s17",
+  "name": "천산파",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "신강 천산, 고산 검파. 한기",
+  "intro": "서역 천산의 검파. 차가운 검과 그물 같은 암기를 함께 쓴다",
+  "fits": "검과 암기를 섞는 싸움",
+  "title": "설봉검선"
+ },
+ {
+  "id": "s18",
+  "name": "신검문",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "강서의 소문파. 검 하나만 판다",
+  "intro": "검 하나만 파고드는 작은 문파. 초식은 적지만 일검에 모든 것을 건다",
+  "fits": "단순하고 강한 한 방",
+  "title": "일검무적"
+ },
+ {
+  "id": "s19",
+  "name": "청운검관",
+  "align": "orthodox",
+  "group": "orthodox",
+  "desc": "절강의 무관. 평민도 받아주는 도장",
+  "intro": "마을마다 있는 작은 검관. 누구든 받아 주며 기초를 탄탄히 가르친다",
+  "fits": "처음 하는 사람에게 맞는 무난한 시작",
+  "title": "청운검협"
+ },
+ {
+  "id": "s20",
+  "name": "남궁세가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "안휘 합비. 검가(劍家)의 자존심",
+  "intro": "천하제일가를 자처하는 검가. 위엄과 가문의 명예를 무엇보다 중시한다",
+  "fits": "명문가의 후계자 이야기",
+  "title": "창궁검제"
+ },
+ {
+  "id": "s21",
+  "name": "모용세가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "강남 고소. 남의 무공을 되돌려 친다",
+  "intro": "상대의 초식을 되돌려 주는 두전성이로 이름난 가문",
+  "fits": "상대를 받아치는 기교파",
+  "title": "성이공자"
+ },
+ {
+  "id": "s22",
+  "name": "제갈세가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "하남 남양. 진법·기관·책략",
+  "intro": "진법과 기관, 계략의 가문. 무력보다 머리로 싸운다",
+  "fits": "지식 위주의 전략가",
+  "title": "와룡신산"
+ },
+ {
+  "id": "s23",
+  "name": "사천당가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "사천 성도. 독과 암기",
+  "intro": "독과 암기의 가문. 정파에 속하지만 다른 문파가 늘 경계한다",
+  "fits": "암기와 독을 쓰는 변칙 플레이",
+  "title": "만천독수"
+ },
+ {
+  "id": "s24",
+  "name": "하북팽가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "하북. 호쾌한 도법",
+  "intro": "도법의 명가. 성격이 거칠고 호탕하다",
+  "fits": "강하게 베어 넘기는 도객",
+  "title": "오호도왕"
+ },
+ {
+  "id": "s25",
+  "name": "황보세가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "산동. 권장(拳掌)의 가문",
+  "intro": "강맹한 장법과 단단한 몸을 자랑하는 가문",
+  "fits": "맨손과 외공",
+  "title": "파천권호"
+ },
+ {
+  "id": "s26",
+  "name": "산동악가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "산동. 군문 출신 창술 가문",
+  "intro": "충의로 이름난 장수 가문. 전장의 창법을 전한다",
+  "fits": "충성과 창술",
+  "title": "충의창신"
+ },
+ {
+  "id": "s27",
+  "name": "진주언가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "강남 진주. 권법과 금강공",
+  "intro": "금강 같은 주먹과 외공의 가문",
+  "fits": "몸으로 버티는 권사",
+  "title": "금강권협"
+ },
+ {
+  "id": "s28",
+  "name": "무한진가",
+  "align": "orthodox",
+  "group": "clan",
+  "desc": "호북 무한. 상인 겸 무가",
+  "intro": "쌍도와 동전 암기를 쓰는 상인 출신 가문",
+  "fits": "쌍도와 암기를 함께 쓰는 싸움",
+  "title": "금전쌍도"
+ },
+ {
+  "id": "s29",
+  "name": "녹림",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "산채 연합(녹림칠십이채). 산적",
+  "intro": "천하의 산적들이 모인 연합. 힘이 곧 법이다",
+  "fits": "거칠고 자유로운 악당",
+  "title": "산왕패도"
+ },
+ {
+  "id": "s30",
+  "name": "장강수로채",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "장강 수로. 수적",
+  "intro": "장강 물길을 장악한 수적 연합",
+  "fits": "물 위의 세력 다툼",
+  "title": "장강수왕"
+ },
+ {
+  "id": "s31",
+  "name": "하오문",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "전국의 기루·객잔·뒷골목. 정보",
+  "intro": "거지, 기녀, 점소이 같은 밑바닥 사람들의 조직. 정보와 잡기에 능하다",
+  "fits": "정보와 잔꾀",
+  "title": "천면귀영"
+ },
+ {
+  "id": "s32",
+  "name": "사도련",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "사파 문파들의 연합 맹",
+  "intro": "사파 문파들을 하나로 묶은 연합. 정사대전의 한 축이다",
+  "fits": "사파의 정점을 노리는 야망",
+  "title": "사도패왕"
+ },
+ {
+  "id": "s33",
+  "name": "흑룡방",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "강남 항구. 밀수와 도박장",
+  "intro": "대도시 뒷골목을 장악한 흑도 방회",
+  "fits": "도시 암흑가의 패권",
+  "title": "흑룡파해"
+ },
+ {
+  "id": "s34",
+  "name": "살막",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "은밀한 살수 집단. 의뢰 살인",
+  "intro": "돈을 받고 사람을 죽이는 살수 집단. 그림자 속에서 움직인다",
+  "fits": "암살과 치명타",
+  "title": "무영살귀"
+ },
+ {
+  "id": "s35",
+  "name": "혈영문",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "추적·암살 전문 살수 집단",
+  "intro": "추적과 독침에 능한 살수 집단",
+  "fits": "추적과 사냥",
+  "title": "혈영추혼"
+ },
+ {
+  "id": "s36",
+  "name": "흑풍대",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "전장형 살수 집단. 집단 암습",
+  "intro": "창진으로 움직이는 사파의 무력 집단",
+  "fits": "집단 전투",
+  "title": "흑풍창귀"
+ },
+ {
+  "id": "s37",
+  "name": "귀왕곡",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "남쪽 깊은 계곡. 시독과 강시",
+  "intro": "시체와 음기를 다루는 금기의 골짜기",
+  "fits": "강시술 같은 어두운 술법",
+  "title": "시귀왕"
+ },
+ {
+  "id": "s38",
+  "name": "독문(오독문)",
+  "align": "unorthodox",
+  "group": "unorthodox",
+  "desc": "운남. 오독(뱀·지네·전갈·두꺼비·거미)",
+  "intro": "다섯 독을 섬기는 독공의 문파",
+  "fits": "독 하나로 끝까지 가는 플레이",
+  "title": "오독신군"
+ },
+ {
+  "id": "s39",
+  "name": "천마신교",
+  "align": "demonic",
+  "group": "demonic",
+  "desc": "십만대산 또는 신강 천산. 천마 숭배, 마교의 정점. 9경지 1~3성",
+  "intro": "천마를 섬기는 마교의 본산. 강함이 곧 정의이며 교주의 명령은 절대적이다",
+  "fits": "마도의 정점과 천마대전",
+  "title": "마도존자"
+ },
+ {
+  "id": "s40",
+  "name": "혈교",
+  "align": "demonic",
+  "group": "demonic",
+  "desc": "서장의 깊은 산중. 피를 바치는 사교. 5경지 1~6환",
+  "intro": "피를 힘의 근원으로 삼는 사교. 한 번 멸문했으나 부활을 노린다",
+  "fits": "금기와 복수",
+  "title": "혈마사도"
+ },
+ {
+  "id": "s41",
+  "name": "배교",
+  "align": "demonic",
+  "group": "demonic",
+  "desc": "장루를 만드는 주술·환술의 사교",
+  "intro": "환술과 섭혼술로 사람을 홀리는 사교",
+  "fits": "정신을 다루는 변칙 플레이",
+  "title": "구유환군"
+ },
+ {
+  "id": "s42",
+  "name": "명교",
+  "align": "demonic",
+  "group": "demonic",
+  "desc": "서역에서 온 불을 섬기는 교. 민중 반란의 기운",
+  "intro": "성화를 섬기는 교단. 민중 사이에 뿌리를 두고 있다",
+  "fits": "마교이면서 민중의 편에 서는 이야기",
+  "title": "성화명존"
+ },
+ {
+  "id": "s43",
+  "name": "일월신교",
+  "align": "demonic",
+  "group": "demonic",
+  "desc": "흙목애 부근. 해와 달을 섬기는 교",
+  "intro": "해와 달을 섬기는 마교. 흡성대법 같은 금기의 무공이 있다",
+  "fits": "남의 힘을 빼앗아 강해지는 길",
+  "title": "일월마군"
+ },
+ {
+  "id": "s44",
+  "name": "북명마궁",
+  "align": "demonic",
+  "group": "demonic",
+  "desc": "북방 빙원 너머의 마교 분파. 한기 마공",
+  "intro": "북방 얼음 땅의 마궁. 모든 것을 얼리는 마공을 쓴다",
+  "fits": "냉혹한 얼음 마공",
+  "title": "빙마군"
+ },
+ {
+  "id": "s45",
+  "name": "천하표국",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "북경. 전국 표행망을 가진 최대 표국",
+  "intro": "천하의 짐과 사람을 지키는 표국. 정사 어느 쪽과도 거래한다",
+  "fits": "호위와 여행",
+  "title": "천리신표"
+ },
+ {
+  "id": "s46",
+  "name": "홍운상단",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "항주. 비단·차 교역 대상단",
+  "intro": "대륙을 잇는 상단. 돈이 곧 무공이다",
+  "fits": "재화를 모아 강해지는 플레이",
+  "title": "홍운금상"
+ },
+ {
+  "id": "s47",
+  "name": "조방(漕幫)",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "대운하 연안. 물류와 운송 노동자 방회",
+  "intro": "운하 뱃사람들의 방회. 물길의 의리로 뭉쳤다",
+  "fits": "물길과 의리",
+  "title": "운하권왕"
+ },
+ {
+  "id": "s48",
+  "name": "염방",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "회하 소금길. 소금 밀매",
+  "intro": "소금 길을 장악한 방회. 관부와 다투기도 한다",
+  "fits": "이권 다툼",
+  "title": "백염도객"
+ },
+ {
+  "id": "s49",
+  "name": "천기각",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "낙양. 정보를 파는 중립 기관",
+  "intro": "천하의 정보를 사고파는 정보 조직",
+  "fits": "정보와 비밀",
+  "title": "천이통령"
+ },
+ {
+  "id": "s50",
+  "name": "의선문",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "강남의 의술 문파. 양쪽 모두 치료",
+  "intro": "의술로 사람을 살리는 문파. 적과 아군을 가리지 않고 치료한다",
+  "fits": "살생을 피하는 의원",
+  "title": "회춘신의"
+ },
+ {
+  "id": "s51",
+  "name": "수리도장",
+  "align": "neutral",
+  "group": "neutral",
+  "desc": "강호 유랑 무인들이 모인 무관",
+  "intro": "여러 무공을 주워 배운 떠돌이 무관. 문턱이 가장 낮다",
+  "fits": "어디에도 매이지 않는 낭인",
+  "title": "백가무객"
+ },
+ {
+  "id": "s52",
+  "name": "북해빙궁",
+  "align": "outland",
+  "group": "outland",
+  "desc": "북쪽 끝 얼음 바다. 한기 무공",
+  "intro": "북쪽 얼음 바다의 궁. 차가운 무공으로 중원을 경계한다",
+  "fits": "얼음 무공과 새외 이야기",
+  "title": "빙백신군"
+ },
+ {
+  "id": "s53",
+  "name": "남만야수궁",
+  "align": "outland",
+  "group": "outland",
+  "desc": "남만 밀림. 야수 조련과 독",
+  "intro": "남쪽 밀림에서 맹수를 부리는 궁",
+  "fits": "맹수와 함께 싸우는 플레이",
+  "title": "백수지왕"
+ },
+ {
+  "id": "s54",
+  "name": "포달랍궁",
+  "align": "outland",
+  "group": "outland",
+  "desc": "서장 라사. 라마승의 밀종 불교",
+  "intro": "서장의 밀종 사원. 거대한 장법과 진언을 쓴다",
+  "fits": "밀교 무공",
+  "title": "대수인법왕"
+ },
+ {
+  "id": "s55",
+  "name": "서역마승문",
+  "align": "outland",
+  "group": "outland",
+  "desc": "서역 사막 오아시스. 기마무술",
+  "intro": "사막을 누비는 기마 무사들",
+  "fits": "말과 곡도",
+  "title": "사막도객"
+ },
+ {
+  "id": "s56",
+  "name": "초원신궁문",
+  "align": "outland",
+  "group": "outland",
+  "desc": "북방 초원. 기마와 활",
+  "intro": "초원 유목민의 궁술 문파",
+  "fits": "원거리 궁술",
+  "title": "천랑신궁"
+ },
+ {
+  "id": "s57",
+  "name": "동영 인자문",
+  "align": "outland",
+  "group": "outland",
+  "desc": "동쪽 바다 건너 섬나라. 잠행과 암살",
+  "intro": "바다 건너 동영의 인자 집단",
+  "fits": "잠행과 변칙",
+  "title": "무영인자"
+ },
+ {
+  "id": "s58",
+  "name": "천축반야문",
+  "align": "outland",
+  "group": "outland",
+  "desc": "천축. 요가와 불교 무술",
+  "intro": "천축 수행자들의 문파. 몸과 마음을 함께 닦는다",
+  "fits": "유연한 몸과 수행",
+  "title": "반야성자"
+ },
+ {
+  "id": "s59",
+  "name": "해외삼도",
+  "align": "outland",
+  "group": "outland",
+  "desc": "동해의 세 섬. 은거한 해상 문파",
+  "intro": "동쪽 바다 세 섬의 무인들",
+  "fits": "바다와 섬의 이야기",
+  "title": "해룡도주"
+ },
+ {
+  "id": "s60",
+  "name": "금의위",
+  "align": "imperial",
+  "group": "imperial",
+  "desc": "황제 직속 친위대·감찰 기구",
+  "intro": "황제 직속의 무력 기관. 관무불가침을 깨고 무림을 감시한다",
+  "fits": "관부의 칼",
+  "title": "수춘도위"
+ },
+ {
+  "id": "s61",
+  "name": "동창",
+  "align": "imperial",
+  "group": "imperial",
+  "desc": "환관이 이끄는 비밀 감찰 기구",
+  "intro": "환관이 이끄는 감찰 기관. 금의위와 권력을 다툰다",
+  "fits": "궁중 암투",
+  "title": "동창귀영"
+ },
+ {
+  "id": "s62",
+  "name": "황실무고",
+  "align": "imperial",
+  "group": "imperial",
+  "desc": "자금성 깊은 곳. 황실이 모은 비급",
+  "intro": "황실 무공이 잠든 창고. 문파라기보다 얻을 수 있는 유산이다",
+  "fits": "황실 공훈으로 얻는 보상",
+  "title": "황극호위"
+ },
+ {
+  "id": "s63",
+  "name": "소요파",
+  "align": "orthodox",
+  "group": "imperial",
+  "desc": "행적이 불명한 은거 문파. 문하 두세 명",
+  "intro": "세상에 드러나지 않는 은거 문파. 얽매임 없는 무공을 전한다",
+  "fits": "기연으로 들어가는 은거 고수",
+  "title": "소요자"
+ },
+ {
+  "id": "s64",
+  "name": "고묘파",
+  "align": "orthodox",
+  "group": "imperial",
+  "desc": "종남산 고묘. 세상과 단절",
+  "intro": "옛 무덤 속에 숨은 문파. 세상과 인연을 끊고 산다",
+  "fits": "고독한 은둔자",
+  "title": "고묘은자"
+ },
+ {
+  "id": "s65",
+  "name": "천외천",
+  "align": "neutral",
+  "group": "imperial",
+  "desc": "세상에 이름만 전해지는 고수들의 모임",
+  "intro": "하늘 밖의 하늘이라 불리는 전설의 세력. 실재하는지도 확실하지 않다",
+  "fits": "최후반 숨은 도전",
+  "title": "천외고인"
+ },
+ {
+  "id": "s66",
+  "name": "무명곡",
+  "align": "neutral",
+  "group": "imperial",
+  "desc": "지도에 없는 계곡. 강호를 떠난 자들의 은거지",
+  "intro": "이름 없는 골짜기의 은자들. 단 한 검만 전한다",
+  "fits": "단출한 무공으로 끝까지 가는 도전",
+  "title": "무명은자"
+ }
+]

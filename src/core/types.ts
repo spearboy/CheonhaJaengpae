@@ -1,0 +1,285 @@
+import type { WeaponGrade, WeaponKind } from '../data/weapons';
+
+export type Align = 'orthodox' | 'unorthodox' | 'demonic' | 'neutral' | 'outland' | 'imperial';
+export type SectGroup = 'ninesects' | 'orthodox' | 'clan' | 'unorthodox' | 'demonic' | 'neutral' | 'outland' | 'imperial';
+export type Grade = 'misc' | 'basic' | 'core' | 'secret';
+export type Family = 'mind' | 'sword' | 'spear' | 'blade' | 'fist' | 'palm' | 'hidden' | 'movement' | 'formation' | 'poison' | 'medicine' | 'craft';
+export type Nature = 'yin' | 'yang' | 'righteous' | 'demonic' | 'buddhist' | 'taoist' | 'hard' | 'soft';
+export type StatKey = 'con' | 'str' | 'agi' | 'int' | 'qi' | 'luck';
+export type SpecialKey = 'sense' | 'intuition' | 'aura' | 'alert' | 'bone';
+
+export interface SectData {
+  id: string;
+  name: string;
+  align: Align;
+  group: SectGroup;
+  desc: string;
+  intro: string;
+  fits: string;
+  title: string;
+}
+
+export interface ArtData {
+  id: string;
+  name: string;
+  sectId: string | null;
+  grade: Grade;
+  family: Family;
+  natures: Nature[];
+  power: number; // 공격 무공: 위력, 심법: 내공 성장 배율
+  main: StatKey;
+  sub: StatKey;
+  desc: string;
+  where?: string;
+}
+
+export type Stats = Record<StatKey, number>;
+export type Special = Record<SpecialKey, number>;
+
+export interface KnownArt {
+  artId: string;
+  mastery: number; // 0~100
+}
+
+export interface Weapon {
+  uid: string;
+  kind: WeaponKind;
+  grade: WeaponGrade;
+  legendId?: string;
+  fromSectId?: string; // 문파 하사품 (파문 시 몰수)
+  name?: string;
+}
+
+export type CondWhen = 'hp30' | 'hp50' | 'foeHp30' | 'start';
+export type CondDo = 'slot2' | 'guard' | 'recover' | 'allout';
+export interface Condition {
+  when: CondWhen;
+  act: CondDo;
+}
+
+export interface Loadout {
+  attack: [string | null, string | null];
+  move: string | null;
+  mind: string | null;
+  conds: Condition[]; // 최대 3
+}
+
+/** 전투에 들어가는 모든 인물(플레이어, NPC) 공통 */
+export interface Fighter {
+  id: string;
+  name: string;
+  stage: number; // 내부 단계 1~27
+  stats: Stats;
+  special: Special;
+  arts: KnownArt[];
+  loadout: Loadout;
+  weapon: Weapon | null;
+  shield: Weapon | null;
+}
+
+export type Talent = 1 | 1.2 | 1.5 | 2;
+
+export interface Person extends Fighter {
+  sectId: string | null;
+  role: 'leader' | 'elder' | 'disciple' | 'wanderer' | 'ascended' | 'hidden' | 'origin' | 'guardian';
+  birthMonth: number; // 절대 개월 (세계 시작 = 0)
+  lifespan: number; // 수명 (세)
+  talent: Talent;
+  alignment: number; // −100(사) ~ +100(정)
+  fame: number; // 강호 명성 0~10000
+  alive: boolean;
+  deathMonth?: number;
+  wins: number;
+  losses: number;
+  title?: string;
+  injuryUntil?: number; // 절대 개월
+  agingShift: number; // 노화 시작 나이 보정
+  peakLock?: number; // 등선 시 멈춘 나이
+}
+
+export type Tag =
+  | 'kill_civilian' | 'kill_samesect' | 'kill_orthodox' | 'kill_evil' | 'loot' | 'loot_assist' | 'relief' | 'contract_keep' | 'contract_break'
+  | 'chivalry' | 'betray' | 'mediate' | 'disobey' | 'gov_help' | 'gov_inform' | 'treason' | 'info_sell' | 'info_leak' | 'false_info'
+  | 'duel' | 'poison' | 'demonic_art' | 'sorcery' | 'training' | 'cult_expand' | 'ritual' | 'doctrine_leak' | 'expand_power' | 'trade'
+  | 'apostasy' | 'protect_home' | 'hunt_orthodox';
+
+export interface Expulsion {
+  sectId: string;
+  month: number;
+  tag: Tag;
+  count: number;
+  permanent: boolean;
+}
+
+export interface Membership {
+  sectId: string;
+  joinedMonth: number;
+  sectFame: number; // 문파 명성 0~1000
+  learnedCore: boolean;
+  tags: Partial<Record<Tag, number>>; // 이 문파 소속 중 누적
+  warnings: number; // 경고 단계 (0 없음, 1 경고, 2 근신)
+  missionMonth: number; // 다음 문파 임무가 내려오는 달
+  missionRefused: number;
+  rank: number; // 0 제자, 1 핵심 제자, 2 장로급
+}
+
+export interface QuestChoice {
+  text: string;
+  tags: Partial<Record<Tag, number>>;
+  align: number;
+  fight?: boolean;
+  lethal?: boolean; // 생사결
+  twist?: boolean; // 반전 확인
+  reward: number; // 보상 배율
+  check?: 'int' | 'agi' | 'luck';
+}
+
+export type QuestType = 'subdue' | 'escort' | 'relief' | 'intel' | 'bounty' | 'duel' | 'explore' | 'mediate' | 'contract' | 'cult' | 'mission' | 'event' | 'rejoin' | 'legend';
+
+export interface Quest {
+  id: string;
+  type: QuestType;
+  title: string;
+  text: string;
+  regionId: string;
+  client: string;
+  target: string;
+  enemyStage: number;
+  enemyFamily: Family;
+  enemySectId: string | null;
+  enemyKind: 'civilian' | 'orthodox' | 'evil' | 'samesect' | 'beast';
+  deadline: number; // 절대 일
+  silver: number;
+  fame: number;
+  days: number; // 소요 일수
+  choices: QuestChoice[];
+  eventId?: string;
+  legendId?: string;
+}
+
+export interface ActiveEvent {
+  id: string; // 이벤트 정의 id
+  uid: string;
+  startMonth: number;
+  endMonth: number;
+  regionId?: string;
+  sides?: [string, string];
+  joined?: string; // 플레이어가 고른 편/역할
+  resolvedPeacefully?: boolean;
+  data?: Record<string, string | number>;
+}
+
+export interface ChronicleEntry {
+  month: number;
+  text: string;
+  major?: boolean;
+  player?: boolean;
+}
+
+export interface SectState {
+  leaderId: string | null;
+  fame: number; // 세력 위상
+  destroyed: boolean;
+  regionId: string | null;
+  relation: number; // 플레이어와의 관계 (−100~100)
+  /** 이 문파가 받아주지 않는 파문 사유 */
+  vassalOf?: string; // 천하통일 엔딩용: 복속시킨 세력
+}
+
+export interface World {
+  seed: number;
+  rng: number;
+  day: number; // 절대 일 (30일 = 1개월)
+  startYear: number;
+  people: Record<string, Person>;
+  sects: Record<string, SectState>;
+  top10: string[];
+  tension: number;
+  events: ActiveEvent[];
+  lastMajorEnd: number; // 대형 이벤트가 끝난 달
+  peacefulEnds: number; // 정사대전·마교 침공을 싸움 없이 끝낸 횟수
+  wars: number; // 진행 중 문파 간 전쟁 수
+  chronicle: ChronicleEntry[];
+  legendOwner: Record<string, string | null>; // 전설 id → 인물 id (없으면 행방불명)
+  boards: Record<string, { month: number; quests: Quest[] }>;
+  ascendedSpawned: boolean;
+  wanderingRegion: string;
+  origin?: OriginInfo; // 후속 세계일 때 원본 정보
+  nextId: number;
+}
+
+export interface OriginInfo {
+  hallId: string;
+  name: string;
+  personId: string;
+  endings: string[];
+  history: string[];
+}
+
+export type EndingId = 'unify' | 'strongest' | 'peace' | 'hero' | 'villain' | 'retire' | 'natural' | 'violent';
+
+export interface Item {
+  id: string; // 아이템 정의 id
+  count: number;
+}
+
+export interface Player extends Person {
+  regionId: string;
+  silver: number; // 은자
+  membership: Membership | null;
+  pastSects: string[]; // 하산·파문한 문파
+  descents: number; // 하산 횟수
+  expulsions: Expulsion[];
+  rejoinCount: Record<string, number>;
+  tagTotals: Partial<Record<Tag, number>>;
+  confiscated: Record<string, KnownArt[]>; // 문파 id → 몰수된 무공 (숙련도 기록 유지)
+  inventory: Weapon[];
+  items: Item[];
+  titles: string[];
+  mainTitle: string | null;
+  nickname: string | null;
+  endings: EndingId[];
+  origin: 'commoner' | 'clan' | 'orphan' | 'merchant';
+  constitution: string | null;
+  activeQuests: Quest[];
+  travel: { to: string; arriveDay: number; path: string[]; fromDay: number } | null;
+  busyUntilDay: number; // 수련·회복 등으로 묶인 날
+  busyLabel: string;
+  seclusion: { untilMonth: number } | null;
+  trainingFocus: 'body' | 'inner' | 'agility' | 'mastery' | 'study';
+  masteryTarget: string | null;
+  enlightenProgress: number; // 현재 단계 수련 진행도 0~1
+  breakthroughReady: boolean;
+  masterId: string | null;
+  rivalIds: string[];
+  legendClues: Record<string, number>; // 전설 id → 단서 수 (0~3)
+  legendHeard: string[];
+  legendsSeen: string[];
+  tower: { best: number; bestDays: number | null };
+  generation: 1 | 2; // 원본=1, 후속 세계=2
+  originWorldName?: string;
+  retired: boolean;
+  deathCause?: string;
+  combatsWon: number;
+  sectsVisited: string[];
+  ngPlus: number; // 회차
+}
+
+export interface Notice {
+  id: number;
+  title: string;
+  body: string;
+  kind: 'info' | 'warn' | 'event' | 'good' | 'bad';
+  pause: boolean;
+}
+
+export interface GameState {
+  version: number;
+  slot: number;
+  player: Player;
+  world: World;
+  notices: Notice[];
+  log: { month: number; text: string }[];
+  settings: { speed: number; paused: boolean };
+  playMs: number;
+}

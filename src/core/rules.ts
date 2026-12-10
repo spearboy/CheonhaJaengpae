@@ -1,0 +1,111 @@
+// 기획서 '무공 경지', '능력치', '시간과 나이', '세부 결정 사항'의 수치
+import sectsJson from '../data/sects.json';
+import artsJson from '../data/arts.json';
+import type { ArtData, Grade, Person, SectData, Stats } from './types';
+
+export const SECTS = sectsJson as SectData[];
+export const ARTS = artsJson as ArtData[];
+export const SECT = Object.fromEntries(SECTS.map((s) => [s.id, s])) as Record<string, SectData>;
+export const ART = Object.fromEntries(ARTS.map((a) => [a.id, a])) as Record<string, ArtData>;
+export const sectByName = (name: string) => SECTS.find((s) => s.name === name || s.name.replace(/\(.*\)/, '') === name);
+export const artsOfSect = (sectId: string) => ARTS.filter((a) => a.sectId === sectId);
+export const MISC_ARTS = ARTS.filter((a) => a.grade === 'misc');
+
+export const DAYS_PER_MONTH = 30;
+export const START_AGE = 15;
+
+export const REALMS = ['삼류', '이류', '일류', '절정', '초절정', '화경', '현경', '생사경', '등선'] as const;
+export const STEPS = ['초입', '완숙', '극'] as const;
+const DEMON_REALMS = ['입마', '마체', '마인', '마두', '마왕', '마황', '마존', '천마경', '마선'];
+const BLOOD_REALMS = ['혈도', '혈귀', '혈마', '혈존', '혈신'];
+
+export const realmIndex = (stage: number) => Math.floor((Math.max(1, stage) - 1) / 3); // 0~8
+export const stepIndex = (stage: number) => (Math.max(1, stage) - 1) % 3;
+
+/** 경지 이름. 천마신교·혈교는 고유 분류 */
+export function realmName(stage: number, sectName?: string | null): string {
+  const r = realmIndex(stage), s = stepIndex(stage);
+  if (sectName === '천마신교') return `${DEMON_REALMS[r]} ${s + 1}성`;
+  if (sectName === '혈교') {
+    if (r === 8) return `혈신 ${s + 1}환`;
+    const b = Math.floor(r / 2), ring = (r % 2) * 3 + s + 1;
+    return `${BLOOD_REALMS[b]} ${ring}환`;
+  }
+  return `${REALMS[r]} ${STEPS[s]}`;
+}
+
+/** 능력치 상한 = 100 × 1.02^단계 */
+export const statCap = (stage: number) => 100 * Math.pow(1.02, stage);
+export const SPECIAL_MAX = 300;
+
+/** 단계당 기본 수련 기간 (개월), 경지별 */
+export const STAGE_MONTHS = [6, 12, 18, 24, 36, 48, 72, 96, 144];
+
+/** 깨달음 확률 = (5% + 지식/20 %) × (1 − 0.08 × 경지 순번) */
+export const enlightenChance = (int: number, stage: number) => Math.max(0.005, (0.05 + int / 2000) * (1 - 0.08 * realmIndex(stage + 1)));
+
+/** 노화 경지 계수 */
+export function agingCoef(stage: number) {
+  const r = realmIndex(stage);
+  return [1, 1, 1, 0.8, 0.6, 0.3, 0.15, 0.05, 0][r];
+}
+
+/** 수명 보너스: 화경 +20, 현경 +40, 생사경 +70, 등선 무한 */
+export function lifespanBonus(stage: number) {
+  const r = realmIndex(stage);
+  return r >= 8 ? Infinity : [0, 0, 0, 0, 0, 20, 40, 70][r];
+}
+
+export const ageOf = (p: Person, month: number) => START_AGE + Math.floor((month - p.birthMonth) / 12);
+export const effectiveLifespan = (p: Person) => p.lifespan + lifespanBonus(p.stage);
+
+/** 극성 기준 위력을 숙련도로 깎는다: 입문 85% → 극성 100% */
+export const masteryFactor = (m: number, mind = false) => (mind ? 0.9 + 0.1 * (m / 100) : 0.85 + 0.15 * (m / 100));
+
+/** 숙련 단계 이름 */
+export const masteryName = (m: number) => (m >= 100 ? '극성' : m >= 75 ? '대성' : m >= 50 ? '중성' : m >= 25 ? '소성' : '입문');
+
+/** 등급 표시: 핵심이면서 위력 1.3 이상이면 핵심 상위 */
+export function gradeLabel(a: ArtData) {
+  if (a.grade === 'core' && a.power >= 1.3) return '핵심 상위';
+  return { misc: '잡기', basic: '기본', core: '핵심', secret: '비전' }[a.grade];
+}
+export type Tier = 'misc' | 'basic' | 'core' | 'coreUp' | 'secret';
+export const tierOf = (a: ArtData): Tier => (a.grade === 'core' && a.power >= 1.3 ? 'coreUp' : a.grade);
+
+/** 극성까지 걸리는 개월 (지식 100 기준) */
+export const MASTERY_MONTHS: Record<Tier, number> = { misc: 12, basic: 24, core: 48, coreUp: 60, secret: 84 };
+
+/** 경지가 받쳐줘야 극성: 비전은 절정부터 대성, 화경부터 극성. 핵심 상위는 절정부터 극성 */
+export function masteryCap(a: ArtData, stage: number) {
+  const r = realmIndex(stage);
+  const t = tierOf(a);
+  if (t === 'secret') return r >= 5 ? 100 : r >= 3 ? 75 : 50;
+  if (t === 'coreUp') return r >= 3 ? 100 : 75;
+  return 100;
+}
+
+/** 심법 생명력 패시브 (극성 기준) */
+export const MIND_LIFE: Record<Tier, number> = { misc: 0.02, basic: 0.04, core: 0.08, coreUp: 0.1, secret: 0.14 };
+
+export const gradeRank = (g: Grade) => ({ misc: 0, basic: 1, core: 2, secret: 3 })[g];
+
+export const BODY: (keyof Stats)[] = ['con', 'str', 'agi'];
+export const STAT_NAMES: Record<keyof Stats, string> = { con: '체력', str: '근력', agi: '민첩', int: '지식', qi: '내공', luck: '행운' };
+export const SPECIAL_NAMES = { sense: '감각', intuition: '직감', aura: '기감', alert: '경계', bone: '강골' } as const;
+export const FAMILY_NAMES = {
+  mind: '심법', sword: '검법', spear: '창·봉', blade: '도법', fist: '권각', palm: '장·지', hidden: '암기', movement: '경공',
+  formation: '진법', poison: '독공', medicine: '의술', craft: '기예',
+} as const;
+export const NATURE_NAMES = { yin: '음', yang: '양', righteous: '정', demonic: '마', buddhist: '불', taoist: '도', hard: '강', soft: '유' } as const;
+export const ALIGN_NAMES = { orthodox: '정파', unorthodox: '사파', demonic: '마교', neutral: '정사지간', outland: '새외', imperial: '황실' } as const;
+
+export const fmtMoney = (silver: number) => {
+  const g = Math.floor(silver / 10), s = Math.floor(silver % 10);
+  return g > 0 ? `${g.toLocaleString()} 금자${s ? ` ${s} 은자` : ''}` : `${s} 은자`;
+};
+export const fmtDate = (day: number, startYear: number) => {
+  const m = Math.floor(day / DAYS_PER_MONTH);
+  return `${startYear + Math.floor(m / 12)}년 ${(m % 12) + 1}월 ${(day % DAYS_PER_MONTH) + 1}일`;
+};
+export const monthOf = (day: number) => Math.floor(day / DAYS_PER_MONTH);
