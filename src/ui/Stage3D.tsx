@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look } from './three/figure';
+import { createStage, platform, type Stage } from './three/render';
 import { ATTACK, CHARGE, Cloth, PoseSpring, effFamily, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
 
 export type { Look };
@@ -27,39 +28,14 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
 
   useEffect(() => {
     const el = host.current!;
-    let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onFail(); return; }
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    el.appendChild(renderer.domElement);
-    const scene = new THREE.Scene();
-    const sky = '#ebe2cd';
-    scene.background = new THREE.Color(sky);
-    scene.fog = new THREE.Fog(sky, 10, 34);
-    const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    scene.add(new THREE.HemisphereLight('#fff8ea', '#8a7a60', 1.5));
-    const sun = new THREE.DirectionalLight('#fff4e0', 1.6);
-    sun.position.set(-4, 8, 5);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 });
-    sun.shadow.bias = -0.0005;
-    scene.add(sun);
-    // 역광: 뒤에서 비춰 윤곽을 살린다
-    const rim = new THREE.DirectionalLight('#ffd9a0', 1.1);
-    rim.position.set(4, 5, -8);
-    scene.add(rim);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(45, 56), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    let stage: Stage;
+    try { stage = createStage(el, { fov: 36, shadow: 7, groundR: 50, fog: [10, 36] }); } catch { onFail(); return; }
+    const { scene, cam } = stage;
     scenery(scene);
     const grad = toonGradient();
     const rigs = looks.map((lk, i) => {
-      const plat = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, 0.1, 48), new THREE.MeshToonMaterial({ color: '#bfb08e' }));
+      const plat = platform(1.25, 1.4);
       plat.position.copy(POS[i]).setY(0.0);
-      plat.receiveShadow = true;
       scene.add(plat);
       const r = buildFigure(lk, grad);
       r.root.position.copy(POS[i]);
@@ -75,8 +51,7 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
-      renderer.setSize(w, h, false);
-      cam.aspect = w / h;
+      stage.resize(w, h);
       const back = w / h < 1.2 ? 2.2 : 0; // 좁은 화면에서는 뒤로 물러나 둘 다 들어오게
       camHome.set(-2.7 - back * 0.3, 2.2 + back * 0.4, 6.6 + back);
       lookHome.set(1.2 - back * 0.5, 1.0, -1.0);
@@ -199,7 +174,7 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
       look.copy(lookHome).lerp(mid.setY(1.1), camPull * 0.6);
       if (kit.shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.14 * kit.shake; cam.position.y += (Math.random() - 0.5) * 0.14 * kit.shake; }
       cam.lookAt(look);
-      renderer.render(scene, cam);
+      stage.render();
     };
     loop();
     return () => {
@@ -207,10 +182,8 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
       kit.clear();
       trails.forEach((t) => t.dispose());
       ro.disconnect();
-      scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); } });
       grad.dispose();
-      renderer.dispose();
-      el.removeChild(renderer.domElement);
+      stage.dispose();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

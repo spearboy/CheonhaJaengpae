@@ -21,7 +21,7 @@ export function scenery(scene: THREE.Scene, spread = 1) { // spread: 소나무·
       scene.add(c);
     }
   });
-  const pineM = new THREE.MeshToonMaterial({ color: '#3d4a3a' }), trunkM = new THREE.MeshToonMaterial({ color: '#4a3a2a' });
+  const pineM = new THREE.MeshStandardMaterial({ color: '#3d4a3a', roughness: 0.9 }), trunkM = new THREE.MeshStandardMaterial({ color: '#4a3a2a', roughness: 0.9 });
   for (const [x, z, s] of [[-6, -5, 1.2], [5.5, -6.5, 1.4], [-4.5, -8, 1], [7.5, -3, 1.1], [-8, -2, 1.3]] as const) {
     const t = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.2, 6), trunkM);
@@ -37,7 +37,7 @@ export function scenery(scene: THREE.Scene, spread = 1) { // spread: 소나무·
     t.scale.setScalar(s);
     scene.add(t);
   }
-  const rockM = new THREE.MeshToonMaterial({ color: '#8b8475' });
+  const rockM = new THREE.MeshStandardMaterial({ color: '#8b8475', roughness: 0.85, flatShading: true });
   for (const [x, z, s] of [[-4, 0.5, 0.5], [3.8, 1.5, 0.35], [-0.5, -4, 0.6], [4.5, -2.5, 0.4]] as const) {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM);
     r.position.set(x * spread, s * 0.4, z * spread);

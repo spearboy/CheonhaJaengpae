@@ -7,6 +7,7 @@ import type { MoveInfo } from '../core/moves';
 import { sfx } from './sfx';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look, type Rig } from './three/figure';
+import { createStage, type Stage } from './three/render';
 import { CHARGE, COMBOS, Cloth, PoseSpring, effFamily, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
@@ -51,40 +52,16 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
 
   useEffect(() => {
     const el = host.current!;
-    let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onTurnMode(); return; }
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    el.appendChild(renderer.domElement);
-    const canvas = renderer.domElement;
-    const scene = new THREE.Scene();
-    const sky = '#ebe2cd';
-    scene.background = new THREE.Color(sky);
-    scene.fog = new THREE.Fog(sky, 24, 80);
-    const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
-    scene.add(new THREE.HemisphereLight('#fff8ea', '#8a7a60', 1.5));
-    const sun = new THREE.DirectionalLight('#fff4e0', 1.6);
-    sun.position.set(-5, 10, 6);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
-    scene.add(sun.target);
-    scene.add(sun);
-    // 역광: 뒤에서 비춰 윤곽을 살린다
-    const rim = new THREE.DirectionalLight('#ffd9a0', 1.1);
-    rim.position.set(6, 6, -10);
-    scene.add(rim);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    let stage: Stage;
+    try { stage = createStage(el, { fov: 55, shadow: 14, groundR: 110, fog: [24, 85] }); } catch { onTurnMode(); return; }
+    const { scene, cam, sun } = stage;
+    const canvas = stage.renderer.domElement;
     const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA - 0.12, ARENA, 160), new THREE.MeshBasicMaterial({ color: '#8a7a5a', transparent: true, opacity: 0.6 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
     scene.add(ring);
     scenery(scene, 6);
     // 경기장 가장자리의 바위와 깃발: 넓은 땅에서 거리감을 준다
-    const edgeM = new THREE.MeshToonMaterial({ color: '#8b8475' }), poleM = new THREE.MeshToonMaterial({ color: '#4a3a2a' }), flagM = new THREE.MeshToonMaterial({ color: '#a8322a', side: THREE.DoubleSide });
+    const edgeM = new THREE.MeshStandardMaterial({ color: '#8b8475', roughness: 0.85, flatShading: true }), poleM = new THREE.MeshStandardMaterial({ color: '#4a3a2a', roughness: 0.8 }), flagM = new THREE.MeshPhysicalMaterial({ color: '#a8322a', side: THREE.DoubleSide, roughness: 0.8, sheen: 0.6 });
     for (let k = 0; k < 16; k++) {
       const t = (k / 16) * Math.PI * 2, rr = ARENA + 1.2 + (k % 3) * 0.6;
       if (k % 4 === 0) {
@@ -107,8 +84,8 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
 
     // 능력치 → 움직임: 속도가 빠를수록 빨리 걷고, 경지가 높을수록 반응이 빠르고 자주 친다
     const spd = (i: 0 | 1) => Math.min(1.5, Math.max(0.75, b.S[i].d.speed / Math.max(1, b.S[0].d.speed)));
-    const stage = b.S[1].f.stage;
-    const foeSkill = Math.min(1, stage / 18 + spd(1) * 0.15); // 0~1
+    const foeStage = b.S[1].f.stage;
+    const foeSkill = Math.min(1, foeStage / 18 + spd(1) * 0.15); // 0~1
     const ai = { think: 0, strafe: 1, cd: 1.2, wantBlock: 0, chain: 0 }; // chain: 이어 칠 연속기 수
 
     // 입력
@@ -140,7 +117,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     document.addEventListener('mousemove', mm); canvas.addEventListener('mousedown', md); window.addEventListener('mouseup', mu);
     document.addEventListener('pointerlockchange', lockCh); document.addEventListener('pointerlockerror', lockErr); canvas.addEventListener('contextmenu', ctx);
 
-    const resize = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+    const resize = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; stage.resize(w, h); };
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
 
     let popId = 0;
@@ -327,7 +304,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       cam.position.lerp(camPos, 0.35);
       if (kit.shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.15 * kit.shake; cam.position.y += (Math.random() - 0.5) * 0.15 * kit.shake; }
       cam.lookAt(me.pos.x, me.pos.y + 1.5, me.pos.z);
-      renderer.render(scene, cam);
+      stage.render();
       hudT -= raw;
       if (hudT <= 0) {
         hudT = 0.1;
@@ -435,8 +412,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       document.removeEventListener('pointerlockchange', lockCh); document.removeEventListener('pointerlockerror', lockErr);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       kit.clear(); trails.forEach((t) => t.dispose()); ro.disconnect();
-      scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); } });
-      grad.dispose(); renderer.dispose(); el.removeChild(canvas);
+      grad.dispose(); stage.dispose();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

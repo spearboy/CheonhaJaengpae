@@ -2,6 +2,23 @@
 // 먹선은 법선 방향으로 부풀린 뒷면 껍데기로 그려 두께가 고르다.
 import * as THREE from 'three';
 import type { WeaponKind } from '../../data/weapons';
+import { clothMap, clothNormal, hairMap, hairNormal, skinMap, steelMap, steelRough, trimMap, woodMap, woodNormal } from './textures';
+
+// 색으로 재질을 고른다: 비단·피부·머리카락·쇠·금·나무·가죽·수놓은 테두리
+const STEEL = new Set(['#dde1e6', '#8d9096']), GOLD = new Set(['#b08a2b', '#c9a227']), WOOD = new Set(['#6b4a2b', '#7a5a3a', '#8a6d3a', '#c2a066']);
+const LEATHER = new Set(['#221c17', '#3b2a20', '#4a3322', '#2a1d18']), TRIM = new Set(['#efe2c4', '#e6dcc4']);
+function surface(c: string, map?: THREE.Texture): THREE.MeshStandardMaterial {
+  if (map) return new THREE.MeshStandardMaterial({ map, normalMap: clothNormal(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.8 });
+  if (c === SKIN) return new THREE.MeshPhysicalMaterial({ color: c, map: skinMap(), roughness: 0.5, sheen: 0.3, sheenColor: new THREE.Color('#ffb59a') });
+  if (c === INK) return new THREE.MeshStandardMaterial({ color: '#ffffff', map: hairMap(), normalMap: hairNormal(), roughness: 0.35, metalness: 0.1 });
+  if (STEEL.has(c)) return new THREE.MeshStandardMaterial({ color: c, map: steelMap(), roughnessMap: steelRough(), roughness: 0.25, metalness: 1 });
+  if (GOLD.has(c)) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 1 });
+  if (WOOD.has(c)) return new THREE.MeshStandardMaterial({ color: c, map: woodMap(), normalMap: woodNormal(), roughness: 0.7 });
+  if (LEATHER.has(c)) return new THREE.MeshStandardMaterial({ color: c, normalMap: clothNormal(), normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.55 });
+  if (TRIM.has(c)) return new THREE.MeshStandardMaterial({ map: trimMap(), roughness: 0.6, metalness: 0.1 });
+  // 비단: 결과 은은한 광택
+  return new THREE.MeshPhysicalMaterial({ color: c, map: clothMap(), normalMap: clothNormal(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.8, sheen: 0.8, sheenRoughness: 0.5, sheenColor: new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.5) });
+}
 
 export interface Look {
   gender: 'm' | 'f';
@@ -17,7 +34,7 @@ export interface Rig {
   arm: [Limb, Limb]; leg: [Limb, Limb]; // [왼, 오른]
   sway: THREE.Object3D[]; // 바람에 날리는 천 (띠 끝·치마·앞뒤 자락)
   tip: THREE.Object3D; base: THREE.Object3D; // 궤적을 그릴 병기 끝과 밑동 (맨손이면 주먹과 팔꿈치)
-  mats: THREE.MeshToonMaterial[]; aura: THREE.Mesh; height: number; beast: boolean;
+  mats: THREE.MeshStandardMaterial[]; aura: THREE.Mesh; height: number; beast: boolean;
 }
 
 const SKIN = '#ecc9a3', INK = '#1a1511';
@@ -58,10 +75,10 @@ function tigerTexture() {
 }
 
 export function buildFigure(look: Look, grad: THREE.Texture): Rig {
-  const mats: THREE.MeshToonMaterial[] = [];
+  const mats: THREE.MeshStandardMaterial[] = [];
   const line = outlineMat(0.018), thin = outlineMat(0.009);
   const mat = (c: string, map?: THREE.Texture) => {
-    const m = new THREE.MeshToonMaterial({ color: map ? '#ffffff' : c, gradientMap: grad, ...(map ? { map } : {}) });
+    const m = surface(c, map);
     mats.push(m);
     return m;
   };
@@ -122,7 +139,7 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
   const skirtPivot = grp(hips, 0, 0.04, 0);
   const sk = part(skirtG, robe, skirtPivot, 0, 0, 0, line);
   sk.scale.z = 0.8;
-  (sk.material as THREE.MeshToonMaterial).side = THREE.DoubleSide;
+  (sk.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   part(new THREE.CylinderGeometry(fem ? 0.505 : 0.405, fem ? 0.5 : 0.4, 0.05, 24, 1, true), dark, skirtPivot, 0, -skirtLen + 0.02, 0, null).scale.z = 0.8;
   sway.push(skirtPivot);
   // 앞뒤로 늘어진 자락: 걸음과 바람에 따로 펄럭인다
@@ -134,7 +151,7 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
     for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin((pos.getY(i) / -(skirtLen + 0.12)) * 1.2) * 0.08 * z); // 살짝 바깥으로 휜다
     fg.computeVertexNormals();
     const fm = part(fg, z > 0 ? robe : dark, flap, 0, 0, 0, thin);
-    (fm.material as THREE.MeshToonMaterial).side = THREE.DoubleSide;
+    (fm.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
     part(new THREE.BoxGeometry(fem ? 0.36 : 0.3, 0.035, 0.012), trim, flap, 0, -skirtLen - 0.1, 0.0, null);
     sway.push(flap);
   }
@@ -183,7 +200,7 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
     part(new THREE.CapsuleGeometry(0.075, 0.24, 4, 10), robe, L.root, 0, -0.16, 0);
     const sleeve = new THREE.CylinderGeometry(0.09, 0.17, 0.34, 14, 1, true);
     const sl = part(sleeve, robe, L.mid, 0, -0.15, 0);
-    (sl.material as THREE.MeshToonMaterial).side = THREE.DoubleSide;
+    (sl.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
     part(new THREE.CylinderGeometry(0.172, 0.172, 0.04, 14, 1, true), trim, L.mid, 0, -0.31, 0, null);
     part(new THREE.CapsuleGeometry(0.055, 0.18, 4, 8), SKIN, L.mid, 0, -0.2, 0, thin); // 아래팔
     part(new THREE.CylinderGeometry(0.068, 0.062, 0.16, 12), '#3b2a20', L.mid, 0, -0.27, 0, thin); // 팔목 보호대
@@ -280,7 +297,7 @@ function roundBox(g: THREE.BoxGeometry, r: number) {
   g.computeVertexNormals();
 }
 
-function buildTiger(root: THREE.Group, part: Part, grp: Grp, limb: (p: THREE.Object3D, x: number, y: number, z: number, u: number) => Limb, mats: THREE.MeshToonMaterial[], _grad: THREE.Texture): Rig {
+function buildTiger(root: THREE.Group, part: Part, grp: Grp, limb: (p: THREE.Object3D, x: number, y: number, z: number, u: number) => Limb, mats: THREE.MeshStandardMaterial[], _grad: THREE.Texture): Rig {
   const tex = tigerTexture();
   const fur = '#e0842c';
   // 호랑이는 +z가 앞
