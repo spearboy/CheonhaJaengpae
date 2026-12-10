@@ -12,7 +12,7 @@ export function surface(c: string, map?: THREE.Texture): THREE.MeshStandardMater
   if (map) return new THREE.MeshStandardMaterial({ map, normalMap: clothNormal(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.8 });
   if (c === SKIN) return new THREE.MeshPhysicalMaterial({ color: c, map: skinMap(), roughness: 0.5, sheen: 0.3, sheenColor: new THREE.Color('#ffb59a') });
   if (c === INK) return new THREE.MeshStandardMaterial({ color: '#ffffff', map: hairMap(), normalMap: hairNormal(), roughness: 0.35, metalness: 0.1 });
-  if (STEEL.has(c)) return new THREE.MeshStandardMaterial({ color: c, map: steelMap(), roughnessMap: steelRough(), roughness: 0.25, metalness: 1 });
+  if (STEEL.has(c)) return new THREE.MeshStandardMaterial({ color: c, map: steelMap(), roughnessMap: steelRough(), roughness: 0.42, metalness: 0.9, envMapIntensity: 0.6 });
   if (GOLD.has(c)) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 1 });
   if (WOOD.has(c)) return new THREE.MeshStandardMaterial({ color: c, map: woodMap(), normalMap: woodNormal(), roughness: 0.7 });
   if (LEATHER.has(c)) return new THREE.MeshStandardMaterial({ color: c, normalMap: clothNormal(), normalScale: new THREE.Vector2(0.4, 0.4), roughness: 0.55 });

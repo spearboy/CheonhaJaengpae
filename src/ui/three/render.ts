@@ -53,7 +53,7 @@ export function createStage(el: HTMLElement, opts: { fov: number; shadow: number
   // 이펙트만 번지게: 장면 밝기 1.1을 넘는 HDR 색(이펙트)만 블룸을 받는다
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, cam));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.45, 1.1);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.45, 1.5);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 

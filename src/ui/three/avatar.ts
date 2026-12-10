@@ -6,6 +6,44 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { INK, SKIN, attachWeapon, buildFigure, makeAura, surface, toonGradient, type Limb, type Look, type Part, type Rig } from './figure';
 import { CHARGE, Cloth, HURT, P, PoseSpring, STANCE, animateTiger, applyPose, guardOf, mix, sample, type Kind, type Motion } from './motion';
 import { clothMap, clothNormal } from './textures';
+import { HAND, handGuard, sampleHand, type HKey } from './handmotion';
+
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QD = new THREE.Quaternion();
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), E1 = new THREE.Vector3(), E2 = new THREE.Vector3();
+const clamp1 = (x: number) => Math.max(-1, Math.min(1, x));
+/** 뼈를 세계 좌표 기준 회전 dq만큼 돌린다 (뼈의 축 방향을 몰라도 된다) */
+function rotW(b: THREE.Object3D, dq: THREE.Quaternion) {
+  b.parent!.getWorldQuaternion(Q1); b.getWorldQuaternion(Q2);
+  b.quaternion.copy(Q1.invert().multiply(QD.copy(dq).multiply(Q2)));
+  b.updateWorldMatrix(false, true);
+}
+const AX = new THREE.Quaternion();
+/** 두 마디 IK: 위(어깨·엉덩이)·가운데(팔꿈치·무릎)·끝(손·발)을 목표에 닿게 하고, 굽는 쪽을 pole로 향하게 한다 */
+function ik2(up: THREE.Object3D, mid: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3) {
+  up.getWorldPosition(A); mid.getWorldPosition(B); end.getWorldPosition(C);
+  const lab = A.distanceTo(B), lcb = B.distanceTo(C);
+  const lat = Math.max(0.01, Math.min(lab + lcb - 0.002, A.distanceTo(target)));
+  const ac = C.clone().sub(A).normalize(), ab = B.clone().sub(A).normalize(), ba = A.clone().sub(B).normalize(), bc = C.clone().sub(B).normalize();
+  const a0 = Math.acos(clamp1(ac.dot(ab))), b0 = Math.acos(clamp1(ba.dot(bc)));
+  const a1 = Math.acos(clamp1((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))), b1 = Math.acos(clamp1((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb)));
+  N.crossVectors(ac, ab);
+  if (N.lengthSq() < 1e-6) N.crossVectors(ac, pole);
+  N.normalize();
+  rotW(up, AX.setFromAxisAngle(N, a1 - a0));
+  rotW(mid, AX.setFromAxisAngle(N, b1 - b0));
+  end.getWorldPosition(C);
+  E1.copy(C).sub(A).normalize(); E2.copy(target).sub(A).normalize();
+  rotW(up, AX.setFromUnitVectors(E1, E2));
+  // 굽는 방향 맞추기
+  mid.getWorldPosition(B);
+  T.copy(B).sub(A); T.addScaledVector(E2, -T.dot(E2));
+  E1.copy(pole).addScaledVector(E2, -pole.dot(E2));
+  if (T.lengthSq() > 1e-6 && E1.lengthSq() > 1e-6) {
+    T.normalize(); E1.normalize();
+    const ang = Math.atan2(N.crossVectors(T, E1).dot(E2), T.dot(E1));
+    rotW(up, AX.setFromAxisAngle(E2, ang));
+  }
+}
 
 export type Mode = 'idle' | 'run' | 'dash' | 'jump' | 'block' | 'hurt' | 'ko' | 'charge' | 'attack';
 export interface BodyState { mode: Mode; k?: number; kind?: Kind; step?: number; motion?: Motion; speed?: number; big?: boolean }
@@ -40,6 +78,8 @@ class AvatarBody implements Body {
   private fallback: ProcBody | null = null;
   private look: Look;
   private armed: boolean;
+  private bones: Record<string, THREE.Bone> = {};
+  private guardW = 0;
 
   constructor(look: Look) {
     this.look = look;
@@ -61,33 +101,63 @@ class AvatarBody implements Body {
     const robe = new THREE.Color(look.robe), dark = robe.clone().multiplyScalar(0.55), skin = new THREE.Color(SKIN);
     const pants = new THREE.Color('#3a332c'), shoe = new THREE.Color('#221c17');
 
-    // 정점마다 가장 크게 따르는 뼈를 보고 색을 정한다: 손·머리는 살색, 다리는 바지, 발은 신, 나머지는 무복
+    // 정점마다 가장 크게 따르는 뼈를 보고 칠한다: 손·얼굴은 살색, 다리는 바지, 발은 신, 몸은 무복.
+    // 머리카락과 깃도 몸 표면에 직접 입혀서 몸이 움직이는 대로 자연스럽게 따라간다
     const boxes: Record<string, THREE.Box3> = {};
     const all = new THREE.Box3();
     const v = new THREE.Vector3();
+    const meshes: THREE.SkinnedMesh[] = [];
+    const domOf = (o: THREE.SkinnedMesh, i: number) => {
+      const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+      let best = 0, bw = -1;
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
+      return o.skeleton.bones[best]?.name ?? '';
+    };
     model.traverse((o) => {
       if (!(o instanceof THREE.SkinnedMesh)) return;
+      meshes.push(o);
+      const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        (boxes[domOf(o, i)] ??= new THREE.Box3()).expandByPoint(v);
+        all.expandByPoint(v);
+      }
+    });
+    const h = all.max.y - all.min.y;
+    const hbx = boxes['DEF-head'] ?? all;
+    const hc = hbx.getCenter(new THREE.Vector3()), hz = hbx.getSize(new THREE.Vector3());
+    const hairC = new THREE.Color('#1c1612'), trimC = new THREE.Color('#e6dcc4');
+    const k18 = h / 1.8;
+    for (const o of meshes) {
       o.castShadow = true; o.frustumCulled = false;
       const geo = o.geometry.clone();
-      const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+      const pos = geo.attributes.position, nor = geo.attributes.normal;
       const col = new Float32Array(pos.count * 3);
       const joint = (o.material as THREE.Material).name === 'M_Joints';
+      const inv = o.matrixWorld.clone().invert();
       for (let i = 0; i < pos.count; i++) {
-        let best = 0, bw = -1;
-        for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
-        const name = o.skeleton.bones[best]?.name ?? '';
+        const name = domOf(o, i);
         v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-        (boxes[name] ??= new THREE.Box3()).expandByPoint(v);
-        all.expandByPoint(v);
-        const c = /hand|f_|thumb|head|neck/.test(name) ? skin : /foot|toe/.test(name) ? shoe : /thigh|shin/.test(name) ? pants : joint ? dark : robe;
+        let c = /hand|f_|thumb|head|neck/.test(name) ? skin : /foot|toe/.test(name) ? shoe : /thigh|shin/.test(name) ? pants : joint ? dark : robe;
+        if (name === 'DEF-head') {
+          // 머리선: 앞은 이마 위, 옆은 귀 위, 뒤는 목덜미까지
+          const fr = (v.z - hbx.min.z) / hz.z;
+          if (v.y > hc.y + hz.y * (-0.4 + 0.66 * fr * fr + (fem ? -0.03 : 0))) {
+            c = hairC;
+            const n = new THREE.Vector3().fromBufferAttribute(nor, i).transformDirection(o.matrixWorld);
+            v.addScaledVector(n, 0.016 * k18 * (fem ? 1.25 : 1)).applyMatrix4(inv); // 살짝 부풀려 볼륨을 준다
+            pos.setXYZ(i, v.x, v.y, v.z);
+          }
+        }
         col.set([c.r, c.g, c.b], i * 3);
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.computeVertexNormals();
       o.geometry = geo;
       const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: clothMap(), normalMap: clothNormal(), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.75, sheen: 0.6, sheenRoughness: 0.5, sheenColor: robe.clone().lerp(new THREE.Color('#ffffff'), 0.5) });
       o.material = m; this.mats.push(m);
-    });
-    const h = all.max.y - all.min.y;
+    }
+
     const u = h / 2.2; // 모델 길이 단위 ÷ 내 길이 단위
 
     const p: Part = (geo, color, parent, x = 0, y = 0, z = 0, _ol, map) => {
@@ -122,8 +192,6 @@ class AvatarBody implements Body {
       p(new THREE.BoxGeometry(0.085 * f, (fem ? 0.012 : 0.02) * f, 0.012), '#1a1511', head, 0.078 * f * s, 0.085 * f, fz * 0.9 + 0.01).rotation.z = s * (fem ? -0.1 : 0.18);
     }
     p(new THREE.BoxGeometry(0.06 * f, 0.01 * f, 0.01), '#9a4a3a', head, 0, -0.11 * f, fz * 0.88);
-    const hair = p(new THREE.SphereGeometry(R * 1.09, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.6), INK, head, 0, 0.02 * f, -0.02 * f);
-    hair.scale.set(1, hy / R * 1.06, fz / R * 1.08); hair.rotation.x = -0.28;
     if (fem) {
       p(new THREE.SphereGeometry(0.11 * f, 14, 10), INK, head, 0, hy * 0.95, -0.12 * f);
       p(new THREE.CylinderGeometry(0.012, 0.012, 0.36 * f, 6), '#c9a227', head, 0, hy * 0.98, -0.13 * f).rotation.z = Math.PI / 2.3;
@@ -141,13 +209,13 @@ class AvatarBody implements Body {
     }
 
     // ── 몸통: 교차 깃, 허리띠, 아랫자락
-    const cb = bx('DEF-spine.003');
-    const chestAt = wp('DEF-spine.003');
-    const chest = holder(bone('DEF-spine.003'), chestAt);
-    const cz = ((cb ? cb.max.z : chestAt.z + 0.12) - chestAt.z) / u;
-    for (const s of [-1, 1]) {
-      const band = p(new THREE.BoxGeometry(0.075, 0.5, 0.025), '#e6dcc4', chest, s * 0.07, 0.02, cz * 0.92);
-      band.rotation.z = s * 0.55; band.rotation.x = -0.12;
+    // 깃: 목둘레를 감싸 앞에서 여미는 테두리 (가슴뼈에 붙어 몸과 함께 움직인다)
+    {
+      const nk = wp('DEF-neck'), cb = bx('DEF-spine.003');
+      const col = holder(bone('DEF-spine.003'), new THREE.Vector3(nk.x, nk.y - 0.01 * h, nk.z));
+      const cw = (cb ? cb.getSize(new THREE.Vector3()).x : 0.3 * h) / u;
+      const ring = p(new THREE.TorusGeometry(cw * 0.2, 0.028, 8, 28, Math.PI * 1.5), '#e6dcc4', col, 0, 0, 0.01);
+      ring.rotation.set(Math.PI / 2 - 0.5, 0, Math.PI * 0.75); ring.scale.set(1, 1.25, 1);
     }
     const hipsAt = wp('DEF-hips'), waistAt = wp('DEF-spine.001');
     const wbx = bx('DEF-spine.001') ?? bx('DEF-hips');
@@ -161,20 +229,44 @@ class AvatarBody implements Body {
       p(new THREE.BoxGeometry(0.07, 0.46, 0.015), sashC, tail, 0, -0.22, 0);
       this.sway.push(tail);
     }
-    const hips = holder(bone('DEF-hips'), new THREE.Vector3(hipsAt.x, waistAt.y, hipsAt.z));
-    const len = fem ? 0.95 : 0.7;
-    const skirtPivot = grp(hips);
-    const sk = p(new THREE.LatheGeometry([new THREE.Vector2(wr, 0), new THREE.Vector2(wr * 1.25, -len * 0.4), new THREE.Vector2(fem ? 0.52 : 0.44, -len)], 28), look.robe, skirtPivot);
-    sk.scale.z = 0.85; (sk.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-    this.sway.push(skirtPivot);
-    for (const z of [1, -1]) {
-      const flap = grp(hips, 0, 0, wr * wz * z);
-      const fg = new THREE.PlaneGeometry(fem ? 0.36 : 0.3, len + 0.14, 1, 6);
-      fg.translate(0, -(len + 0.14) / 2, 0);
-      const fm = p(fg, z > 0 ? look.robe : `#${dark.getHexString()}`, flap);
-      (fm.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-      p(new THREE.BoxGeometry(fem ? 0.36 : 0.3, 0.04, 0.012), '#e6dcc4', flap, 0, -len - 0.12, 0);
-      this.sway.push(flap);
+    // 아랫자락: 뼈대에 스키닝된 천. 윗단은 골반을, 아래로 갈수록 좌우 허벅지를 따라가서 다리가 벌어지면 같이 늘어난다
+    {
+      const body = meshes[0], sk = body.skeleton;
+      const iH = sk.bones.indexOf(bone('DEF-hips')), iL = sk.bones.indexOf(bone('DEF-thigh.L')), iR = sk.bones.indexOf(bone('DEF-thigh.R'));
+      const kneeY = wp('DEF-shin.L').y, footY = wp('DEF-foot.L').y;
+      const top = waistAt.y, bottom = fem ? footY + (kneeY - footY) * 0.25 : kneeY - (kneeY - footY) * 0.35;
+      const hb2 = bx('DEF-hips'), hw = Math.max(ws.x, hb2 ? hb2.getSize(new THREE.Vector3()).x : 0), hd = Math.max(ws.z, hb2 ? hb2.getSize(new THREE.Vector3()).z : 0);
+      const rx0 = hw / 2 * 1.38, rz0 = hd / 2 * 1.7, N = 28, M = 12;
+      const P: number[] = [], Cc: number[] = [], SI: number[] = [], SW: number[] = [], UV: number[] = [], idx: number[] = [];
+      const inv = body.matrixWorld.clone().invert();
+      for (let j = 0; j <= M; j++) {
+        const t = j / M, flare = 1 + t * (fem ? 1.0 : 0.75);
+        for (let i = 0; i <= N; i++) {
+          const a = (i / N) * Math.PI * 2;
+          v.set(hipsAt.x + Math.sin(a) * rx0 * flare, top + (bottom - top) * t, hipsAt.z + Math.cos(a) * rz0 * (1 + t * 0.9)).applyMatrix4(inv);
+          P.push(v.x, v.y, v.z);
+          const side = Math.sin(a); // +면 왼다리 쪽
+          const wl = THREE.MathUtils.smoothstep(side, -0.5, 0.5), leg = Math.min(1, Math.max(0, t - 0.05) * 1.8);
+          SI.push(iH, iL, iR, 0); SW.push(1 - leg, leg * wl, leg * (1 - wl), 0);
+          const c = t > 0.93 ? trimC : Math.cos(a) < -0.2 ? dark : robe; // 밑단 테두리, 뒤는 짙게
+          Cc.push(c.r, c.g, c.b); UV.push(i / N * 4, t * 3);
+        }
+      }
+      for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b2 = a + N + 1; idx.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
+      const g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g2.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+      g2.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+      g2.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4));
+      g2.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4));
+      g2.setIndex(idx); g2.computeVertexNormals();
+      const sm = new THREE.MeshPhysicalMaterial({ vertexColors: true, map: clothMap(), normalMap: clothNormal(), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.78, sheen: 0.6, sheenColor: robe.clone().lerp(new THREE.Color('#ffffff'), 0.5), side: THREE.DoubleSide });
+      const skirt = new THREE.SkinnedMesh(g2, sm);
+      skirt.castShadow = true; skirt.frustumCulled = false;
+      body.parent!.add(skirt);
+      skirt.position.copy(body.position); skirt.quaternion.copy(body.quaternion); skirt.scale.copy(body.scale);
+      skirt.bind(sk, body.bindMatrix);
+      this.mats.push(sm);
     }
 
     // ── 팔: 넓은 소매, 팔목 보호대, 병기
@@ -183,9 +275,9 @@ class AvatarBody implements Body {
       const dir = hd.clone().sub(fa);
       const flen = dir.length() / u;
       const mid = holder(bone(`DEF-forearm.${s}`), fa, dir);
-      const sl = p(new THREE.CylinderGeometry(0.085, 0.2, flen * 0.85, 16, 1, true), look.robe, mid, 0, -flen * 0.42, 0);
+      const sl = p(new THREE.CylinderGeometry(0.075, 0.125, flen * 0.8, 16, 1, true), look.robe, mid, 0, -flen * 0.4, 0);
       (sl.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-      p(new THREE.CylinderGeometry(0.202, 0.202, 0.045, 16, 1, true), '#e6dcc4', mid, 0, -flen * 0.83, 0);
+      p(new THREE.CylinderGeometry(0.127, 0.127, 0.04, 16, 1, true), '#e6dcc4', mid, 0, -flen * 0.79, 0);
       p(new THREE.CylinderGeometry(0.062, 0.055, 0.16, 12), '#3b2a20', mid, 0, -flen * 0.86, 0);
       const end = holder(bone(`DEF-hand.${s}`), hd.clone().addScaledVector(dir.clone().normalize(), 0.06 * u), dir);
       return { root: mid, mid, end } as unknown as Limb;
@@ -196,9 +288,10 @@ class AvatarBody implements Body {
     this.base = ends?.base ?? grp(limbs[1].mid, 0, -0.1, 0);
 
     const s = 2.2 / h;
-    model.scale.set(s * (fem ? 0.9 : 1), s * (fem ? 0.96 : 1), s * (fem ? 0.92 : 1));
+    model.scale.setScalar(s * (fem ? 0.95 : 1)); // 고르게 줄여야 IK 회전이 틀어지지 않는다
     this.root.add(model);
     this.model = model;
+    for (const n of ['spine.002', 'upper_arm.L', 'forearm.L', 'hand.L', 'upper_arm.R', 'forearm.R', 'hand.R', 'thigh.R', 'shin.R', 'foot.R']) this.bones[n] = bone(`DEF-${n}`);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of g.animations) this.actions[clip.name] = this.mixer.clipAction(clip);
   }
@@ -212,7 +305,9 @@ class AvatarBody implements Body {
         const reps = Math.min(4, st.motion?.hits.length ?? 1); // 연타는 동작을 그만큼 되풀이한다
         const rk = (k * reps) % 1, n = Math.floor(k * reps);
         const kind = st.kind ?? 'fist';
-        if (ARMED.includes(kind) && this.armed) return { name: 'Sword_Attack', scrub: rk };
+        const authored = (this.armed || kind === 'palm') && HAND[kind]?.[Math.min(2, st.big ? 2 : st.step ?? 0)]?.length;
+        if (ARMED.includes(kind) && this.armed && (kind === 'sword' || kind === 'blade') && (st.step ?? 0) === 0 && !st.big) return { name: 'Sword_Attack', scrub: rk }; // 1타는 제작 동작 그대로
+        if (authored) return stance; // 내가 짠 동작은 기본 자세 위에서 재생한다
         if (kind === 'hidden') return { name: 'Spell_Simple_Shoot', scrub: rk };
         if (kind === 'palm' && (st.step === 2 || st.big) && reps === 1) return { name: 'Spell_Simple_Shoot', scrub: rk };
         return { name: ((st.step ?? 0) + n) % 2 ? 'Punch_Cross' : 'Punch_Jab', scrub: rk };
@@ -250,7 +345,46 @@ class AvatarBody implements Body {
     const g = st.mode === 'block' ? 1 : 0;
     this.model.rotation.x += (g * 0.16 - this.model.rotation.x) * Math.min(1, dt * 12);
     this.model.position.y += (-g * 0.1 - this.model.position.y) * Math.min(1, dt * 12);
+    // 손으로 짠 동작을 덮어쓴다: 병기별 연속기·발차기·쌍장, 병기별 막기
+    this.guardW += ((st.mode === 'block' ? 1 : 0) - this.guardW) * Math.min(1, dt * 14);
+    const kind = st.kind ?? (this.armed ? 'sword' : 'fist');
+    if (st.mode === 'attack') {
+      const list = HAND[this.armed || kind === 'fist' || kind === 'palm' ? kind : 'fist'];
+      const reps = Math.min(4, st.motion?.hits.length ?? 1);
+      const keys = list?.[Math.min(2, st.big ? 2 : st.step ?? 0)];
+      const pure = this.armed && (kind === 'sword' || kind === 'blade') && (st.step ?? 0) === 0 && !st.big;
+      const h = !pure && keys && sampleHand(keys, reps > 1 && !st.big ? (st.k ?? 0) : ((st.k ?? 0) * reps) % 1);
+      if (h) this.applyHand(h.key, h.w);
+    } else if (this.guardW > 0.02) this.applyHand(handGuard(this.guardKind ??= kind, this.look.weapon), this.guardW);
     this.cloth.update({ root: this.root, sway: this.sway }, dt, now);
+  }
+  private guardKind: Kind | undefined;
+
+  /** 손·발 목표(인물 기준 좌표)를 IK로 풀어 뼈에 입힌다. w는 원래 동작과 섞는 세기 */
+  private applyHand(key: HKey, w: number) {
+    const bn = this.bones, root = this.root;
+    root.updateMatrixWorld(true);
+    const world = (v: [number, number, number]) => root.localToWorld(new THREE.Vector3(-v[0], v[1], v[2]));
+    const dirW = (v: [number, number, number]) => new THREE.Vector3(-v[0], v[1], v[2]).normalize().transformDirection(root.matrixWorld);
+    const used = ['spine.002', 'upper_arm.L', 'forearm.L', 'hand.L', 'upper_arm.R', 'forearm.R', 'hand.R', 'thigh.R', 'shin.R', 'foot.R'];
+    const before = used.map((n) => bn[n].quaternion.clone());
+    // 몸통
+    if (key.tw) rotW(bn['spine.002'], AX.setFromAxisAngle(dirW([0, 1, 0]), key.tw));
+    if (key.ln) rotW(bn['spine.002'], AX.setFromAxisAngle(dirW([-1, 0, 0]), key.ln));
+    const down = dirW([0, -1, -0.3]);
+    if (key.R) {
+      ik2(bn['upper_arm.R'], bn['forearm.R'], bn['hand.R'], world(key.R), dirW([0.6, -0.8, -0.3]));
+      if (key.D && this.armed) {
+        const cur = this.tip.getWorldPosition(new THREE.Vector3()).sub(this.base.getWorldPosition(new THREE.Vector3())).normalize();
+        rotW(bn['hand.R'], new THREE.Quaternion().setFromUnitVectors(cur, dirW(key.D)));
+      }
+    }
+    let L = key.L ? world(key.L) : null;
+    if (key.grip && key.R && key.D) L = world(key.R).addScaledVector(dirW(key.D), -key.grip); // 자루를 따라 잡는다
+    if (L) ik2(bn['upper_arm.L'], bn['forearm.L'], bn['hand.L'], L, dirW([-0.6, -0.8, -0.3]));
+    if (key.foot) ik2(bn['thigh.R'], bn['shin.R'], bn['foot.R'], world(key.foot), dirW([0.2, 0.3, 1]));
+    void down;
+    if (w < 0.999) used.forEach((n, i) => { const q = bn[n].quaternion.clone(); bn[n].quaternion.copy(before[i]).slerp(q, w); });
   }
 
   tint(color: string | null, amount: number) {
