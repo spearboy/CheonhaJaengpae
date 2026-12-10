@@ -253,3 +253,27 @@ kbd { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 3px; padd
 .modal.full .vs { font-size: 2.4rem; }
 .modal.full .stamp { width: 120px; height: 120px; margin: -60px 0 0 -60px; font-size: 4.6rem; }
 .modal.full .movelist { max-height: 34vh; }
+.moveset { display: flex; flex-direction: column; gap: 3px; }
+.modal.full .movelist { max-height: none; overflow: visible; }
+.modal.full .blog { min-height: 56px; }
+@media (hover: none) { kbd { display: none; } }
+/* 모바일 수동 전투: 선택지가 스크롤 없이 한 화면에 들어오게 */
+@media (max-width: 600px) {
+  .actions4 { grid-template-columns: 1fr 1fr; }
+  .actions4 .btn { padding-left: 4px; padding-right: 4px; }
+  .moveset { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .moveset > .muted { grid-column: 1 / -1; }
+  .movebtn { grid-template-columns: 1fr auto; gap: 1px 4px; padding: 5px 7px; font-size: 0.82rem; }
+  .movebtn .stat { grid-column: 1 / -1; font-size: 0.72rem; line-height: 1.25; }
+  .movebtn .stat + .stat { margin-top: -1px; }
+  .battle .hint { display: none; }
+  .modal.full .fighters { padding: 4px 0; }
+  .modal.full .fighter .portrait { width: 72px; height: 72px; }
+  .modal.full .card p { margin: 0; }
+  /* 내 차례에는 대사·소속을 접어 선택지 자리를 만든다 */
+  .battle.choosing > .card, .battle.choosing .fighter .muted { display: none; }
+  .battle.choosing .fighter .portrait { width: 52px; height: 52px; }
+  .battle.choosing .fighters { padding: 0; }
+  .battle.choosing .vs { font-size: 1.6rem; }
+}
+body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크롤되지 않게 */

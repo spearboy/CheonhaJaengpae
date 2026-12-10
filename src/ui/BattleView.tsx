@@ -122,7 +122,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
 
   return (
     <Modal kind={req.lethal ? 'bad' : 'event'} full>
-      <div className={`battle ${shake}`}>
+      <div className={`battle ${shake} ${awaiting ? 'choosing' : ''}`}>
         <div className="between">
           <h2>{req.title}</h2>
           <span className="row">
@@ -276,20 +276,20 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick }: { b: Battle; menu: M
         <div className="between"><b>공격: 초식 선택</b><button className="btn sm ghost" onClick={() => setMenu('root')}>뒤로</button></div>
         <div className="movelist">
           {opts.map((o) => (
-            <div key={o.slot} className="stack" style={{ gap: 3 }}>
+            <div key={o.slot} className="moveset">
               <div className="muted small">{o.art.name}</div>
               {o.moves.map((m) => (
                 <button key={m.name} className="movebtn" disabled={!m.ready} onClick={() => onPick({ slot: o.slot, move: m })}>
                   <span className="move-name">{m.name}</span>
                   <span className={`tag ${m.tier}`}>{m.tier === 'move' ? '초식' : m.tier === 'finisher' ? '절초' : '비기'}</span>
-                  <span className="small">위력 {m.power.toFixed(2)}×</span>
-                  <span className="small">명중 {m.hit}% · 약 {m.dmg}</span>
+                  <span className="small stat">위력 {m.power.toFixed(2)}×</span>
+                  <span className="small stat">명중 {m.hit}% · 약 {m.dmg}</span>
                 </button>
               ))}
             </div>
           ))}
         </div>
-        <p className="muted small">초식을 고르면 기세 판정이 나온다. 절초는 쓰고 나면 두 차례 쉬어야 하고, 비기는 한 전투에 한 번뿐이다.</p>
+        <p className="muted small hint">초식을 고르면 기세 판정이 나온다. 절초는 쓰고 나면 두 차례 쉬어야 하고, 비기는 한 전투에 한 번뿐이다.</p>
       </div>
     );
   }
