@@ -8,15 +8,17 @@ import {
   ART, FAMILY_NAMES, affinity, MASTERY_MONTHS, NATURE_NAMES, SECT, STAGE_MONTHS, STAT_NAMES, artsOfSect, enlightenChance, gradeLabel, masteryCap, masteryName, realmIndex,
   realmName, statCap, tierOf,
 } from '../uiRules';
-import { Bar, Modal } from '../common';
+import { Bar, Hint, IconStat, Modal } from '../common';
+import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
+import './TrainingTab.css';
 import { fastForward, refresh, tryAct, useGame } from '../store';
 
-const FOCUS: [Player['trainingFocus'], string, string][] = [
-  ['inner', '내공', '내공·지식이 빨리 오른다'],
-  ['body', '외공', '체력·근력이 빨리 오른다'],
-  ['agility', '경공', '민첩이 빨리 오른다'],
-  ['mastery', '무공 연마', '연마 대상 무공의 숙련이 1.6배 빨라진다'],
-  ['study', '독서', '지식이 빨리 오른다 (깨달음 확률·숙련 속도)'],
+const FOCUS: [Player['trainingFocus'], string, string, string][] = [
+  ['inner', '내공', 'qi', '내공·지식이 빨리 오른다'],
+  ['body', '외공', 'muscle', '체력·근력이 빨리 오른다'],
+  ['agility', '경공', 'wind', '민첩이 빨리 오른다'],
+  ['mastery', '연마', 'sword', '연마 대상 무공의 숙련이 1.6배 빨라진다'],
+  ['study', '독서', 'book', '지식이 빨리 오른다 (깨달음 확률·숙련 속도)'],
 ];
 
 export function TrainingTab() {
@@ -28,52 +30,61 @@ export function TrainingTab() {
   const monthsLeft = Math.max(0, Math.ceil((1 - p.enlightenProgress) * STAGE_MONTHS[realm]));
   const sectArts = p.membership ? artsOfSect(p.membership.sectId) : [];
   const usable = p.items.filter((i) => ['qipill', 'greatpill', 'salve'].includes(i.id) && i.count > 0);
+  const secLeft = p.seclusion ? p.seclusion.untilMonth - Math.floor(g.world.day / 30) : 0;
   return (
-    <>
+    <div className="tt">
       <div className="section">
-        <h3>경지</h3>
-        <div className="card">
-          <div className="between"><span className="title">{realmName(p.stage, p.sectId ? SECT[p.sectId].name : null)}</span><span className="muted small">내부 {p.stage}/27단계</span></div>
+        <div className="card realm-card">
+          <div className="between"><span className="realm-name">{realmName(p.stage, p.sectId ? SECT[p.sectId].name : null)}</span><span className="muted small">{p.stage}/27</span></div>
           <Bar value={Math.min(1, p.enlightenProgress)} max={1} kind="gold" label="다음 단계까지" />
-          <div className="muted small">
-            {p.stage >= 27 ? '더 오를 곳이 없다.' : p.breakthroughReady
-              ? `벽에 닿았다. 매달 깨달음 확률 ${(enlightenChance(p.stats.int, p.stage) * 100).toFixed(1)}% (지식이 높을수록 유리)`
-              : `수련만 하면 약 ${monthsLeft}개월 (재능 ${p.talent}, 심법 배율 반영 전)`}
+          <div className="row tt-chips">
+            {p.stage >= 27 ? <Chip icon="crown" tone="gold">정점</Chip>
+              : p.breakthroughReady ? <Chip icon="lock" tone="gold" title="벽: 매달 깨달음 판정">깨달음 {(enlightenChance(p.stats.int, p.stage) * 100).toFixed(1)}%/월</Chip>
+              : <Chip icon="clock" title="수련만 할 때">약 {monthsLeft}개월</Chip>}
+            <Chip icon="fame" title="재능">재능 {p.talent}</Chip>
+            {isInjured(g) && <Chip icon="injury" tone="warn">부상: 수련 멈춤</Chip>}
+            <Hint>다음 단계까지의 진행. 경지가 바뀌는 단계에서는 벽에 닿고, 매달 깨달음 확률(지식이 높을수록 유리)로 넘어선다. 남은 개월은 심법 배율 반영 전이다.</Hint>
           </div>
-          {isInjured(g) && <div className="small" style={{ color: 'var(--seal)' }}>부상 중이라 수련이 멈췄다.</div>}
         </div>
       </div>
 
       <div className="section">
-        <h3>수련 방향</h3>
-        <div className="seg">
-          {FOCUS.map(([id, n, d]) => <button key={id} className={p.trainingFocus === id ? 'on' : ''} title={d} onClick={() => { p.trainingFocus = id; refresh(); }}>{n}</button>)}
+        <h3>수련 방향 <Hint>{FOCUS.find((f) => f[0] === p.trainingFocus)![3]}. 일이 없을 때 매달 수련한다. 이동·의뢰 중에는 3분의 1만 오른다.</Hint></h3>
+        <div className="tiles tt-focus">
+          {FOCUS.map(([id, n, icon, d]) => (
+            <button key={id} className={`tile ${p.trainingFocus === id ? 'on' : ''}`} title={d} aria-pressed={p.trainingFocus === id} onClick={() => { p.trainingFocus = id; refresh(); }}>
+              <Icon name={icon} size={22} />{n}
+            </button>
+          ))}
         </div>
-        <p className="muted small">{FOCUS.find((f) => f[0] === p.trainingFocus)![2]}. 일이 없을 때 매달 수련한다. 이동·의뢰 중에는 3분의 1만 오른다.</p>
-        <div className="row" style={{ marginTop: 6 }}>
-          <span className="small">폐관수련 (수련 효율 1.2배, 그동안 다른 일을 못 한다):</span>
-          {[3, 6, 12, 36].map((m) => <button key={m} className="btn sm ghost" disabled={!!p.seclusion}
-            onClick={() => { if (tryAct((s) => startSeclusion(s, m)) === null) fastForward((s) => !s.player.seclusion, (m + 1) * 30); }}>{m}개월</button>)}
-        </div>
-        {p.seclusion && (
-          <div className="card between" style={{ marginTop: 6 }}>
-            <span className="small">폐관 중 · {p.seclusion.untilMonth - Math.floor(g.world.day / 30)}개월 남음</span>
+      </div>
+
+      <div className="section">
+        <h3>폐관수련 <Hint>수련 효율 1.2배. 그동안 다른 일을 못 한다. 시작하면 끝날 때까지 시간을 넘긴다.</Hint></h3>
+        {p.seclusion ? (
+          <div className="card between tt-wrap">
+            <Chip icon="meditate" tone="gold">폐관 중 · {secLeft}개월 남음</Chip>
             <span className="row">
               <button className="btn sm" onClick={() => fastForward((s) => !s.player.seclusion, (p.seclusion!.untilMonth - Math.floor(g.world.day / 30) + 1) * 30)}>이어서 수련</button>
               <button className="btn sm ghost" onClick={() => tryAct(endSeclusion)}>출관</button>
             </span>
           </div>
+        ) : (
+          <div className="tiles tt-sec">
+            {[3, 6, 12, 36].map((m) => (
+              <button key={m} className="tile" onClick={() => { if (tryAct((s) => startSeclusion(s, m)) === null) fastForward((s) => !s.player.seclusion, (m + 1) * 30); }}>
+                <Icon name="meditate" size={20} />{m}개월
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
       <div className="section">
-        <h3>능력치 (상한 {Math.round(cap)})</h3>
+        <h3>능력치 <span className="muted small">상한 {Math.round(cap)}</span></h3>
         <div className="grid2">
           {(['con', 'str', 'agi', 'int', 'qi', 'luck'] as const).map((k) => (
-            <div key={k} className="card" style={{ marginBottom: 0 }}>
-              <div className="between small"><span>{STAT_NAMES[k]}</span><b>{Math.round(p.stats[k])}</b></div>
-              {k !== 'luck' && <Bar value={p.stats[k]} max={cap} />}
-            </div>
+            <IconStat key={k} icon={STAT_ICON[k]} label={STAT_NAMES[k]} value={Math.round(p.stats[k])} max={k !== 'luck' ? { v: p.stats[k], of: cap } : undefined} tone={k === 'luck' ? 'gold' : undefined} />
           ))}
         </div>
       </div>
@@ -82,8 +93,11 @@ export function TrainingTab() {
         <div className="section">
           <h3>영약·약</h3>
           {usable.map((i) => (
-            <div key={i.id} className="card between">
-              <span><b>{ITEMS[i.id].name}</b> ×{i.count} <span className="muted small">{ITEMS[i.id].desc}</span></span>
+            <div key={i.id} className="card art-card">
+              <span className="icon-badge"><Icon name="heal" /></span>
+              <div className="art-main">
+                <div className="art-head"><b>{ITEMS[i.id].name}</b> <Chip icon="bag">×{i.count}</Chip> <Hint>{ITEMS[i.id].desc}</Hint></div>
+              </div>
               <button className="btn sm" onClick={() => tryAct((s) => useItem(s, i.id))}>쓴다</button>
             </div>
           ))}
@@ -96,48 +110,65 @@ export function TrainingTab() {
           const a = ART[k.artId];
           if (!a) return null;
           const mcap = masteryCap(a, p.stage);
+          const on = p.masteryTarget === k.artId;
           return (
-            <div key={k.artId} className="card">
-              <div className="between">
-                <span><b>{a.name}</b> <span className="muted small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · {a.natures.map((n) => NATURE_NAMES[n]).join('')}</span> <AffTag v={affinity(p.gender, a)} /></span>
-                <button className={`btn sm ${p.masteryTarget === k.artId ? 'jade' : 'ghost'}`} onClick={() => { p.masteryTarget = k.artId; refresh(); }}>{p.masteryTarget === k.artId ? '연마 중' : '연마'}</button>
+            <div key={k.artId} className={`card art-card ${on ? 'on' : ''}`}>
+              <span className="icon-badge" title={FAMILY_NAMES[a.family]}><Icon name={FAMILY_ICON[a.family]} /></span>
+              <div className="art-main">
+                <div className="art-head">
+                  <b>{a.name}</b>
+                  <span className="chip">{gradeLabel(a)}</span>
+                  {a.natures.length > 0 && <span className="chip">{a.natures.map((n) => NATURE_NAMES[n]).join('')}</span>}
+                  <AffTag v={affinity(p.gender, a)} />
+                  <Hint>{FAMILY_NAMES[a.family]}. {a.desc} · 극성까지 지식 100 기준 {MASTERY_MONTHS[tierOf(a)] / 12}년{mcap < 100 ? ` · 지금 경지로는 ${mcap}까지` : ''}</Hint>
+                </div>
+                <Bar value={k.mastery} max={100} label="숙련도" />
+                <div className="muted small">{masteryName(k.mastery)} {Math.floor(k.mastery)}/{mcap}</div>
+                {a.family !== 'mind' && a.family !== 'movement' && (
+                  <div className="move-chips">
+                    {moveStats(a, k.mastery).map((m) => <span key={m.name} className={`mchip ${m.tier}`}>{m.name}</span>)}
+                  </div>
+                )}
               </div>
-              <Bar value={k.mastery} max={100} label="숙련도" />
-              <div className="muted small">{masteryName(k.mastery)} {Math.floor(k.mastery)}/100{mcap < 100 ? ` · 지금 경지로는 ${mcap}까지` : ''} · 극성까지 지식 100 기준 {MASTERY_MONTHS[tierOf(a)] / 12}년</div>
-              {a.family !== 'mind' && a.family !== 'movement' && <div className="small">초식: {moveStats(a, k.mastery).map((m) => `${m.name}${m.tier === 'ultimate' ? '(비기)' : m.tier === 'finisher' ? '(절초)' : ''}`).join(' · ')}</div>}
+              <button className={`btn sm ${on ? 'jade' : 'ghost'}`} aria-pressed={on} onClick={() => { p.masteryTarget = k.artId; refresh(); }}>{on ? '연마 중' : '연마'}</button>
             </div>
           );
         })}
-        {!p.arts.length && <p className="muted">아직 익힌 무공이 없다. 문파에 들거나 무관에서 잡기를 배운다.</p>}
+        {!p.arts.length && <p className="muted small">익힌 무공이 없다. 문파 입문이나 무관에서 배운다.</p>}
       </div>
 
       {p.membership && (
         <div className="section">
-          <h3>{SECT[p.membership.sectId].name}의 무공 (문파 명성 {p.membership.sectFame})</h3>
+          <h3>{SECT[p.membership.sectId].name} <Chip icon="fame" title="문파 명성">{p.membership.sectFame}</Chip></h3>
           {sectArts.filter((a) => !p.arts.some((k) => k.artId === a.id)).map((a) => {
             const info = learnInfo(g, a.id);
             return (
-              <div key={a.id} className="card">
-                <div className="between">
-                  <span><b>{a.name}</b> <span className="muted small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · 명성 {unlockOf(a)}{a.grade === 'secret' ? ' · 장로급' : ''}</span> <AffTag v={affinity(p.gender, a)} /></span>
-                  <button className="btn sm" disabled={!info.ok} onClick={() => setLearn(a.id)}>전수</button>
+              <div key={a.id} className={`card art-card ${info.ok ? '' : 'locked'}`}>
+                <span className="icon-badge" title={FAMILY_NAMES[a.family]}><Icon name={info.ok ? FAMILY_ICON[a.family] : 'lock'} /></span>
+                <div className="art-main">
+                  <div className="art-head">
+                    <b>{a.name}</b>
+                    <span className="chip">{gradeLabel(a)}</span>
+                    <Chip icon="fame" title="필요 문파 명성">{unlockOf(a)}</Chip>
+                    {a.grade === 'secret' && <span className="chip gold">장로급</span>}
+                    <AffTag v={affinity(p.gender, a)} />
+                    <Hint>{FAMILY_NAMES[a.family]}. {a.desc}</Hint>
+                  </div>
+                  {!info.ok && <div className="muted small">{info.reason}</div>}
+                  {info.conflict && <div className="small" style={{ color: 'var(--seal)' }}>상반 심법 · 성공 {Math.round(info.conflict.chance * 100)}% · 실패 시 주화입마</div>}
                 </div>
-                <div className="small">{a.desc}</div>
-                {!info.ok && <div className="muted small">{info.reason}</div>}
-                {info.conflict && <div className="small" style={{ color: 'var(--seal)' }}>상반 심법: 성공 {Math.round(info.conflict.chance * 100)}%, 실패하면 주화입마</div>}
+                <button className="btn sm" disabled={!info.ok} onClick={() => setLearn(a.id)}>전수</button>
               </div>
             );
           })}
-          <div className="card" style={{ marginTop: 10 }}>
-            <div className="between">
-              <span className="small">{p.membership.learnedCore ? '핵심 무공을 배워 스스로 떠날 수 없다.' : '아직 핵심 무공을 배우지 않아 하산할 수 있다.'}</span>
-              <button className="btn sm ghost" disabled={p.membership.learnedCore} onClick={() => { if (confirm('하산하면 문파 명성이 사라진다. 떠나겠는가?')) tryAct(descend); }}>하산</button>
-            </div>
+          <div className="card between tt-wrap" style={{ marginTop: 10 }}>
+            <Chip icon={p.membership.learnedCore ? 'lock' : 'exit'} tone={p.membership.learnedCore ? 'warn' : undefined}>{p.membership.learnedCore ? '하산 불가 (핵심 무공)' : '하산 가능'}</Chip>
+            <button className="btn sm ghost" disabled={p.membership.learnedCore} onClick={() => { if (confirm('하산하면 문파 명성이 사라진다. 떠나겠는가?')) tryAct(descend); }}>하산</button>
           </div>
         </div>
       )}
       {learn && <LearnConfirm artId={learn} onClose={() => setLearn(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -164,5 +195,5 @@ function LearnConfirm({ artId, onClose }: { artId: string; onClose: () => void }
 /** 성별 친화 표시 */
 function AffTag({ v }: { v: number }) {
   if (v === 1) return null;
-  return <span className="small" style={{ color: v > 1 ? 'var(--jade)' : 'var(--seal)' }} title="성별에 따른 숙련 속도">{v > 1 ? ' · 친화 ×1.25' : ' · 상극 ×0.85'}</span>;
+  return <span className={`chip ${v > 1 ? 'good' : 'warn'}`} title="성별에 따른 숙련 속도">{v > 1 ? '친화 ×1.25' : '상극 ×0.85'}</span>;
 }

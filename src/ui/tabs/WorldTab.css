@@ -1,0 +1,14 @@
+/* 강호 탭: 아이콘 + 제목 + 칩 카드 */
+.wt-item { display: flex; gap: 10px; align-items: center; }
+.wt-main { flex: 1; min-width: 0; }
+.wt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.wt-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wt-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-top: 4px; color: var(--ink-2); }
+.wt-path svg { margin-right: 4px; color: var(--ink-3); }
+.wt-say { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+.wt-say > span { min-width: 0; }
+.wt-say > svg { margin-top: 3px; color: var(--ink-3); }
+.wt-fit { display: inline-flex; align-items: center; gap: 3px; font-size: 0.78rem; color: var(--ink-2); }
+.wt-item > .btn { flex: none; }
+.subtabs button svg { vertical-align: -0.2em; }
+.section > h3 { flex-wrap: wrap; } /* ⓘ 설명이 제목 아래 줄로 펼쳐지게 */

@@ -1,0 +1,29 @@
+/* 기록 탭 */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 4px; border-left: 2px solid var(--line); }
+.timeline li { position: relative; display: flex; gap: 8px; align-items: baseline; padding: 3px 0 3px 12px; color: var(--ink-2); }
+.timeline li::before { content: ''; position: absolute; left: -6px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--paper-3); border: 1px solid var(--line); }
+.timeline li.mine { color: var(--ink); }
+.timeline li.mine::before { background: var(--jade); border-color: var(--jade); }
+.timeline li.major .tl-text { font-weight: 700; }
+.timeline li.major::before { background: var(--seal); border-color: var(--seal); }
+.tl-date { flex: none; font-size: 0.72rem; color: var(--ink-3); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; background: var(--paper); white-space: nowrap; }
+.tl-text { min-width: 0; overflow-wrap: anywhere; }
+.hall-card, .legend-card { display: flex; gap: 10px; align-items: flex-start; }
+.hall-body { flex: 1; min-width: 0; }
+.gold-badge { background: var(--gold-soft); color: var(--gold); }
+.legend-card.unknown { opacity: 0.6; }
+.clue-dots { display: inline-flex; gap: 3px; }
+.clue-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--gold); }
+.clue-dots i.on { background: var(--gold); }
+.locked-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 12px; color: var(--ink-3); text-align: center; }
+.tower-card { display: flex; gap: 12px; align-items: center; }
+.tower-floor { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 74px; padding: 6px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); }
+.tower-floor b { font-family: 'Song Myung', serif; font-size: 2.2rem; line-height: 1; }
+.tower-next { flex: 1; min-width: 0; }
+.ending-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.ending-tiles .tile { cursor: default; }
+.ending-tiles .tile.locked { opacity: 0.55; }
+.ending-tiles .tile .sub { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.subtabs button svg { vertical-align: -0.2em; }
+.section > h3:has(.hint-btn), .card .row:has(.hint-btn) { flex-wrap: wrap; }

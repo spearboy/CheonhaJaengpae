@@ -1,0 +1,20 @@
+/* 타이틀·새 인물 */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+.slot-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-align: left; }
+.slot-face { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 2px solid var(--seal); background: var(--paper-3) center/cover; display: flex; align-items: center; justify-content: center; color: var(--ink-3); }
+.slot-card.empty .slot-face { border-style: dashed; border-color: var(--line); }
+.slot-no { font-family: 'Song Myung', serif; font-size: 1.3rem; }
+.slot-info { flex: 1; min-width: 0; }
+.slot-acts { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.title-foot { justify-content: center; }
+.tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tile.big { padding: 14px 6px 10px; }
+.tile .glyph { font-family: 'Song Myung', serif; font-size: 1.7rem; line-height: 1; }
+.origin-desc { margin-top: 6px; }
+.con-card { display: flex; align-items: center; gap: 10px; }
+.con-body { flex: 1; min-width: 0; }
+.gold-badge { background: var(--gold-soft); color: var(--gold); }
+.sect-tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.sect-tiles .tile b { font-size: 0.82rem; overflow-wrap: anywhere; }
+@media (max-width: 400px) { .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

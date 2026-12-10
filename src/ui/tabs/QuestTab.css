@@ -1,0 +1,17 @@
+/* 의뢰 탭: 아이콘 배지 + 칩 위주 */
+.q-card { display: flex; gap: 10px; align-items: center; }
+.q-body { flex: 1; min-width: 0; }
+.q-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-diff { display: inline-flex; gap: 1px; flex: none; }
+.q-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.q-head { display: flex; gap: 10px; align-items: center; }
+.q-head h2 { margin: 0; }
+.q-say { margin: 10px 0 0; padding: 7px 10px; border-left: 3px solid var(--gold); background: var(--paper-2); border-radius: 0 6px 6px 0; font-size: 0.9rem; }
+.q-text { margin: 10px 0; }
+.q-choice { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); color: var(--ink); cursor: pointer; font-size: 0.95rem; white-space: normal; }
+.q-choice:hover:not(:disabled) { border-color: var(--ink-2); }
+.q-choice:disabled { opacity: 0.45; cursor: not-allowed; }
+.q-choice.fight { border-left: 4px solid var(--seal); }
+.q-choice.fight svg { color: var(--seal); }
+.q-choice-main { display: flex; gap: 6px; align-items: center; }
+.q-choice .q-chips { margin-top: 3px; }

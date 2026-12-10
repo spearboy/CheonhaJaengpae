@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import './CharacterTab.css';
 import { WEAPON_TYPES, LEGEND } from '../../data/weapons';
 import { STAGE_NAMES, TAG_NAMES, codeOf, nextThreshold } from '../../core/discipline';
 import { ENDINGS } from '../../core/endings';
@@ -9,9 +10,11 @@ import {
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
-  ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, realmName,
+  ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, realmName, statCap,
 } from '../uiRules';
-import { Emblem, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
+import { Bar, Emblem, Hint, IconStat, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
+import { asset } from '../assets';
+import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import { act, openBattle, refresh, showResult, skipBusy, toast, tryAct, useGame } from '../store';
 
 type Sub = 'me' | 'sect' | 'top' | 'gear' | 'rivals';
@@ -45,36 +48,51 @@ function Me() {
   return (
     <>
       <div className="section">
-        <h3>{p.name}{p.mainTitle ? ` · ${p.mainTitle}` : ''}</h3>
-        <table className="stats"><tbody>
-          <tr><th>나이</th><td>{a}세{p.peakLock ? ` (몸은 ${p.peakLock}세에 멈춤)` : ''}</td><th>수명</th><td>{life === Infinity ? '끝이 없다' : `${life}세 무렵`}</td></tr>
-          <tr><th>경지</th><td>{personRealm(p)}</td><th>재능</th><td>{p.talent}</td></tr>
-          <tr><th>출신</th><td>{ORIGINS[p.origin].name} · {GENDER_NAMES[p.gender]}</td><th>체질</th><td title={con?.desc}>{con?.name}</td></tr>
-          <tr><th>정/사</th><td>{Math.round(p.alignment)}</td><th>강호 명성</th><td>{p.fame}</td></tr>
-          <tr><th>별호</th><td>{p.nickname ?? '없음'}</td><th>전적</th><td>{p.wins}승 {p.losses}패</td></tr>
-          <tr><th>노화</th><td colSpan={3}>{p.peakLock ? '등선하여 늙지 않는다' : a < start ? `${start}세부터 몸 능력치가 줄기 시작한다` : `해마다 체력·근력·민첩 −${(rate * 100).toFixed(2)}% (경지 계수 ${agingCoef(p.stage)})`}</td></tr>
-        </tbody></table>
+        <div className="card hero">
+          <div className="hero-face" style={{ backgroundImage: asset('portrait-player') ? `url(${asset('portrait-player')})` : undefined }} />
+          <div className="hero-main">
+            <div className="hero-name">{p.name}{p.nickname && <span className="muted small"> 「{p.nickname}」</span>}</div>
+            {p.mainTitle && <div className="small" style={{ color: 'var(--gold)' }}>{p.mainTitle}</div>}
+            <div className="hero-realm">{personRealm(p)}</div>
+          </div>
+          {p.sectId && <Emblem sectId={p.sectId} size={40} />}
+        </div>
+        <div className="chips">
+          <Chip icon="calendar" title="나이">{a}세{p.peakLock ? ` (몸 ${p.peakLock})` : ''}</Chip>
+          <Chip icon="hourglass" title="수명">{life === Infinity ? '∞' : `~${life}세`}</Chip>
+          <Chip icon="fame" tone="gold" title="재능">재능 {p.talent}</Chip>
+          <Chip icon="user" title="출신·성별">{ORIGINS[p.origin].name} · {GENDER_NAMES[p.gender]}</Chip>
+          {con && <Chip icon="qi" title={con.desc}>{con.name}</Chip>}
+          <Chip icon="swords" tone={p.alignment >= 0 ? 'good' : 'warn'} title="정(+)/사(−)">정사 {Math.round(p.alignment)}</Chip>
+          <Chip icon="fame" title="강호 명성">{p.fame}</Chip>
+          <Chip icon="trophy" title="전적">{p.wins}승 {p.losses}패</Chip>
+          <Hint label="노화">{p.peakLock ? '등선하여 늙지 않는다.' : a < start ? `${start}세부터 몸 능력치(체력·근력·민첩)가 줄기 시작한다.` : `해마다 체력·근력·민첩 −${(rate * 100).toFixed(2)}% (경지 계수 ${agingCoef(p.stage)})`}</Hint>
+        </div>
       </div>
       <div className="section">
         <h3>능력치</h3>
-        <table className="stats"><tbody>
-          {(['con', 'str', 'agi', 'int', 'qi', 'luck'] as const).map((k) => <tr key={k}><th>{STAT_NAMES[k]}{BODY.includes(k) ? ' (노화)' : ''}</th><td className="num">{Math.round(p.stats[k])}</td></tr>)}
-        </tbody></table>
-        <table className="stats" style={{ marginTop: 8 }}><tbody>
-          {(Object.keys(SPECIAL_NAMES) as (keyof typeof SPECIAL_NAMES)[]).map((k) => <tr key={k}><th>{SPECIAL_NAMES[k]}</th><td className="num">{Math.round(p.special[k])}</td><td className="muted small">{{ sense: '치명타 확률·명중', intuition: '치명타 피해', aura: '회피', alert: '받는 치명타 확률 감소', bone: '받는 치명타 피해 감소' }[k]}</td></tr>)}
-        </tbody></table>
+        <div className="grid2">
+          {(['con', 'str', 'agi', 'int', 'qi', 'luck'] as const).map((k) => (
+            <IconStat key={k} icon={STAT_ICON[k]} label={`${STAT_NAMES[k]}${BODY.includes(k) ? ' ·노화' : ''}`} value={Math.round(p.stats[k])} max={k === 'luck' ? undefined : { v: p.stats[k], of: statCap(p.stage) }} />
+          ))}
+        </div>
+        <div className="chips" style={{ marginTop: 8 }}>
+          {(Object.keys(SPECIAL_NAMES) as (keyof typeof SPECIAL_NAMES)[]).map((k) => (
+            <Chip key={k} icon={{ sense: 'eye', intuition: 'dart', aura: 'wind', alert: 'shield', bone: 'muscle' }[k]} title={{ sense: '치명타 확률·명중', intuition: '치명타 피해', aura: '회피', alert: '받는 치명타 확률 감소', bone: '받는 치명타 피해 감소' }[k]}>{SPECIAL_NAMES[k]} {Math.round(p.special[k])}</Chip>
+          ))}
+          <Hint label="특수 능력치">감각: 치명타 확률·명중 · 직감: 치명타 피해 · 기감: 회피 · 경계: 받는 치명타 확률 감소 · 강골: 받는 치명타 피해 감소</Hint>
+        </div>
       </div>
       <div className="section">
-        <h3>칭호</h3>
+        <h3>칭호 <Hint label="칭호">대표 칭호 하나만 내건다. 업적 칭호는 대표로 걸었을 때만 능력이 조금 오른다.</Hint></h3>
         {p.titles.length ? (
           <div className="row">{p.titles.map((t) => <button key={t} className={`btn sm ${p.mainTitle === t ? 'seal' : 'ghost'}`} onClick={() => { p.mainTitle = t; refresh(); }}>{t}</button>)}</div>
         ) : <p className="muted">아직 칭호가 없다.</p>}
-        <p className="muted small">대표 칭호 하나만 내건다. 업적 칭호는 대표로 걸었을 때만 능력이 조금 오른다.</p>
       </div>
       {p.endings.length > 0 && (
         <div className="section">
           <h3>이룬 엔딩</h3>
-          {p.endings.map((e) => <div key={e} className="card"><b>{ENDINGS[e].name}</b> <span className="muted small">{ENDINGS[e].text}</span></div>)}
+          <div className="chips">{p.endings.map((e) => <Chip key={e} icon="trophy" tone="gold" title={ENDINGS[e].text}>{ENDINGS[e].name}</Chip>)}</div>
         </div>
       )}
     </>
@@ -101,13 +119,17 @@ function SectView() {
     <>
       {m ? (
         <div className="section">
-          <h3>{SECT[m.sectId].name}</h3>
-          <div className="card row">
-            <Emblem sectId={m.sectId} />
-            <div>
-              <div>{['제자', '핵심 제자', '장로급', '장문인'][m.rank]} · 문파 명성 {m.sectFame}/1000</div>
-              <div className="muted small">{SECT[m.sectId].desc} · {ALIGN_NAMES[SECT[m.sectId].align]}</div>
-              <div className="muted small">다음 문파 임무: {Math.max(0, m.missionMonth - Math.floor(w.day / 30))}개월 뒤 · 연속 거절 {m.missionRefused}</div>
+          <div className="card hero">
+            <Emblem sectId={m.sectId} size={52} />
+            <div className="hero-main">
+              <div className="hero-name">{SECT[m.sectId].name} <Hint label="문파 설명">{SECT[m.sectId].desc}</Hint></div>
+              <div className="chips">
+                <Chip icon="crown" tone="gold">{['제자', '핵심 제자', '장로급', '장문인'][m.rank]}</Chip>
+                <Chip icon="sect">{ALIGN_NAMES[SECT[m.sectId].align]}</Chip>
+                <Chip icon="scroll" title="다음 문파 임무">{Math.max(0, m.missionMonth - Math.floor(w.day / 30))}개월 뒤{m.missionRefused ? ` · 거절 ${m.missionRefused}` : ''}</Chip>
+              </div>
+              <div className="small muted" style={{ marginTop: 4 }}>문파 명성 {m.sectFame}/1000</div>
+              <Bar value={m.sectFame} max={1000} kind="gold" label="문파 명성" />
             </div>
           </div>
           <Discipline />
@@ -115,22 +137,22 @@ function SectView() {
             {['unorthodox', 'demonic', 'outland'].includes(SECT[m.sectId].align) && m.rank < 3 && (() => {
               const lid = w.sects[m.sectId].leaderId;
               const leader = lid && lid !== PLAYER_ID ? w.people[lid] : null;
-              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen('장문인 도전', leader, () => challengeLeader(g))}>장문인 자리에 도전 (명성 600)</button>;
+              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen('장문인 도전', leader, () => challengeLeader(g))}><Icon name="crown" size={15} /> 장문인 도전 (명성 600)</button>;
             })()}
           </div>
         </div>
-      ) : <div className="section"><h3>무소속</h3><p className="muted">강호 탭에서 그 지역 문파에 입문할 수 있다.</p></div>}
+      ) : <div className="section"><div className="card hero"><Emblem sectId={null} size={52} /><div className="hero-main"><div className="hero-name">무소속</div><div className="muted small">강호 탭에서 그 지역 문파에 입문한다</div></div></div></div>}
 
       {m?.rank === 3 && (
         <div className="section">
-          <h3>복속 (천하통일)</h3>
-          <p className="muted small">다른 문파의 장문인을 꺾으면 그 문파가 휘하에 든다. 세력 확장으로 기록되고 강호의 긴장이 오른다.</p>
+          <h3>복속 (천하통일) <Hint label="복속">다른 문파의 장문인을 꺾으면 그 문파가 휘하에 든다. 세력 확장으로 기록되고 강호의 긴장이 오른다.</Hint></h3>
           {SECTS.filter((s) => s.id !== m.sectId && !w.sects[s.id].destroyed).map((s) => {
             const st = w.sects[s.id];
             const leader = st.leaderId && st.leaderId !== PLAYER_ID ? w.people[st.leaderId] : strongestOf(g, s.id);
             return (
-              <div key={s.id} className="card between">
-                <span>{s.name} <span className="muted small">{leader ? `${leader.name} · ${personRealm(leader)}` : '주인 없음'}</span></span>
+              <div key={s.id} className="card rank-row">
+                <Emblem sectId={s.id} size={34} />
+                <div className="rank-main"><b>{s.name}</b><div className="muted small">{leader ? `${leader.name} · ${personRealm(leader)}` : '주인 없음'}</div></div>
                 {st.vassalOf === PLAYER_ID ? <span className="pill good">휘하</span> : <button className="btn sm" onClick={() => leader ? fightThen(`${s.name} 복속`, leader, () => conquer(g, s.id)) : tryAct((x) => { const r = conquer(x, s.id); return typeof r === 'string' ? r : null; })}>복속</button>}
               </div>
             );
@@ -193,23 +215,28 @@ function Discipline() {
   const code = codeOf(SECT[m.sectId]);
   return (
     <div className="card">
-      <div className="small"><b>장려</b>: {code.encouraged.map((t) => TAG_NAMES[t]).join(', ')}</div>
-      <table className="stats" style={{ marginTop: 6 }}>
-        <thead><tr><th>금지 행동</th><th>누적</th><th>경고/근신/파문/즉시</th><th>다음</th></tr></thead>
-        <tbody>
-          {(Object.entries(code.forbidden) as [Tag, (number | null)[]][]).map(([t, th]) => {
-            const c = m.tags[t] ?? 0;
-            const nt = nextThreshold(th as never, c);
-            return (
-              <tr key={t}>
-                <td>{TAG_NAMES[t]}</td><td className="num">{c}</td><td className="small">{th.map((x) => x ?? '-').join(' / ')}</td>
-                <td className="small" style={{ color: nt && nt.remain <= 1 ? 'var(--seal)' : undefined }}>{nt ? `${nt.label}까지 ${nt.remain}` : '—'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <div className="muted small">현재 상태: {STAGE_NAMES[m.warnings] || '무사'}. 구휼·협행·중재 같은 공덕이 누적 수치를 조금씩 덜어 준다 (즉시 파문 기준은 지울 수 없다).</div>
+      <div className="chips">
+        <Chip icon={m.warnings ? 'skull' : 'check'} tone={m.warnings ? 'warn' : 'good'}>{STAGE_NAMES[m.warnings] || '무사'}</Chip>
+        {code.encouraged.map((t) => <Chip key={t} icon="fame" tone="good" title="장려 행동">{TAG_NAMES[t]}</Chip>)}
+        <Hint label="계율">금지 행동이 쌓이면 경고 → 근신 → 파문 순으로 벌을 받는다. 구휼·협행·중재 같은 공덕이 누적 수치를 조금씩 덜어 준다 (즉시 파문 기준은 지울 수 없다).</Hint>
+      </div>
+      <div className="stack" style={{ marginTop: 8, gap: 6 }}>
+        {(Object.entries(code.forbidden) as [Tag, (number | null)[]][]).map(([t, th]) => {
+          const c = m.tags[t] ?? 0;
+          const nt = nextThreshold(th as never, c);
+          const top = nt ? c + nt.remain : c;
+          const danger = !!nt && nt.remain <= 1;
+          return (
+            <div key={t} className="rule">
+              <div className="between small">
+                <span><Icon name="lock" size={13} /> {TAG_NAMES[t]} <b>{c}</b></span>
+                <span style={{ color: danger ? 'var(--seal)' : 'var(--ink-3)' }} title={`경고/근신/파문/즉시: ${th.map((x) => x ?? '-').join(' / ')}`}>{nt ? `${nt.label}까지 ${nt.remain}` : '—'}</span>
+              </div>
+              <Bar value={c} max={Math.max(1, top)} kind={danger ? 'red' : 'gold'} label={TAG_NAMES[t]} />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -228,28 +255,37 @@ function Gear() {
   return (
     <>
       <div className="section">
-        <h3>무공 슬롯</h3>
-        <div className="stack">
-          {[0, 1].map((i) => (
-            <label key={i} className="between">공격 {i + 1}
-              <select value={p.loadout.attack[i] ?? ''} onChange={(e) => setSlot(() => { p.loadout.attack[i] = e.target.value || null; })}>
-                <option value="">비움</option>{opt(attackArts)}
-              </select>
+        <h3>무공 배치</h3>
+        <div className="slots">
+          {([
+            ['공격 1', 'swords', p.loadout.attack[0], attackArts, (v: string | null) => { p.loadout.attack[0] = v; }],
+            ['공격 2', 'swords', p.loadout.attack[1], attackArts, (v: string | null) => { p.loadout.attack[1] = v; }],
+            ['경공', 'wind', p.loadout.move, moves, (v: string | null) => { p.loadout.move = v; }],
+            ['심법', 'qi', p.loadout.mind, minds, (v: string | null) => { p.loadout.mind = v; }],
+          ] as const).map(([label, icon, cur, list, set]) => (
+            <label key={label} className={`slot ${cur ? 'on' : ''}`}>
+              <span className="icon-badge"><Icon name={cur ? FAMILY_ICON[ART[cur]?.family] ?? icon : icon} size={20} /></span>
+              <span className="slot-body">
+                <span className="muted small">{label}</span>
+                <select value={cur ?? ''} onChange={(e) => setSlot(() => set(e.target.value || null))} aria-label={label}>
+                  <option value="">비움</option>{opt(list)}
+                </select>
+              </span>
             </label>
           ))}
-          <label className="between">방어·경공<select value={p.loadout.move ?? ''} onChange={(e) => setSlot(() => { p.loadout.move = e.target.value || null; })}><option value="">비움</option>{opt(moves)}</select></label>
-          <label className="between">심법<select value={p.loadout.mind ?? ''} onChange={(e) => setSlot(() => { p.loadout.mind = e.target.value || null; })}><option value="">비움</option>{opt(minds)}</select></label>
         </div>
       </div>
       <div className="section">
-        <h3>조건 명령 (자동 전투, 위에서부터 먼저 맞는 것 하나)</h3>
+        <h3>조건 명령 <Hint label="조건 명령">자동 전투에서 위에서부터 먼저 맞는 것 하나를 따른다.</Hint></h3>
         {[0, 1, 2].map((i) => {
           const c = p.loadout.conds[i];
           return (
-            <div key={i} className="row" style={{ marginBottom: 4 }}>
+            <div key={i} className="row cond" style={{ marginBottom: 4 }}>
+              <span className="cond-n">{i + 1}</span>
               <select value={c?.when ?? ''} onChange={(e) => setSlot(() => { if (!e.target.value) p.loadout.conds.splice(i, 1); else p.loadout.conds[i] = { when: e.target.value as CondWhen, act: c?.act ?? 'recover' }; })}>
                 <option value="">없음</option>{WHEN.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
               </select>
+              {c && <Icon name="arrow" size={15} />}
               {c && <select value={c.act} onChange={(e) => setSlot(() => { c.act = e.target.value as CondDo; })}>{DO.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>}
             </div>
           );
@@ -258,21 +294,21 @@ function Gear() {
       <div className="section">
         <h3>병기</h3>
         <div className="card">
-          <div className="between"><span>주 병기: <b>{weaponLabel(p.weapon)}</b></span>{p.weapon && <button className="btn sm ghost" onClick={() => tryAct((s) => equip(s, null, 'weapon'))}>내려놓기</button>}</div>
-          <div className="between"><span>방패: <b>{weaponLabel(p.shield)}</b></span>{p.shield && <button className="btn sm ghost" onClick={() => tryAct((s) => equip(s, null, 'shield'))}>내려놓기</button>}</div>
+          <div className="between"><span className="row"><span className="icon-badge"><Icon name="sword" size={20} /></span><b>{weaponLabel(p.weapon)}</b></span>{p.weapon && <button className="btn sm ghost" onClick={() => tryAct((s) => equip(s, null, 'weapon'))}>내려놓기</button>}</div>
+          <div className="between" style={{ marginTop: 6 }}><span className="row"><span className="icon-badge"><Icon name="shield" size={20} /></span><b>{weaponLabel(p.shield)}</b></span>{p.shield && <button className="btn sm ghost" onClick={() => tryAct((s) => equip(s, null, 'shield'))}>내려놓기</button>}</div>
           {p.weapon?.legendId && <div className="small" style={{ color: 'var(--seal)' }}>{LEGEND[p.weapon.legendId].effectText}{p.stage < LEGEND[p.weapon.legendId].reqStage ? ` (봉인: ${realmName(LEGEND[p.weapon.legendId].reqStage)}부터)` : ''}</div>}
           {p.weapon && p.loadout.attack[0] && !WEAPON_TYPES[p.weapon.kind].fits.includes(ART[p.loadout.attack[0]].family) && !p.weapon.legendId && <div className="small" style={{ color: 'var(--gold)' }}>지금 무공 계열과 맞지 않아 병기 효과가 없다.</div>}
         </div>
         {p.inventory.map((wpn) => (
           <div key={wpn.uid} className="card between">
-            <span>{weaponLabel(wpn)}{wpn.fromSectId ? <span className="muted small"> · {sectName(wpn.fromSectId)} 하사</span> : ''}</span>
+            <span className="row"><Icon name={wpn.kind === 'shield' ? 'shield' : 'sword'} size={16} />{weaponLabel(wpn)}{wpn.fromSectId ? <span className="muted small"> · {sectName(wpn.fromSectId)} 하사</span> : ''}</span>
             <span className="row">
               <button className="btn sm" onClick={() => tryAct((s) => equip(s, wpn.uid, wpn.kind === 'shield' ? 'shield' : 'weapon'))}>든다</button>
               {!wpn.fromSectId && !wpn.legendId && <button className="btn sm ghost" onClick={() => tryAct((s) => sellWeapon(s, wpn.uid))}>판다</button>}
             </span>
           </div>
         ))}
-        <p className="muted small">가진 돈 {fmtMoney(p.silver)}</p>
+        <Chip icon="coin" tone="gold">{fmtMoney(p.silver)}</Chip>
       </div>
     </>
   );
@@ -283,25 +319,28 @@ function Top10() {
   const p = g.player;
   return (
     <div className="section">
-      <h3>천하십대고수</h3>
+      <h3>천하십대고수 <Hint label="비무">비무는 정식 겨루기라 계율 위반이 아니다. 지면 중상을 입는다. 순위는 매년 첫 달에 다시 매긴다.</Hint></h3>
       {g.world.top10.map((id, i) => {
         const x = id === PLAYER_ID ? p : g.world.people[id];
         if (!x) return null;
         const a = Math.floor((g.world.day / 30 - x.birthMonth) / 12) + 15;
         return (
-          <div key={id} className="card between">
-            <div className="row">
-              <span className="brush" style={{ fontSize: '1.4rem', width: 28 }}>{i + 1}</span>
-              <div>
-                <b>{x.name}</b>{id === PLAYER_ID && ' (나)'} <span className="muted small">{sectName(x.sectId)} · {personRealm(x)} · {a}세 · {x.wins}승</span>
-                {x.weapon?.legendId && <div className="small" style={{ color: 'var(--seal)' }}>{LEGEND[x.weapon.legendId].name}</div>}
+          <div key={id} className={`card rank-row ${id === PLAYER_ID ? 'me' : ''}`}>
+            <span className={`rank-no r${i + 1}`}>{i + 1}</span>
+            <Emblem sectId={x.sectId} size={32} />
+            <div className="rank-main">
+              <b>{x.name}</b>{id === PLAYER_ID && <span className="muted small"> (나)</span>}
+              <div className="chips">
+                <Chip icon="fame">{personRealm(x)}</Chip>
+                <Chip icon="calendar">{a}세</Chip>
+                <Chip icon="trophy">{x.wins}승</Chip>
+                {x.weapon?.legendId && <Chip icon="sword" tone="warn">{LEGEND[x.weapon.legendId].name}</Chip>}
               </div>
             </div>
-            {id !== PLAYER_ID && <button className="btn sm" disabled={p.fame < duelNeedFame(i)} title={`강호 명성 ${duelNeedFame(i)} 필요`} onClick={() => fightThen(`비무: ${x.name}`, x, () => challenge(g, id))}>비무첩</button>}
+            {id !== PLAYER_ID && <button className="btn sm" disabled={p.fame < duelNeedFame(i)} title={`강호 명성 ${duelNeedFame(i)} 필요`} aria-label={`${x.name}에게 비무첩`} onClick={() => fightThen(`비무: ${x.name}`, x, () => challenge(g, id))}><Icon name="swords" size={15} /></button>}
           </div>
         );
       })}
-      <p className="muted small">비무는 정식 겨루기라 계율 위반이 아니다. 지면 중상을 입는다. 순위는 매년 첫 달에 다시 매긴다.</p>
     </div>
   );
 }
@@ -312,15 +351,19 @@ function Rivals() {
   const active = SECTS.filter((s) => !g.world.sects[s.id].destroyed);
   return (
     <div className="section">
-      <h3>문파 최강자 ({p.beatStrongest.length}/{active.length})</h3>
-      <p className="muted small">'천하제일고수' 엔딩: 자기 문파와 마교를 포함한 모든 문파의 최강자를 꺾고 생사경 이상. 명성 200 이상이면 비무첩을 보낼 수 있다.</p>
+      <h3>문파 최강자 <Hint label="천하제일고수">'천하제일고수' 엔딩: 자기 문파와 마교를 포함한 모든 문파의 최강자를 꺾고 생사경 이상. 명성 200 이상이면 비무첩을 보낼 수 있다.</Hint></h3>
+      <div className="card" style={{ padding: '8px 12px' }}>
+        <div className="between small"><span><Icon name="trophy" size={14} /> 격파</span><b>{p.beatStrongest.length}/{active.length}</b></div>
+        <Bar value={p.beatStrongest.length} max={active.length} kind="gold" label="격파한 최강자" />
+      </div>
       {active.map((s) => {
         const top = strongestOf(g, s.id);
         const done = p.beatStrongest.includes(s.id);
         return (
-          <div key={s.id} className="card between">
-            <span>{s.name} <span className="muted small">{top ? `${top.name} · ${personRealm(top)}` : '없음'}</span></span>
-            {done ? <span className="pill good">격파</span> : top && <button className="btn sm ghost" disabled={p.fame < 200} onClick={() => fightThen(`비무: ${top.name}`, top, () => challenge(g, top.id))}>도전</button>}
+          <div key={s.id} className={`card rank-row ${done ? 'done' : ''}`}>
+            <Emblem sectId={s.id} size={32} />
+            <div className="rank-main"><b>{top ? top.name : '없음'}</b><div className="muted small">{s.name}{top ? ` · ${personRealm(top)}` : ''}</div></div>
+            {done ? <Chip icon="check" tone="good">격파</Chip> : top && <button className="btn sm ghost" disabled={p.fame < 200} aria-label={`${top.name}에게 도전`} title="도전" onClick={() => fightThen(`비무: ${top.name}`, top, () => challenge(g, top.id))}><Icon name="swords" size={15} /></button>}
           </div>
         );
       })}

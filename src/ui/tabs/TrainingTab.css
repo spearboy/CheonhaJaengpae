@@ -1,0 +1,21 @@
+/* 수련 탭 */
+.tt h3 { flex-wrap: wrap; }
+.tt .realm-card { border-top: 3px solid var(--gold); }
+.tt .realm-name { font-family: 'Song Myung', serif; font-size: 1.5rem; color: var(--seal); }
+.tt-chips { flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tt-focus { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tt-sec { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tt .tile { min-width: 0; padding: 9px 2px 7px; }
+.tt-wrap { flex-wrap: wrap; gap: 6px; }
+.art-card { display: flex; gap: 10px; align-items: flex-start; }
+.art-card.on { border-color: var(--jade); }
+.art-card.locked { opacity: 0.75; }
+.art-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.art-head { display: flex; flex-wrap: wrap; gap: 4px 5px; align-items: center; }
+.art-head b { font-family: 'Song Myung', serif; font-size: 1.02rem; font-weight: 400; }
+.art-card > .btn { flex: none; align-self: center; }
+.move-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.mchip { font-size: 0.72rem; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); white-space: nowrap; }
+.mchip.finisher { border-color: var(--gold); color: var(--gold); }
+.mchip.ultimate { border-color: var(--seal); color: var(--seal); }
+@media (max-width: 400px) { .tt-focus .tile { font-size: 0.78rem; } }

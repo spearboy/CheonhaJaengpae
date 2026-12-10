@@ -1,0 +1,31 @@
+/* 인물 탭: 영웅 카드, 순위 행, 무공 슬롯, 계율 막대 */
+.hero { display: flex; align-items: center; gap: 12px; }
+.hero-face { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 2px solid var(--seal); background: var(--paper-3) center/cover; }
+.hero-main { flex: 1; min-width: 0; }
+.hero-name { font-family: 'Song Myung', serif; font-size: 1.3rem; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.hero-realm { color: var(--seal); font-size: 0.95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.grid2 .istat { min-width: 0; }
+
+.rank-row { display: flex; align-items: center; gap: 10px; }
+.rank-row.me { border-color: var(--seal); background: var(--seal-soft); }
+.rank-row.done { opacity: 0.7; }
+.rank-main { flex: 1; min-width: 0; }
+.rank-main > b { font-family: 'Song Myung', serif; font-weight: 400; font-size: 1.05rem; }
+.rank-main .chips { margin-top: 3px; }
+.rank-no { width: 30px; height: 30px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Song Myung', serif; font-size: 1.1rem; background: var(--paper-3); color: var(--ink-2); }
+.rank-no.r1 { background: var(--gold); color: #fff; }
+.rank-no.r2 { background: #9a9aa2; color: #fff; }
+.rank-no.r3 { background: #a8693a; color: #fff; }
+
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.slot { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); }
+.slot.on { border-color: var(--jade); }
+.slot.on .icon-badge { background: var(--jade-soft); color: var(--jade); }
+.slot-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.slot select { width: 100%; min-width: 0; }
+.cond { flex-wrap: nowrap; }
+.cond select { min-width: 0; flex: 1; }
+.cond-n { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--paper-3); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+.rule b { margin-left: 2px; }
+@media (max-width: 380px) { .slots { grid-template-columns: 1fr; } }

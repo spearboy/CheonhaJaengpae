@@ -9,7 +9,9 @@ import { SAVE_VERSION, saveGame } from '../core/meta';
 import { moveStats } from '../core/moves';
 import type { EndingId, GameState, Tag } from '../core/types';
 import { ALIGN_NAMES, ARTS, FAMILY_NAMES, NATURE_NAMES, REALMS, SECTS, STAGE_MONTHS, gradeLabel, realmName, statCap } from './uiRules';
-import { Emblem, Modal } from './common';
+import { Emblem, Hint, Modal } from './common';
+import { Icon } from './Icon';
+import './SettingsScreen.css';
 import { refresh, saveNow, setGame, toast, useGame } from './store';
 
 type Page = 'main' | 'sects' | 'arts' | 'weapons' | 'legends' | 'regions' | 'events' | 'system';
@@ -43,67 +45,51 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
     }
   };
 
-  const back = page !== 'main' && <button className="btn sm ghost" onClick={() => setPage('main')}>← 설정</button>;
+  const back = page !== 'main' && <button className="btn sm ghost" onClick={() => setPage('main')} aria-label="설정으로"><Icon name="back" size={15} /></button>;
   return (
     <Modal onClose={onClose} wide>
       <div className="between" style={{ marginBottom: 10 }}>
-        <h2>{page === 'main' ? '설정' : PAGE_NAMES[page]}</h2>
-        <div className="row">{back}<button className="btn sm ghost" onClick={onClose} aria-label="닫기">닫기</button></div>
+        <div className="row">{back}<h2 style={{ margin: 0 }}>{page !== 'main' && <Icon name={PAGE_ICON[page]} size={20} />} {page === 'main' ? '설정' : PAGE_NAMES[page]}</h2></div>
+        <button className="btn sm ghost" onClick={onClose} aria-label="닫기">닫기</button>
       </div>
       {page === 'main' && (
         <div className="stack">
-          <div className="section">
-            <h3>전투</h3>
-            <div className="card between">
-              <div>
-                <div>전투 기본 방식</div>
-                <div className="muted small">전투 중에도 버튼 하나로 바꿀 수 있다</div>
-              </div>
+          <div className="set-group">
+            <div className="set-row">
+              <span className="icon-badge"><Icon name="swords" size={20} /></span>
+              <div className="set-label">전투 기본<Hint>전투 중에도 버튼 하나로 바꿀 수 있다</Hint></div>
               <div className="seg" style={{ flex: 'none' }}>
                 <button className={g.settings.battleMode !== 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); saveNow(); }}>수동</button>
                 <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); saveNow(); }}>자동</button>
               </div>
             </div>
-          </div>
-          <div className="section">
-            <h3>저장</h3>
-            <div className="card between">
-              <div>
-                <div>자동 저장</div>
-                <div className="muted small">켜 두면 게임 시간으로 매달, 그리고 행동할 때마다 저장한다</div>
-              </div>
+            <div className="set-row">
+              <span className="icon-badge"><Icon name="save" size={20} /></span>
+              <div className="set-label">자동 저장<Hint>켜 두면 게임 시간으로 매달, 그리고 행동할 때마다 저장한다. 저장은 이 브라우저 안에 남는다. 브라우저 데이터를 지우면 사라지니 가끔 파일로 내보내 두자.</Hint></div>
               <button className={`btn sm ${g.settings.autosave !== false ? 'jade' : 'ghost'}`} role="switch" aria-checked={g.settings.autosave !== false}
                 onClick={() => { g.settings.autosave = g.settings.autosave === false; refresh(); saveNow(); }}>
                 {g.settings.autosave !== false ? '켜짐' : '꺼짐'}
               </button>
             </div>
-            <div className="row">
-              <button className="btn" onClick={() => saveNow().then(() => toast('저장했다', 'good'))}>저장하기</button>
-              <button className="btn ghost" onClick={exportSave}>세이브 파일 내보내기</button>
-              <button className="btn ghost" onClick={() => fileRef.current?.click()}>세이브 파일 불러오기</button>
+            <div className="tiles set-tiles">
+              <button className="tile" onClick={() => saveNow().then(() => toast('저장했다', 'good'))}><Icon name="save" size={22} />저장하기</button>
+              <button className="tile" onClick={exportSave}><Icon name="arrow" size={22} style={{ transform: 'rotate(90deg)' }} />파일로 내보내기</button>
+              <button className="tile" onClick={() => fileRef.current?.click()}><Icon name="arrow" size={22} style={{ transform: 'rotate(-90deg)' }} />파일 불러오기</button>
               <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importSave(f); e.target.value = ''; }} />
             </div>
-            <p className="muted small">저장은 이 브라우저 안에 남는다. 브라우저 데이터를 지우면 사라지니 가끔 파일로 내보내 두자.</p>
           </div>
-          <div className="section">
-            <h3>캐릭터</h3>
-            <div className="row">
-              <button className="btn seal" onClick={async () => {
-                if (g.settings.autosave === false && !confirm('자동 저장이 꺼져 있다. 저장하고 캐릭터 선택으로 돌아가겠는가? (취소하면 저장하지 않고 돌아간다)')) { setGame(null); onExit(); return; }
-                await saveNow(); setGame(null); onExit();
-              }}>캐릭터 선택으로 돌아가기</button>
+          <div className="set-group">
+            <h3 className="set-head"><Icon name="book" size={18} /> 도감</h3>
+            <div className="tiles">
+              {(['sects', 'arts', 'weapons', 'legends', 'regions', 'events', 'system'] as Page[]).map((p) => (
+                <button key={p} className="tile" onClick={() => setPage(p)}><Icon name={PAGE_ICON[p]} size={22} />{PAGE_NAMES[p]}</button>
+              ))}
             </div>
           </div>
-          <div className="section">
-            <h3>도감</h3>
-            <div className="grid2">
-              {(['sects', 'arts', 'weapons', 'legends', 'regions', 'events'] as Page[]).map((p) => <button key={p} className="btn ghost" onClick={() => setPage(p)}>{PAGE_NAMES[p]}</button>)}
-            </div>
-          </div>
-          <div className="section">
-            <h3>도움말</h3>
-            <button className="btn ghost block" onClick={() => setPage('system')}>시스템 설명</button>
-          </div>
+          <button className="btn seal block" onClick={async () => {
+            if (g.settings.autosave === false && !confirm('자동 저장이 꺼져 있다. 저장하고 캐릭터 선택으로 돌아가겠는가? (취소하면 저장하지 않고 돌아간다)')) { setGame(null); onExit(); return; }
+            await saveNow(); setGame(null); onExit();
+          }}><Icon name="exit" size={16} /> 캐릭터 선택으로</button>
         </div>
       )}
       {page === 'sects' && <SectsGuide />}
@@ -117,6 +103,9 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
   );
 }
 
+const PAGE_ICON: Record<Page, string> = {
+  main: 'gear', sects: 'sect', arts: 'scroll', weapons: 'sword', legends: 'crown', regions: 'map', events: 'calendar', system: 'info',
+};
 const PAGE_NAMES: Record<Page, string> = {
   main: '설정', sects: '문파 도감', arts: '무공 도감', weapons: '병기 도감', legends: '전설 병기', regions: '지역 도감', events: '강호 대사', system: '시스템 설명',
 };
@@ -164,7 +153,7 @@ function ArtsGuide() {
   return (
     <>
       <input type="text" placeholder="무공·문파 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 8 }} aria-label="무공 검색" />
-      <p className="muted small">위력: 잡기 0.8 · 기본 1.0 · 핵심 1.2~1.3 · 비전 1.4 (극성 기준, 입문은 85%). 심법은 위력 대신 내공 성장 배율.</p>
+      <Hint label="위력 기준">위력: 잡기 0.8 · 기본 1.0 · 핵심 1.2~1.3 · 비전 1.4 (극성 기준, 입문은 85%). 심법은 위력 대신 내공 성장 배율.</Hint>
       {list.slice(0, 120).map((a) => (
         <div key={a.id} className="card click" onClick={() => setOpen(open === a.id ? null : a.id)}>
           <div className="between"><b>{a.name}</b><span className="muted small">{a.sectId ? SECTS.find((s) => s.id === a.sectId)?.name : '잡기'} · {FAMILY_NAMES[a.family]} · {gradeLabel(a)}</span></div>
@@ -211,12 +200,12 @@ function LegendsGuide() {
   const g = useGame()!;
   return (
     <>
-      <p className="muted small">세계마다 하나씩, 모두 15자루. 요구 경지 미만이면 봉인되어 신병이기처럼만 작동한다. 알게 된 전설만 이름이 보인다.</p>
+      <Hint>세계마다 하나씩, 모두 15자루. 요구 경지 미만이면 봉인되어 신병이기처럼만 작동한다. 알게 된 전설만 이름이 보인다.</Hint>
       {LEGENDS.map((l) => {
         const known = g.player.legendHeard.includes(l.id) || g.player.legendsSeen.includes(l.id) || g.world.legendOwner[l.id] === 'player';
         return (
           <div key={l.id} className="card">
-            <b>{known ? l.name : '??? '}</b> <span className="muted small">{WEAPON_TYPES[l.kind].name} · 요구 {realmName(l.reqStage)}</span>
+            <Icon name={known ? 'sword' : 'lock'} size={15} /> <b>{known ? l.name : '??? '}</b> <span className="muted small">{WEAPON_TYPES[l.kind].name} · 요구 {realmName(l.reqStage)}</span>
             {known ? <div className="small">{l.lore}. {l.effectText}</div> : <div className="muted small">소문을 들어야 알 수 있다.</div>}
           </div>
         );
@@ -243,7 +232,7 @@ function RegionsGuide() {
 function EventsGuide() {
   return (
     <>
-      <p className="muted small">해마다 한 번 판정한다. 발생 확률 = 기본 확률 × (1 + 강호 긴장도 ÷ 50). 대형 사건은 동시에 하나만, 끝난 뒤 3년은 다시 일어나지 않는다.</p>
+      <Hint>해마다 한 번 판정한다. 발생 확률 = 기본 확률 × (1 + 강호 긴장도 ÷ 50). 대형 사건은 동시에 하나만, 끝난 뒤 3년은 다시 일어나지 않는다.</Hint>
       {EVENT_DEFS.map((e) => (
         <div key={e.id} className="card">
           <div className="between"><b>{e.name}</b><span className="muted small">{{ major: '대형', medium: '중형', minor: '소형' }[e.size]} · 연 {Math.round(e.base * 100)}%</span></div>
@@ -257,8 +246,10 @@ function EventsGuide() {
   );
 }
 
+const SYS_ICON: Record<string, string> = { 시간: 'clock', '경지와 수련': 'qi', 전투: 'swords', '문파·계율·파문': 'sect', '상반 무공과 기연': 'luck', '나이·노화·수명': 'hourglass', '엔딩과 그 뒤': 'crown' };
+
 function SystemGuide() {
-  const sec = (t: string, body: React.ReactNode) => <div className="section"><h3>{t}</h3><div className="small stack">{body}</div></div>;
+  const sec = (t: string, body: React.ReactNode) => <div className="section"><h3><Icon name={SYS_ICON[t] ?? 'info'} size={17} /> {t}</h3><div className="small stack">{body}</div></div>;
   return (
     <>
       {sec('시간', <>

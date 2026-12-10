@@ -8,7 +8,9 @@ import {
 import { ALIGN_NAMES, MISC_ARTS, SECT, SECTS, curMonthOf, fmtMoney, gradeLabel } from '../uiRules';
 import { asset } from '../assets';
 import { reaction, repOf, seedOf } from '../../core/dialogue';
-import { Emblem } from '../common';
+import { Emblem, Hint } from '../common';
+import { Chip, FAMILY_ICON, Icon } from '../Icon';
+import './WorldTab.css';
 import { fastForward, tryAct, useGame } from '../store';
 import type { TabId } from '../Game';
 
@@ -20,8 +22,8 @@ export function WorldTab({ go }: { go: (t: TabId) => void }) {
   return (
     <>
       <div className="subtabs">
-        {([['map', '세계 지도'], ['here', '이 지역'], ['shop', '저잣거리'], ['sects', '문파 일람']] as [Sub, string][]).map(([id, n]) => (
-          <button key={id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}>{n}</button>
+        {([['map', '지도', 'map'], ['here', '이 지역', 'pin'], ['shop', '저잣거리', 'shop'], ['sects', '문파', 'sect']] as [Sub, string, string][]).map(([id, n, ic]) => (
+          <button key={id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
         ))}
       </div>
       {sub === 'map' && <MapView />}
@@ -32,12 +34,19 @@ export function WorldTab({ go }: { go: (t: TabId) => void }) {
         <div className="section">
           <h3>진행 중인 강호 대사</h3>
           {g.world.events.map((e) => (
-            <div key={e.uid} className="card">
-              <div className="title">{EVENT[e.id].name}</div>
-              <div className="muted small">{REGION[e.regionId ?? '']?.name ?? ''} · {Math.max(0, e.endMonth - curMonthOf(g))}개월 남음{e.joined ? ' · 참여함' : ''}</div>
+            <div key={e.uid} className="card wt-item">
+              <span className="icon-badge"><Icon name="swords" /></span>
+              <div className="wt-main">
+                <div className="title">{EVENT[e.id].name}</div>
+                <div className="wt-chips">
+                  {e.regionId && <Chip icon="pin">{REGION[e.regionId]?.name}</Chip>}
+                  <Chip icon="clock">{Math.max(0, e.endMonth - curMonthOf(g))}개월</Chip>
+                  {e.joined && <Chip icon="check" tone="good">참여</Chip>}
+                </div>
+              </div>
             </div>
           ))}
-          <button className="btn sm ghost" onClick={() => go('quest')}>참여하러 가기</button>
+          <button className="btn sm ghost" onClick={() => go('quest')}><Icon name="scroll" size={15} /> 의뢰판에서 참여</button>
         </div>
       )}
     </>
@@ -81,24 +90,29 @@ function MapView() {
         </svg>
       </div>
       {sel && (
-        <div className="card" style={{ marginTop: 8 }}>
-          <div className="between">
-            <div>
-              <div className="title">{REGION[sel].name}{REGION[sel].outland ? ' (새외)' : ''}</div>
-              <div className="muted small">{REGION[sel].feature}</div>
-              <div className="small">{REGION[sel].sects.join(' · ') || '알려진 문파 없음'}</div>
-              {g.world.wanderingRegion === sel && <div className="small" style={{ color: 'var(--jade)' }}>소요파가 올해 이곳에 머문다는 소문이 있다</div>}
+        <div className="card wt-item" style={{ marginTop: 8 }}>
+          <span className="icon-badge"><Icon name="pin" /></span>
+          <div className="wt-main">
+            <div className="wt-head">
+              <span className="title">{REGION[sel].name}</span>
+              {REGION[sel].outland && <Chip icon="mountain">새외</Chip>}
+              {sel === p.regionId && <Chip icon="user" tone="good">현재 위치</Chip>}
+              <Hint label="지역 설명">{REGION[sel].feature}</Hint>
             </div>
+            <div className="wt-chips">
+              {REGION[sel].sects.length ? REGION[sel].sects.map((n) => <Chip key={n} icon="sect">{n}</Chip>) : <span className="muted small">문파 없음</span>}
+              {g.world.wanderingRegion === sel && <Chip icon="eye" tone="good">소요파 소문</Chip>}
+            </div>
+            {r && r.path.length > 2 && <div className="wt-path small">{r.path.map((id, i) => <span key={id}>{i > 0 && <Icon name="arrow" size={12} />}{REGION[id].name}</span>)}</div>}
             {sel !== p.regionId && r && (
-              <button className="btn" disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
-                {r.days}일 여정
+              <button className="btn seal block" style={{ marginTop: 6 }} disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
+                <Icon name="travel" size={16} /> 떠나기 · {r.days}일
               </button>
             )}
           </div>
-          {r && r.path.length > 2 && <div className="muted small">경로: {r.path.map((id) => REGION[id].name).join(' → ')}</div>}
         </div>
       )}
-      <p className="muted small">말 기준 일수. 경공이 있으면 빨라지고, 장강·대운하·바닷길은 배로 간다. 겨울에는 새외 길이 느려진다.</p>
+      <div className="wt-head muted small" style={{ marginTop: 4 }}>지명을 눌러 이동<Hint label="이동 규칙">선 위 숫자는 말 기준 일수. 경공이 있으면 빨라지고, 장강·대운하·바닷길은 배로 간다. 겨울에는 새외 길이 느려진다.</Hint></div>
     </div>
   );
 }
@@ -112,8 +126,7 @@ function Here({ go }: { go: (t: TabId) => void }) {
   return (
     <>
       <div className="section">
-        <h3>{reg.name}</h3>
-        <p className="muted">{reg.feature}</p>
+        <h3><Icon name="pin" /> {reg.name}<Hint label="지역 설명">{reg.feature}</Hint></h3>
       </div>
       <div className="section">
         <h3>길에서 들리는 말</h3>
@@ -122,9 +135,9 @@ function Here({ go }: { go: (t: TabId) => void }) {
           const seed = seedOf(p.regionId) + curMonthOf(g);
           return (
             <div className="card small">
-              <p><span className="muted">양민</span> “{reaction(p, rep, 'civilian', seed)}”</p>
-              <p><span className="muted">정파 무인</span> “{reaction(p, rep, 'orthodox', seed >> 2)}”</p>
-              <p><span className="muted">사파 무인</span> “{reaction(p, rep, 'evil', seed >> 4)}”</p>
+              {([['people', '양민', reaction(p, rep, 'civilian', seed)], ['shield', '정파', reaction(p, rep, 'orthodox', seed >> 2)], ['skull', '사파', reaction(p, rep, 'evil', seed >> 4)]] as const).map(([ic, who, line]) => (
+                <div key={who} className="wt-say"><Chip icon={ic}>{who}</Chip><span>“{line}”</span></div>
+              ))}
             </div>
           );
         })()}
@@ -135,22 +148,24 @@ function Here({ go }: { go: (t: TabId) => void }) {
         {!here.length && <p className="muted">이 지역에는 문파가 없다.</p>}
       </div>
       <div className="section">
-        <h3>무관 (잡기)</h3>
-        <p className="muted small">문파 밖에서 누구나 배울 수 있는 무공. 파문당해도 몰수되지 않는다.</p>
+        <h3>무관 (잡기)<Hint>문파 밖에서 누구나 배울 수 있는 무공. 파문당해도 몰수되지 않는다.</Hint></h3>
         {MISC_ARTS.map((a) => {
           const info = learnInfo(g, a.id);
           const known = p.arts.some((k) => k.artId === a.id);
           return (
-            <div key={a.id} className="card between">
-              <div><b>{a.name}</b> <span className="muted small">{gradeLabel(a)} · {a.desc}</span></div>
-              {known ? <span className="muted small">익힘</span> : <button className="btn sm" disabled={!info.ok} title={info.reason} onClick={() => tryAct((s) => learnArt(s, a.id))}>은자 {info.cost}냥</button>}
+            <div key={a.id} className="card wt-item">
+              <span className="icon-badge"><Icon name={FAMILY_ICON[a.family] ?? 'book'} /></span>
+              <div className="wt-main">
+                <div className="wt-head"><b>{a.name}</b><span className="muted small">{gradeLabel(a)}</span><Hint label="무공 설명">{a.desc}</Hint></div>
+              </div>
+              {known ? <Chip icon="check" tone="good">익힘</Chip> : <button className="btn sm" disabled={!info.ok} title={info.reason} onClick={() => tryAct((s) => learnArt(s, a.id))}><Icon name="coin" size={14} /> {info.cost}냥</button>}
             </div>
           );
         })}
       </div>
       <div className="section">
         <h3>소문</h3>
-        {rumors.map((c, i) => <p key={i} className="small">· {c.text}</p>)}
+        {rumors.map((c, i) => <div key={i} className="wt-say small"><Icon name="scroll" size={14} /><span>{c.text}</span></div>)}
       </div>
     </>
   );
@@ -166,23 +181,26 @@ export function SectCard({ sectId, go }: { sectId: string; go?: (t: TabId) => vo
   const rj = rejoinStatus(g, sectId);
   return (
     <div className="card">
-      <div className="row" style={{ alignItems: 'flex-start' }}>
+      <div className="wt-item" style={{ alignItems: 'flex-start' }}>
         <Emblem sectId={sectId} />
-        <div style={{ flex: 1 }}>
-          <div className="between"><span className="title">{s.name}</span><span className="pill small">{ALIGN_NAMES[s.align]}</span></div>
-          <div className="small">{s.intro || s.desc}</div>
-          <div className="muted small">{s.fits && `어울리는 플레이: ${s.fits}`}</div>
-          <div className="muted small">장문인: {st.leaderId === 'player' ? '그대' : leader ? `${leader.name}` : '공석'}{st.destroyed ? ' · 봉문' : ''}{s.title ? ` · 칭호 「${s.title}」` : ''}</div>
+        <div className="wt-main">
+          <div className="wt-head"><span className="title">{s.name}</span><Hint label="문파 소개">{s.intro || s.desc}{s.fits && <><br />어울리는 플레이: {s.fits}</>}</Hint></div>
+          <div className="wt-chips">
+            <Chip icon="sect">{ALIGN_NAMES[s.align]}</Chip>
+            <Chip icon="crown">{st.leaderId === 'player' ? '그대' : leader ? leader.name : '공석'}</Chip>
+            {s.title && <Chip icon="fame" tone="gold">{s.title}</Chip>}
+            {st.destroyed && <Chip icon="lock" tone="warn">봉문</Chip>}
+          </div>
         </div>
       </div>
       {!member && !st.destroyed && (
         <div className="row" style={{ marginTop: 6 }}>
           <button className="btn sm seal" disabled={!check.ok} onClick={() => tryAct((x) => joinSect(x, sectId))}>입문</button>
-          {!check.ok && <span className="muted small">{check.reason}</span>}
+          {!check.ok && <span className="muted small"><Icon name="lock" size={13} /> {check.reason}</span>}
           {rj?.possible && go && <button className="btn sm ghost" onClick={() => go('char')}>재가입 ({rj.merit}/{rj.need})</button>}
         </div>
       )}
-      {member && <div className="small" style={{ color: 'var(--jade)', marginTop: 4 }}>소속 문파</div>}
+      {member && <div style={{ marginTop: 6 }}><Chip icon="check" tone="good">소속 문파</Chip></div>}
     </div>
   );
 }
@@ -198,17 +216,19 @@ function Shop() {
     <>
       <div className="section">
         <h3>의원</h3>
-        <div className="card between">
-          <span>{isInjured(g) ? `부상이 ${(p.injuryUntil ?? 0) - curMonthOf(g)}개월 남았다` : '다친 데가 없다'}</span>
-          <button className="btn sm" disabled={!isInjured(g)} onClick={() => tryAct(healAtDoctor, '치료를 받았다')}>치료 (월 15냥)</button>
+        <div className="card wt-item">
+          <span className="icon-badge"><Icon name="heal" /></span>
+          <div className="wt-main">{isInjured(g) ? <Chip icon="injury" tone="warn">부상 {(p.injuryUntil ?? 0) - curMonthOf(g)}개월</Chip> : <Chip icon="check" tone="good">멀쩡함</Chip>}</div>
+          <button className="btn sm" disabled={!isInjured(g)} onClick={() => tryAct(healAtDoctor, '치료를 받았다')}>치료 <Icon name="coin" size={14} /> 월 15냥</button>
         </div>
       </div>
       <div className="section">
         <h3>약방·잡화</h3>
         {Object.entries(ITEMS).filter(([, it]) => it.price > 0).map(([id, it]) => (
-          <div key={id} className="card between">
-            <div><b>{it.name}</b> <span className="muted small">{it.desc}</span></div>
-            <button className="btn sm" disabled={p.silver < it.price} onClick={() => tryAct((s) => buyItem(s, id), `${it.name}을(를) 샀다`)}>{fmtMoney(it.price)}</button>
+          <div key={id} className="card wt-item">
+            <span className="icon-badge"><Icon name="bag" /></span>
+            <div className="wt-main"><div className="wt-head"><b>{it.name}</b><Hint label="효과">{it.desc}</Hint></div></div>
+            <button className="btn sm" disabled={p.silver < it.price} onClick={() => tryAct((s) => buyItem(s, id), `${it.name}을(를) 샀다`)}><Icon name="coin" size={14} /> {fmtMoney(it.price)}</button>
           </div>
         ))}
       </div>
@@ -219,18 +239,22 @@ function Shop() {
             <option value="all">모든 병기</option>
             {Object.values(WEAPON_TYPES).map((w) => <option key={w.kind} value={w.kind}>{w.name}</option>)}
           </select>
-          <span className="muted small">가진 돈 {fmtMoney(p.silver)}</span>
+          <Chip icon="coin" tone="gold">{fmtMoney(p.silver)}</Chip>
         </div>
         {stock.filter((w) => kind === 'all' || w.kind === kind).map((w, i) => {
           const t = WEAPON_TYPES[w.kind];
           const price = weaponPrice(w);
           return (
-            <div key={i} className="card between">
-              <div>
-                <b>{GRADE_NAMES[w.grade]} {t.name}</b>
-                <div className="muted small">{t.desc} · 맞는 무공: {t.fits.length ? t.fits.map((f) => ({ sword: '검법', blade: '도법', spear: '창·봉', fist: '권각', palm: '장·지', hidden: '암기', craft: '기예', formation: '진법' } as Record<string, string>)[f] ?? f).join('·') : '보조'}{t.twoHanded ? ' · 양손' : ''}</div>
+            <div key={i} className="card wt-item">
+              <span className="icon-badge"><Icon name={FAMILY_ICON[t.fits[0]] ?? 'shield'} /></span>
+              <div className="wt-main">
+                <div className="wt-head"><b>{GRADE_NAMES[w.grade]} {t.name}</b><Hint label="병기 설명">{t.desc}</Hint></div>
+                <div className="wt-chips">
+                  {t.fits.length ? t.fits.map((f) => <span key={f} className="wt-fit"><Icon name={FAMILY_ICON[f] ?? 'info'} size={14} />{({ sword: '검법', blade: '도법', spear: '창·봉', fist: '권각', palm: '장·지', hidden: '암기', craft: '기예', formation: '진법' } as Record<string, string>)[f] ?? f}</span>) : <span className="muted small">보조</span>}
+                  {t.twoHanded && <Chip icon="swords">양손</Chip>}
+                </div>
               </div>
-              <button className="btn sm" disabled={p.silver < price} onClick={() => tryAct((s) => buyWeapon(s, w.kind, w.grade))}>{fmtMoney(price)}</button>
+              <button className="btn sm" disabled={p.silver < price} onClick={() => tryAct((s) => buyWeapon(s, w.kind, w.grade))}><Icon name="coin" size={14} /> {fmtMoney(price)}</button>
             </div>
           );
         })}
@@ -251,11 +275,14 @@ function SectList() {
       {SECTS.filter((s) => f === 'all' || s.align === f).map((s) => {
         const st = g.world.sects[s.id];
         return (
-          <div key={s.id} className="card row">
+          <div key={s.id} className="card wt-item">
             <Emblem sectId={s.id} size={36} />
-            <div style={{ flex: 1 }}>
-              <div className="between"><b>{s.name}</b><span className="muted small">{st.regionId ? REGION[st.regionId].name : '위치 불명'}{st.destroyed ? ' · 봉문' : ''}</span></div>
-              <div className="muted small">{s.desc}</div>
+            <div className="wt-main">
+              <div className="wt-head"><b>{s.name}</b><Hint label="문파 소개">{s.desc}</Hint></div>
+              <div className="wt-chips">
+                <Chip icon="pin">{st.regionId ? REGION[st.regionId].name : '위치 불명'}</Chip>
+                {st.destroyed && <Chip icon="lock" tone="warn">봉문</Chip>}
+              </div>
             </div>
           </div>
         );
