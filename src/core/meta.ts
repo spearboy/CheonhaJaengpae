@@ -72,6 +72,7 @@ function migrate(g: GameState): GameState {
   g.log ??= [];
   g.player.beatStrongest ??= [];
   g.player.secretFound ??= [];
+  g.player.gender ??= 'm';
   return g;
 }
 
@@ -141,6 +142,7 @@ export function newGame(slot: number, opts: { name: string; origin: Player['orig
 export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[]): GameState {
   const s = newGame(slot, { name: prev.player.name, origin: prev.player.origin, constitution: prev.player.constitution ?? 'none', regionId: 'henan' });
   const p = s.player, o = prev.player;
+  p.gender = o.gender;
   p.stage = Math.max(1, Math.floor(o.stage / 2));
   for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) p.stats[k] = Math.max(p.stats[k], Math.round(o.stats[k] * 0.3));
   p.stats.luck = o.stats.luck;

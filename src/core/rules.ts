@@ -76,6 +76,13 @@ export const tierOf = (a: ArtData): Tier => (a.grade === 'core' && a.power >= 1.
 /** 극성까지 걸리는 개월 (지식 100 기준) */
 export const MASTERY_MONTHS: Record<Tier, number> = { misc: 12, basic: 24, core: 48, coreUp: 60, secret: 84 };
 
+/** 성별 친화: 남자는 양, 여자는 음 성질 무공을 빨리 익힌다 (숙련·심법 수련 배율) */
+export const GENDER_NAMES = { m: '남', f: '여' } as const;
+export function affinity(gender: 'm' | 'f', a: ArtData) {
+  const good = gender === 'm' ? 'yang' : 'yin', bad = gender === 'm' ? 'yin' : 'yang';
+  return a.natures.includes(good) ? 1.25 : a.natures.includes(bad) ? 0.85 : 1;
+}
+
 /** 경지가 받쳐줘야 극성: 비전은 절정부터 대성, 화경부터 극성. 핵심 상위는 절정부터 극성 */
 export function masteryCap(a: ArtData, stage: number) {
   const r = realmIndex(stage);

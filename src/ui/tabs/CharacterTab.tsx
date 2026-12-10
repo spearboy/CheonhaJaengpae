@@ -9,7 +9,7 @@ import {
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
-  ALIGN_NAMES, ART, BODY, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, realmName,
+  ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, realmName,
 } from '../uiRules';
 import { Emblem, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
 import { act, openBattle, refresh, showResult, skipBusy, toast, tryAct, useGame } from '../store';
@@ -49,7 +49,7 @@ function Me() {
         <table className="stats"><tbody>
           <tr><th>나이</th><td>{a}세{p.peakLock ? ` (몸은 ${p.peakLock}세에 멈춤)` : ''}</td><th>수명</th><td>{life === Infinity ? '끝이 없다' : `${life}세 무렵`}</td></tr>
           <tr><th>경지</th><td>{personRealm(p)}</td><th>재능</th><td>{p.talent}</td></tr>
-          <tr><th>출신</th><td>{ORIGINS[p.origin].name}</td><th>체질</th><td title={con?.desc}>{con?.name}</td></tr>
+          <tr><th>출신</th><td>{ORIGINS[p.origin].name} · {GENDER_NAMES[p.gender]}</td><th>체질</th><td title={con?.desc}>{con?.name}</td></tr>
           <tr><th>정/사</th><td>{Math.round(p.alignment)}</td><th>강호 명성</th><td>{p.fame}</td></tr>
           <tr><th>별호</th><td>{p.nickname ?? '없음'}</td><th>전적</th><td>{p.wins}승 {p.losses}패</td></tr>
           <tr><th>노화</th><td colSpan={3}>{p.peakLock ? '등선하여 늙지 않는다' : a < start ? `${start}세부터 몸 능력치가 줄기 시작한다` : `해마다 체력·근력·민첩 −${(rate * 100).toFixed(2)}% (경지 계수 ${agingCoef(p.stage)})`}</td></tr>

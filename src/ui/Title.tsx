@@ -89,6 +89,7 @@ export function Title({ onStart }: { onStart: () => void }) {
 function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel?: HallEntry; onCancel: () => void; onDone: () => void }) {
   const [name, setName] = useState('');
   const [origin, setOrigin] = useState<Player['origin']>('commoner');
+  const [gender, setGender] = useState<Player['gender']>('m');
   const [seed] = useState(() => (Date.now() ^ (Math.random() * 1e9)) >>> 0);
   const [rolls, setRolls] = useState(3);
   const [con, setCon] = useState(() => rollConstitution(new Rng(seed)));
@@ -104,6 +105,7 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
     if (sequel) g = newSequel(sequel, slot, { name: nm, origin });
     else g = newGame(slot, { name: nm, origin, constitution: con, seed, regionId: region });
     g.player.constitution = con;
+    g.player.gender = gender;
     if (sectId) {
       const sect = SECTS.find((s) => s.id === sectId)!;
       g.player.regionId = sect.name === '소요파' ? g.world.wanderingRegion : region;
@@ -123,6 +125,14 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
         <div className="section">
           <h3>이름</h3>
           <input type="text" value={name} maxLength={8} onChange={(e) => setName(e.target.value)} placeholder="예: 청운" style={{ width: '100%' }} aria-label="이름" />
+        </div>
+        <div className="section">
+          <h3>성별</h3>
+          <div className="seg">
+            <button className={gender === 'm' ? 'on' : ''} onClick={() => setGender('m')}>남</button>
+            <button className={gender === 'f' ? 'on' : ''} onClick={() => setGender('f')}>여</button>
+          </div>
+          <p className="muted small">{gender === 'm' ? '양(陽)의 무공과 잘 맞는다. 양 성질 무공은 1.25배 빨리, 음 성질 무공은 0.85배로 익힌다.' : '음(陰)의 무공과 잘 맞는다. 음 성질 무공은 1.25배 빨리, 양 성질 무공은 0.85배로 익힌다.'}</p>
         </div>
         <div className="section">
           <h3>출신</h3>

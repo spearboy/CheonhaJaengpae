@@ -242,6 +242,7 @@ export interface Player extends Person {
   nickname: string | null;
   endings: EndingId[];
   origin: 'commoner' | 'clan' | 'orphan' | 'merchant';
+  gender: 'm' | 'f'; // 남자는 양(陽), 여자는 음(陰) 성질 무공과 잘 맞는다
   constitution: string | null;
   activeQuests: Quest[];
   travel: { to: string; arriveDay: number; path: string[]; fromDay: number } | null;

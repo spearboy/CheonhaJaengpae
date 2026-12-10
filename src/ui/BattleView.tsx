@@ -1,5 +1,5 @@
 // 전투 화면: 자동 재생, '개입'을 누르면 수동 전투(공격·아이템·회피·방어)
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { BATTLE_ITEMS, type Battle, type BattleEvent, type BattleResult } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
 import { startBattle } from '../core/game';
@@ -35,6 +35,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [menu, setMenu] = useState<Menu>('root');
   const [speed, setSpeed] = useState(1);
   const [hitSide, setHitSide] = useState<0 | 1 | null>(null);
+  const [anim, setAnim] = useState<[string, string]>(['', '']);
   const [pops, setPops] = useState<Pop[]>([]);
   const [shake, setShake] = useState('');
   const [cutin, setCutin] = useState<{ side: 0 | 1; move: string; art: string; shout: string } | null>(null);
@@ -54,16 +55,26 @@ export function BattleView({ req }: { req: BattleRequest }) {
     later(delay + 1100, () => setPops((ps) => ps.filter((x) => x.id !== id)));
   };
   const quake = (k: string, delay = 0) => { later(delay, () => setShake(k)); later(delay + 400, () => setShake('')); };
+  // 인물 동작: 내딛기·맞기·피하기 등 (CSS 애니메이션 이름)
+  const move = (side: 0 | 1, a: string, delay: number, dur: number) => {
+    const set = (v: string) => setAnim((x) => { const n: [string, string] = [x[0], x[1]]; n[side] = v; return n; });
+    later(delay, () => set(a));
+    later(delay + dur, () => set(''));
+  };
 
   // 새로 생긴 전투 기록을 연출로 바꾼다 (렌더 뒤에 실행)
   const play = (e: BattleEvent) => {
     const foe = (e.side === 0 ? 1 : 0) as 0 | 1;
-    if (e.tier === 'stance') { pop(e.side, e.art, 'info'); sfx.block(); return; }
-    if (e.dmg < 0) { pop(e.side, `+${-e.dmg}`, 'heal'); sfx.heal(); return; }
-    if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); return; }
+    if (e.tier === 'stance') { pop(e.side, e.art, 'info'); sfx.block(); move(e.side, e.art.startsWith('회피') ? 'ready' : 'guard', 0, 600); return; }
+    if (e.dmg < 0) { pop(e.side, `+${-e.dmg}`, 'heal'); sfx.heal(); move(e.side, 'glow', 0, 700); return; }
+    if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); move(e.side, 'glow', 0, 700); return; }
     const ult = e.tier === 'ultimate';
-    const d = ult ? 1000 : 0; // 비기는 외침이 먼저
-    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(1250, () => setCutin(null)); }
+    const dot = !e.tier && (e.art === '독' || e.art === '주작의 불꽃'); // 독·화상은 몸을 움직이지 않는다
+    const d = (ult ? 1000 : 0) + (dot ? 0 : 180); // 비기는 외침이 먼저, 내딛고 나서 맞는다
+    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(1250, () => setCutin(null)); move(e.side, 'charge', 0, 1000); }
+    if (!dot) move(e.side, ult ? 'lunge big' : 'lunge', d - 180, 420);
+    if (e.miss) move(foe, 'dodge', d - 40, 420);
+    else if (e.dmg > 0) move(foe, e.crit || ult ? 'hurt big' : 'hurt', d, 420);
     if (e.miss) { pop(foe, e.note?.includes('피함') ? '회피' : '빗나감', 'miss', d); later(d, () => sfx.miss()); return; }
     if (e.dmg === 0) { if (e.note) pop(foe, e.note, 'info', d); return; }
     const heavy = !!e.crit || e.tier === 'finisher' || ult;
@@ -118,6 +129,8 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const me = g.player, foe = req.enemy;
   const S = b.S;
   const name = (side: 0 | 1) => (side === 0 ? me.name : foe.name);
+  const sprite = (p: Person, side: 0 | 1) => asset(side === 0 ? 'fighter-player' : p.role === 'beast' ? 'fighter-beast' : `fighter-${p.sectId ? 'sect' : 'wanderer'}`);
+  const bg = asset('battle-bg');
   const portrait = (p: Person, side: 0 | 1) => (side === 1 && p.role === 'beast' ? null : asset(side === 0 ? 'portrait-player' : `portrait-${p.sectId ? 'sect' : 'wanderer'}`));
 
   return (
@@ -130,26 +143,32 @@ export function BattleView({ req }: { req: BattleRequest }) {
             <button className="btn sm ghost" aria-label={mute ? '소리 켜기' : '소리 끄기'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? '🔇' : '🔊'}</button>
           </span>
         </div>
-        <div className="fighters">
-          {([0, 1] as const).map((side) => {
+        <div className="stage" style={{ ['--spd' as string]: speed, backgroundImage: bg ? `url(${bg})` : undefined }}>
+          {([1, 0] as const).map((side) => {
             const p = side === 0 ? me : foe;
-            const img = portrait(p, side);
+            const img = sprite(p, side);
+            const pic = img ?? portrait(p, side);
+            const ko = finished && !cutin && b.winner !== side;
             return (
-              <div key={side} className={`fighter ${hitSide === side ? 'hit' : ''}`} style={{ order: side === 0 ? 0 : 2 }}>
-                <div className="portrait" style={{ backgroundImage: img ? `url(${img})` : undefined }}>
-                  {!img && <span className="beast">獸</span>}
+              <Fragment key={side}>
+                <div className={`plat p${side}`} />
+                <div className={`sprite s${side} ${anim[side]} ${ko ? 'ko' : ''} ${hitSide === side ? 'hit' : ''} ${p.role === 'beast' ? 'beast' : ''}`}>
+                  <div className="bob">
+                    {img ? <img src={img} alt={p.name} draggable={false} />
+                      : <div className="token" style={{ backgroundImage: pic ? `url(${pic})` : undefined }}>{!pic && <span>{p.role === 'beast' ? '虎' : '人'}</span>}</div>}
+                  </div>
                   {hitSide === side && <svg className="slash" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 88 Q 50 52 94 8" /></svg>}
+                  {pops.filter((x) => x.side === side).map((x) => <span key={x.id} className={`pop ${x.kind}`}>{x.text}</span>)}
                 </div>
-                {pops.filter((x) => x.side === side).map((x) => <span key={x.id} className={`pop ${x.kind}`}>{x.text}</span>)}
-                <div className="name">{p.name}</div>
-                <div className="muted small">{sectName(p.sectId)} · {personRealm(p)}</div>
-                <div className="muted small">{weaponLabel(p.weapon)}</div>
-                <Bar value={S[side].hp} max={b.maxHp[side]} kind={side === 1 ? 'red' : undefined} label="생명력" />
-                <div className="small">{Math.max(0, Math.round(S[side].hp))} / {Math.round(b.maxHp[side])}</div>
-              </div>
+                <div className={`hud h${side}`}>
+                  <div className="between"><b className="name">{p.name}</b><span className="small muted">{personRealm(p)}</span></div>
+                  <div className="small muted hud-sub">{sectName(p.sectId)} · {weaponLabel(p.weapon)}</div>
+                  <Bar value={S[side].hp} max={b.maxHp[side]} kind={side === 1 ? 'red' : undefined} label="생명력" />
+                  <div className="small hp">{Math.max(0, Math.round(S[side].hp))} / {Math.round(b.maxHp[side])}</div>
+                </div>
+              </Fragment>
             );
           })}
-          <div className="vs" style={{ order: 1 }}>對</div>
           {cutin && (
             <div className={`cutin ${cutin.side === 0 ? 'me' : 'foe'}`} role="status">
               <div className="cutin-who">{name(cutin.side)} · {cutin.art}</div>

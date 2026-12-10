@@ -10,7 +10,7 @@ import {
 import { makePerson } from './people';
 import { makeBoard, makeMission } from './quests';
 import {
-  ART, BODY, DAYS_PER_MONTH, MASTERY_MONTHS, SECT, SECTS, STAGE_MONTHS, agingCoef, ageOf, effectiveLifespan, enlightenChance, masteryCap, masteryFactor,
+  ART, BODY, DAYS_PER_MONTH, MASTERY_MONTHS, affinity, SECT, SECTS, STAGE_MONTHS, agingCoef, ageOf, effectiveLifespan, enlightenChance, masteryCap, masteryFactor,
   monthOf, realmIndex, realmName, statCap, tierOf,
 } from './rules';
 import { chronicle, curMonth, notify, useRng } from './state';
@@ -132,6 +132,7 @@ export function trainMonth(s: GameState, factor: number) {
   const mindArt = mind ? ART[mind.artId] : null;
   let mindMult = mindArt ? mindArt.power * masteryFactor(mind!.mastery, true) : 0.6;
   if (p.constitution === 'nine_yin') mindMult *= 1.3;
+  if (mindArt) mindMult *= affinity(p.gender, mindArt);
   const realm = realmIndex(p.stage);
   if (p.stage < 27) {
     p.enlightenProgress += (factor * p.talent * mindMult) / STAGE_MONTHS[realm];
@@ -161,7 +162,7 @@ export function trainMonth(s: GameState, factor: number) {
     if (!a) continue;
     const target = k.artId === p.masteryTarget;
     const mult = target ? (p.trainingFocus === 'mastery' ? 1.6 : 1) : equipped.has(k.artId) ? 0.5 : 0.15;
-    k.mastery = Math.min(masteryCap(a, p.stage), k.mastery + (100 / MASTERY_MONTHS[tierOf(a)]) * speed * mult);
+    k.mastery = Math.min(masteryCap(a, p.stage), k.mastery + (100 / MASTERY_MONTHS[tierOf(a)]) * speed * mult * affinity(p.gender, a));
   }
   if (p.membership && factor >= 1 && p.membership.warnings < 2) p.membership.sectFame = Math.min(1000, p.membership.sectFame + 2);
 }

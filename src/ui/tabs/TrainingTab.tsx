@@ -5,7 +5,7 @@ import { moveStats } from '../../core/moves';
 import { endSeclusion, startSeclusion } from '../../core/sim';
 import type { Player } from '../../core/types';
 import {
-  ART, FAMILY_NAMES, MASTERY_MONTHS, NATURE_NAMES, SECT, STAGE_MONTHS, STAT_NAMES, artsOfSect, enlightenChance, gradeLabel, masteryCap, masteryName, realmIndex,
+  ART, FAMILY_NAMES, affinity, MASTERY_MONTHS, NATURE_NAMES, SECT, STAGE_MONTHS, STAT_NAMES, artsOfSect, enlightenChance, gradeLabel, masteryCap, masteryName, realmIndex,
   realmName, statCap, tierOf,
 } from '../uiRules';
 import { Bar, Modal } from '../common';
@@ -99,7 +99,7 @@ export function TrainingTab() {
           return (
             <div key={k.artId} className="card">
               <div className="between">
-                <span><b>{a.name}</b> <span className="muted small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · {a.natures.map((n) => NATURE_NAMES[n]).join('')}</span></span>
+                <span><b>{a.name}</b> <span className="muted small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · {a.natures.map((n) => NATURE_NAMES[n]).join('')}</span> <AffTag v={affinity(p.gender, a)} /></span>
                 <button className={`btn sm ${p.masteryTarget === k.artId ? 'jade' : 'ghost'}`} onClick={() => { p.masteryTarget = k.artId; refresh(); }}>{p.masteryTarget === k.artId ? '연마 중' : '연마'}</button>
               </div>
               <Bar value={k.mastery} max={100} label="숙련도" />
@@ -119,7 +119,7 @@ export function TrainingTab() {
             return (
               <div key={a.id} className="card">
                 <div className="between">
-                  <span><b>{a.name}</b> <span className="muted small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · 명성 {unlockOf(a)}{a.grade === 'secret' ? ' · 장로급' : ''}</span></span>
+                  <span><b>{a.name}</b> <span className="muted small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · 명성 {unlockOf(a)}{a.grade === 'secret' ? ' · 장로급' : ''}</span> <AffTag v={affinity(p.gender, a)} /></span>
                   <button className="btn sm" disabled={!info.ok} onClick={() => setLearn(a.id)}>전수</button>
                 </div>
                 <div className="small">{a.desc}</div>
@@ -159,4 +159,10 @@ function LearnConfirm({ artId, onClose }: { artId: string; onClose: () => void }
       </div>
     </Modal>
   );
+}
+
+/** 성별 친화 표시 */
+function AffTag({ v }: { v: number }) {
+  if (v === 1) return null;
+  return <span className="small" style={{ color: v > 1 ? 'var(--jade)' : 'var(--seal)' }} title="성별에 따른 숙련 속도">{v > 1 ? ' · 친화 ×1.25' : ' · 상극 ×0.85'}</span>;
 }

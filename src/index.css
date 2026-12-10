@@ -81,6 +81,12 @@ p { margin: 0.3em 0; }
 .pill.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); }
 .pill.gold { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
 .old { color: var(--seal); }
+@media (max-width: 600px) {
+  /* 모바일: 시간 버튼 줄을 한 줄 전체로 내려 가로로 넘치지 않게 */
+  .topbar { grid-template-columns: minmax(0, 1fr); padding: 6px 10px; }
+  .speed { width: 100%; }
+  .speed button { flex: 1 1 0; min-width: 0; padding: 4px 0; white-space: nowrap; }
+}
 
 /* 본문 */
 .main { flex: 1; padding: 12px 16px 90px; }
@@ -270,10 +276,61 @@ kbd { font-size: 0.7rem; border: 1px solid var(--line); border-radius: 3px; padd
   .modal.full .fighters { padding: 4px 0; }
   .modal.full .fighter .portrait { width: 72px; height: 72px; }
   .modal.full .card p { margin: 0; }
-  /* 내 차례에는 대사·소속을 접어 선택지 자리를 만든다 */
-  .battle.choosing > .card, .battle.choosing .fighter .muted { display: none; }
-  .battle.choosing .fighter .portrait { width: 52px; height: 52px; }
-  .battle.choosing .fighters { padding: 0; }
-  .battle.choosing .vs { font-size: 1.6rem; }
+  /* 내 차례에는 대사를 접고 무대를 낮춰 선택지 자리를 만든다 */
+  .battle.choosing > .card { display: none; }
+  .battle.choosing .stage { height: max(170px, 30vh); }
+  .hud-sub { display: none; }
 }
 body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크롤되지 않게 */
+
+/* 전투 무대: 두 인물이 대각선으로 마주 선다 (앞쪽 왼아래가 나, 뒤쪽 오른위가 상대) */
+.stage { --spd: 1; position: relative; flex: none; height: clamp(200px, 44vh, 470px); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background: linear-gradient(180deg, var(--paper-2), var(--paper-3)) center/cover; }
+.stage::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(243, 234, 216, 0.25)); pointer-events: none; }
+.plat { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 30, 20, 0.38), rgba(40, 30, 20, 0.12) 70%, transparent); }
+.plat.p1 { right: 6%; top: 52%; width: 36%; height: 11%; }
+.plat.p0 { left: 2%; bottom: 2%; width: 46%; height: 14%; }
+.sprite { position: absolute; display: flex; align-items: flex-end; justify-content: center; z-index: 2; }
+.sprite.s1 { --dx: -1; --dy: 1; right: 10%; top: 12%; height: 46%; width: 28%; z-index: 1; }
+.sprite.s0 { --dx: 1; --dy: -1; left: 7%; bottom: 7%; height: 60%; width: 36%; }
+.sprite.s1.beast { height: 34%; top: 24%; width: 36%; right: 6%; }
+.sprite .bob { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; transform-origin: bottom center; animation: breathe 2.6s ease-in-out infinite; }
+.sprite.s1 .bob { animation-delay: -1.3s; }
+.sprite img { width: 100%; height: 100%; object-fit: contain; object-position: bottom center; user-select: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
+.sprite.s1 img, .sprite.s1 .token { transform: scaleX(-1); }
+.sprite .token { height: 70%; aspect-ratio: 1; border-radius: 50%; background: var(--paper-3) center/cover; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-family: 'Song Myung', serif; font-size: 2rem; color: var(--ink-3); }
+@keyframes breathe { 50% { transform: translateY(-1.5%) scaleY(1.015); } }
+.sprite.lunge { animation: lunge calc(0.42s / var(--spd)) ease-in-out; }
+.sprite.lunge.big { animation-name: lunge-big; }
+.sprite.hurt { animation: hurt calc(0.42s / var(--spd)) ease-out; }
+.sprite.hurt img, .sprite.hurt .token { animation: flash calc(0.42s / var(--spd)); }
+.sprite.hurt.big { animation-name: hurt-big; }
+.sprite.dodge { animation: dodge calc(0.42s / var(--spd)) ease-out; }
+.sprite.guard .bob { animation: guard calc(0.6s / var(--spd)); }
+.sprite.ready .bob { animation: hop calc(0.5s / var(--spd)); }
+.sprite.glow img, .sprite.glow .token { animation: glow calc(0.7s / var(--spd)); }
+.sprite.charge { animation: tremble 0.08s linear infinite; }
+.sprite.charge img, .sprite.charge .token { filter: drop-shadow(0 0 10px var(--seal)) drop-shadow(0 0 22px var(--gold)) brightness(1.1); transition: filter 0.3s; }
+.sprite.ko { animation: none; transition: transform 0.8s ease-in, opacity 0.8s; transform: translateY(8%) rotate(calc(var(--dx) * -14deg)); opacity: 0.35; }
+.sprite.ko img, .sprite.ko .token { filter: grayscale(1); }
+.sprite.ko .bob { animation: none; }
+@keyframes lunge { 35%, 55% { transform: translate(calc(var(--dx) * 45%), calc(var(--dy) * 18%)); } }
+@keyframes lunge-big { 30% { transform: translate(calc(var(--dx) * -8%), 0) scale(1.05); } 55%, 65% { transform: translate(calc(var(--dx) * 85%), calc(var(--dy) * 32%)) scale(1.08); } }
+@keyframes hurt { 15% { transform: translate(calc(var(--dx) * -9%), 0) rotate(calc(var(--dx) * -4deg)); } 45% { transform: translate(calc(var(--dx) * -6%), 0); } }
+@keyframes hurt-big { 15% { transform: translate(calc(var(--dx) * -18%), calc(var(--dy) * -4%)) rotate(calc(var(--dx) * -9deg)); } 50% { transform: translate(calc(var(--dx) * -12%), 0); } }
+@keyframes flash { 10%, 40% { filter: brightness(2.2) sepia(1) hue-rotate(-30deg) saturate(4); } }
+@keyframes dodge { 30% { transform: translate(calc(var(--dx) * -22%), -14%); opacity: 0.45; } 60% { transform: translate(calc(var(--dx) * -16%), -4%); opacity: 0.8; } }
+@keyframes guard { 30%, 70% { transform: scale(0.94, 0.9); } }
+@keyframes hop { 40% { transform: translateY(-10%); } }
+@keyframes glow { 40% { filter: drop-shadow(0 0 10px var(--jade)) drop-shadow(0 0 20px var(--gold)) brightness(1.15); } }
+@keyframes tremble { 25% { transform: translate(1px, -1px); } 75% { transform: translate(-1px, 1px); } }
+.sprite .pop { top: 4%; z-index: 4; }
+.sprite .slash { z-index: 3; }
+.hud { position: absolute; z-index: 3; width: min(48%, 250px); padding: 5px 9px 4px; background: color-mix(in srgb, var(--paper) 90%, transparent); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.hud.h1 { left: 2%; top: 4%; border-left: 3px solid var(--seal); }
+.hud.h0 { right: 2%; bottom: 5%; border-left: 3px solid var(--jade); }
+.hud .name { font-family: 'Song Myung', serif; font-size: 1rem; }
+.hud .hp { text-align: right; line-height: 1.2; }
+.stage .cutin { left: 0; right: 0; z-index: 6; }
+.stage .stamp { z-index: 6; }
+@media (prefers-reduced-motion: reduce) { .sprite, .sprite .bob, .sprite img { animation: none !important; } }
