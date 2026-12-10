@@ -11,7 +11,7 @@ import {
   ART, DAYS_PER_MONTH, MISC_ARTS, SECT, SECTS, STAGE_MONTHS, ageOf, artsOfSect, gradeLabel, masteryCap, monthOf, realmIndex, realmName, statCap, tierOf,
 } from './rules';
 import { chronicle, curMonth, notify, useRng } from './state';
-import type { ArtData, Expulsion, GameState, Person, Player, Quest, QuestChoice, Tag, Weapon } from './types';
+import type { ArtData, Expulsion, Fighter, GameState, Person, Player, Quest, QuestChoice, Tag, Weapon } from './types';
 import { computeTop10 } from './worldgen';
 
 export const PLAYER_ID = 'player';
@@ -536,8 +536,8 @@ export function withPreset<T>(result: BattleResult, fn: () => T): T {
 }
 export const battleItems = (p: Player) => Object.fromEntries(p.items.filter((i) => BATTLE_ITEMS[i.id] && i.count > 0).map((i) => [i.id, i.count]));
 /** 화면에서 수동 전투를 시작할 때 쓰는 전투 객체 */
-export function startBattle(s: GameState, enemy: Person) {
-  return useRng(s, (r) => new Battle(s.player, enemy, r, { items: battleItems(s.player) }));
+export function startBattle(s: GameState, enemy: Person, self?: Fighter) {
+  return useRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player) }));
 }
 
 export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string } = {}): FightOutcome {

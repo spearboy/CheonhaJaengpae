@@ -128,11 +128,16 @@
  },
  "역근경": {
   "moves": [
-   "근골전환"
+   "위타헌저",
+   "적성환두",
+   "도예구우미"
   ],
-  "finishers": [],
-  "ultimate": "역근환골",
-  "source": "창작"
+  "finishers": [
+   "구귀발마도"
+  ],
+  "ultimate": "청룡탐조",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/易筋經"
  },
  "세수경": {
   "moves": [
@@ -211,15 +216,16 @@
  },
  "태극권": {
   "moves": [
-   "이세화발",
-   "운수전환",
-   "조수상격"
+   "남작미",
+   "단편",
+   "백학량시"
   ],
   "finishers": [
-   "음양회전"
+   "금계독립"
   ],
-  "ultimate": "태극화경",
-  "source": "창작"
+  "ultimate": "야마분종",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/太極拳"
  },
  "순양무극공": {
   "moves": [
@@ -233,15 +239,17 @@
  },
  "태극검법": {
   "moves": [
-   "태극원호",
-   "양의회선",
-   "유검도류"
+   "삼환투월",
+   "대괴성",
+   "연자초수",
+   "좌우난소"
   ],
   "finishers": [
-   "음양쌍환"
+   "황봉입동"
   ],
-  "ultimate": "태극귀일",
-  "source": "창작"
+  "ultimate": "대붕전시",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/太極劍"
  },
  "양의검법": {
   "moves": [
@@ -768,29 +776,28 @@
  "항룡십팔장": {
   "moves": [
    "견룡재전",
-   "잠룡물용",
-   "이섭대천"
+   "홍점어륙",
+   "잠룡물용"
   ],
   "finishers": [
    "비룡재천"
   ],
   "ultimate": "항룡유회",
   "source": "원전",
-  "ref": "https://www.gamersky.com/handbook/201510/673589_2.shtml"
+  "ref": "https://zh.wikipedia.org/wiki/降龍十八掌"
  },
  "타구봉법": {
   "moves": [
-   "악구란로",
-   "촉견폐일",
-   "횡타쌍오",
-   "발구조천"
+   "악구난로",
+   "봉타쌍견",
+   "사타구배"
   ],
   "finishers": [
    "봉타구두"
   ],
   "ultimate": "천하무구",
   "source": "원전",
-  "ref": "https://www.bilibili.com/opus/190911077264566845"
+  "ref": "https://zh.wikipedia.org/wiki/打狗棒法"
  },
  "소요유": {
   "moves": [
@@ -1404,17 +1411,18 @@
  },
  "팔진도": {
   "moves": [
-   "생문진격",
-   "사문유인",
-   "경문봉쇄",
-   "휴문차단"
+   "천복진",
+   "지재진",
+   "풍양진",
+   "운수진"
   ],
   "finishers": [
-   "팔문절진",
-   "진중포위"
+   "용비진",
+   "호익진"
   ],
-  "ultimate": "팔진천라",
-  "source": "창작"
+  "ultimate": "사반진",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/八陣圖"
  },
  "기문둔갑술": {
   "moves": [
@@ -2412,14 +2420,16 @@
  },
  "건곤대나이": {
   "moves": [
-   "건곤전환",
-   "힘비틀기"
+   "건곤 제일층",
+   "건곤 제삼층",
+   "건곤 제오층"
   ],
   "finishers": [
-   "대나이역행"
+   "건곤 제육층"
   ],
-  "ultimate": "건곤역전",
-  "source": "창작"
+  "ultimate": "건곤 제칠층",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/乾坤大挪移"
  },
  "성화령무공": {
   "moves": [
@@ -3019,14 +3029,15 @@
  },
  "용상반야공": {
   "moves": [
-   "용상운기",
-   "반야지력"
+   "용상 제삼층",
+   "용상 제칠층"
   ],
   "finishers": [
-   "용상포효"
+   "용상 제십층"
   ],
-  "ultimate": "반야무량",
-  "source": "창작"
+  "ultimate": "용상 제십삼층",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/龍象般若功"
  },
  "화염도": {
   "moves": [
@@ -3464,15 +3475,16 @@
  },
  "능파미보": {
   "moves": [
-   "능파보법",
-   "미보선풍",
-   "물위걸음"
+   "명이보",
+   "비괘보",
+   "기제보"
   ],
   "finishers": [
-   "능파미궁"
+   "태괘보"
   ],
-  "ultimate": "능파무진",
-  "source": "창작"
+  "ultimate": "무망보",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/凌波微步"
  },
  "천산절매수": {
   "moves": [
@@ -3521,17 +3533,16 @@
  },
  "옥녀검법": {
   "moves": [
-   "옥녀일검",
-   "옥녀난화",
-   "옥녀춘풍",
-   "백화쾌검"
+   "무금안소",
+   "소설팽다",
+   "화전월하"
   ],
   "finishers": [
-   "옥녀천화",
-   "옥녀검무"
+   "송하대혁"
   ],
-  "ultimate": "옥녀무쌍",
-  "source": "창작"
+  "ultimate": "지변조학",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/玉女素心劍法"
  },
  "천외구중천공": {
   "moves": [

@@ -214,7 +214,7 @@ export interface OriginInfo {
   hallId: string;
   name: string;
   personId: string;
-  endings: string[];
+  endings: EndingId[];
   history: string[];
 }
 
@@ -286,7 +286,7 @@ export interface GameState {
   world: World;
   notices: Notice[];
   log: { month: number; text: string }[];
-  settings: { speed: number; paused: boolean };
+  settings: { speed: number; paused: boolean; autosave?: boolean };
   playMs: number;
   lastBattle?: { title: string; out: import('./game').FightOutcome } | null;
 }

@@ -1,111 +1,197 @@
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap');
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --paper: #f3ead8;
+  --paper-2: #ebe0c8;
+  --paper-3: #e0d2b4;
+  --ink: #1f1a14;
+  --ink-2: #4a4036;
+  --ink-3: #7a6e5f;
+  --line: #c9b994;
+  --seal: #a8322a;
+  --seal-soft: #e8c7bd;
+  --jade: #2f6b5a;
+  --jade-soft: #cfe0d6;
+  --gold: #a17a2a;
+  --gold-soft: #efe0b6;
+  --danger: #8e1f1f;
+  --shadow: 0 2px 10px rgba(40, 28, 10, 0.18);
+  --radius: 6px;
+  color-scheme: light;
 }
-
 @media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+  :root:not([data-theme='light']) {
+    --paper: #1b1915;
+    --paper-2: #24211b;
+    --paper-3: #2e2a22;
+    --ink: #ece3d0;
+    --ink-2: #c9bea9;
+    --ink-3: #958a77;
+    --line: #4a4234;
+    --seal: #d0564a;
+    --seal-soft: #4a2420;
+    --jade: #6fb39d;
+    --jade-soft: #1f3a32;
+    --gold: #d4ab55;
+    --gold-soft: #3d3220;
+    --danger: #e0625a;
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
 body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Gowun Batang', 'Nanum Myeongjo', serif;
   font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+  line-height: 1.55;
+  -webkit-tap-highlight-color: transparent;
 }
+button { font: inherit; color: inherit; }
+h1, h2, h3, .brush { font-family: 'Song Myung', 'Gowun Batang', serif; font-weight: 400; margin: 0; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0.3em 0; }
+
+.app { max-width: 760px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; position: relative; }
+.paper-bg {
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(120, 90, 40, 0.08), transparent 50%),
+    var(--paper);
+}
+
+/* 상단 막대 */
+.topbar {
+  position: sticky; top: 0; z-index: 20; background: var(--paper-2); border-bottom: 1px solid var(--line);
+  padding: 8px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center;
+}
+.topbar .who { font-size: 0.92rem; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.topbar .who b { font-family: 'Song Myung', serif; font-size: 1.1rem; font-weight: 400; }
+.topbar .date { font-size: 0.85rem; color: var(--ink-2); }
+.speed { display: flex; gap: 2px; }
+.speed button { border: 1px solid var(--line); background: var(--paper); padding: 2px 7px; font-size: 0.8rem; border-radius: 4px; cursor: pointer; min-width: 30px; }
+.speed button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.status-row { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; font-size: 0.78rem; }
+.pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; background: var(--paper); white-space: nowrap; }
+.pill.warn { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); }
+.pill.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); }
+.pill.gold { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+.old { color: var(--seal); }
+
+/* 본문 */
+.main { flex: 1; padding: 12px 16px 90px; }
+.section { margin-bottom: 18px; }
+.section > h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.section > h3::before { content: ''; width: 4px; height: 1em; background: var(--seal); display: inline-block; }
+.card { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
+.card.click { cursor: pointer; transition: transform 0.08s, box-shadow 0.08s; }
+.card.click:hover { box-shadow: var(--shadow); }
+.card.click:active { transform: translateY(1px); }
+.card .title { font-family: 'Song Myung', serif; font-size: 1.05rem; }
+.muted { color: var(--ink-3); font-size: 0.88rem; }
+.small { font-size: 0.82rem; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+
+.btn {
+  border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 7px 14px; border-radius: var(--radius);
+  cursor: pointer; font-size: 0.95rem; transition: opacity 0.1s;
+}
+.btn:hover { opacity: 0.88; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); }
+.btn.seal { background: var(--seal); border-color: var(--seal); color: #fff8ee; }
+.btn.jade { background: var(--jade); border-color: var(--jade); color: #f4fff9; }
+.btn.sm { padding: 3px 9px; font-size: 0.82rem; }
+.btn.block { width: 100%; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; flex-wrap: wrap; }
+.seg button { flex: 1; border: 0; background: var(--paper); padding: 6px 8px; cursor: pointer; font-size: 0.85rem; min-width: 60px; }
+.seg button.on { background: var(--ink); color: var(--paper); }
+select, input[type='text'], input[type='number'] {
+  font: inherit; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px;
+}
+
+.bar { height: 7px; background: var(--paper-3); border-radius: 4px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--jade); transition: width 0.25s; }
+.bar.red > i { background: var(--seal); }
+.bar.gold > i { background: var(--gold); }
+
+table.stats { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.stats td, table.stats th { padding: 4px 6px; border-bottom: 1px dashed var(--line); text-align: left; }
+table.stats th { color: var(--ink-3); font-weight: 400; }
+table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 하단 탭 */
+.tabs {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 760px; z-index: 30;
+  display: grid; grid-template-columns: repeat(5, 1fr); background: var(--ink); padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs button { background: none; border: 0; color: var(--paper-3); padding: 9px 0 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 0.78rem; }
+.tabs button .glyph { font-family: 'Song Myung', serif; font-size: 1.3rem; line-height: 1; }
+.tabs button.on { color: #fff8ee; background: var(--seal); }
+.subtabs { display: flex; gap: 4px; margin-bottom: 12px; overflow-x: auto; }
+.subtabs button { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 4px 12px; cursor: pointer; white-space: nowrap; font-size: 0.88rem; }
+.subtabs button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* 모달 */
+.overlay { position: fixed; inset: 0; background: rgba(20, 14, 6, 0.55); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; padding: 16px; }
+.modal h2 { margin-bottom: 6px; }
+.modal.event { border-top: 4px solid var(--seal); }
+.modal.good { border-top: 4px solid var(--jade); }
+.modal.bad { border-top: 4px solid var(--danger); }
+.modal.warn { border-top: 4px solid var(--gold); }
+.toasts { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 6px; width: min(92vw, 520px); pointer-events: none; }
+.toast { background: var(--ink); color: var(--paper); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; box-shadow: var(--shadow); animation: fadein 0.2s; }
+.toast.warn { background: var(--gold); color: #1a1408; }
+.toast.bad { background: var(--danger); color: #fff; }
+.toast.good { background: var(--jade); color: #fff; }
+@keyframes fadein { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; } }
+
+/* 전투 */
+.battle { display: flex; flex-direction: column; gap: 10px; }
+.fighters { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.fighter { text-align: center; }
+.fighter .name { font-family: 'Song Myung', serif; font-size: 1.1rem; }
+.fighter .portrait { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 4px; background: var(--paper-3) center/cover; border: 2px solid var(--line); }
+.fighter.hit .portrait { animation: shake 0.25s; }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.vs { font-family: 'Song Myung', serif; font-size: 1.6rem; color: var(--seal); }
+.blog { height: 210px; overflow-y: auto; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 3px; }
+.blog .me { color: var(--ink); }
+.blog .foe { color: var(--ink-2); }
+.blog .ult { color: var(--seal); font-weight: 700; }
+.blog .fin { color: var(--gold); font-weight: 700; }
+.blog .miss { color: var(--ink-3); }
+.move-name { font-family: 'Song Myung', serif; }
+.actions4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.movelist { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.movebtn { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper-2); border-radius: 5px; padding: 6px 9px; cursor: pointer; font-size: 0.88rem; }
+.movebtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.movebtn .tag { font-size: 0.72rem; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); }
+.movebtn .tag.finisher { border-color: var(--gold); color: var(--gold); }
+.movebtn .tag.ultimate { border-color: var(--seal); color: var(--seal); }
+
+/* 지도 */
+.worldmap { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 70vh; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper-2) center/cover; }
+.worldmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.region-dot { cursor: pointer; }
+.region-dot text { font-family: 'Song Myung', serif; font-size: 3.4px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 0.8px; }
+
+/* 타이틀 */
+.title-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; text-align: center; background: var(--paper) center/cover; position: relative; }
+.title-screen::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(243, 234, 216, 0.3), rgba(243, 234, 216, 0.92) 70%); }
+@media (prefers-color-scheme: dark) { .title-screen::before { background: linear-gradient(180deg, rgba(27, 25, 21, 0.3), rgba(27, 25, 21, 0.94) 70%); } }
+.title-screen > * { position: relative; }
+.title-screen h1 { font-size: clamp(2.6rem, 11vw, 4.6rem); letter-spacing: 0.08em; }
+.title-screen .sub { font-family: 'Song Myung', serif; font-size: 1.3rem; color: var(--seal); margin-bottom: 28px; }
+.seal-mark { display: inline-block; border: 2px solid var(--seal); color: var(--seal); padding: 2px 6px; font-family: 'Song Myung', serif; transform: rotate(-4deg); border-radius: 3px; }
+.slot { width: min(100%, 420px); text-align: left; }
+.emblem { width: 44px; height: 44px; border-radius: 50%; flex: none; background: var(--paper-3) center/cover; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-family: 'Song Myung', serif; font-size: 1.2rem; }

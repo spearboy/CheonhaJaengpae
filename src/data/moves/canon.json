@@ -1,0 +1,134 @@
+{
+ "항룡십팔장": {
+  "moves": [
+   "견룡재전",
+   "홍점어륙",
+   "잠룡물용"
+  ],
+  "finishers": [
+   "비룡재천"
+  ],
+  "ultimate": "항룡유회",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/降龍十八掌"
+ },
+ "타구봉법": {
+  "moves": [
+   "악구난로",
+   "봉타쌍견",
+   "사타구배"
+  ],
+  "finishers": [
+   "봉타구두"
+  ],
+  "ultimate": "천하무구",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/打狗棒法"
+ },
+ "태극권": {
+  "moves": [
+   "남작미",
+   "단편",
+   "백학량시"
+  ],
+  "finishers": [
+   "금계독립"
+  ],
+  "ultimate": "야마분종",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/太極拳"
+ },
+ "능파미보": {
+  "moves": [
+   "명이보",
+   "비괘보",
+   "기제보"
+  ],
+  "finishers": [
+   "태괘보"
+  ],
+  "ultimate": "무망보",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/凌波微步"
+ },
+ "옥녀검법": {
+  "moves": [
+   "무금안소",
+   "소설팽다",
+   "화전월하"
+  ],
+  "finishers": [
+   "송하대혁"
+  ],
+  "ultimate": "지변조학",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/玉女素心劍法"
+ },
+ "역근경": {
+  "moves": [
+   "위타헌저",
+   "적성환두",
+   "도예구우미"
+  ],
+  "finishers": [
+   "구귀발마도"
+  ],
+  "ultimate": "청룡탐조",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/易筋經"
+ },
+ "태극검법": {
+  "moves": [
+   "삼환투월",
+   "대괴성",
+   "연자초수",
+   "좌우난소"
+  ],
+  "finishers": [
+   "황봉입동"
+  ],
+  "ultimate": "대붕전시",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/太極劍"
+ },
+ "팔진도": {
+  "moves": [
+   "천복진",
+   "지재진",
+   "풍양진",
+   "운수진"
+  ],
+  "finishers": [
+   "용비진",
+   "호익진"
+  ],
+  "ultimate": "사반진",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/八陣圖"
+ },
+ "건곤대나이": {
+  "moves": [
+   "건곤 제일층",
+   "건곤 제삼층",
+   "건곤 제오층"
+  ],
+  "finishers": [
+   "건곤 제육층"
+  ],
+  "ultimate": "건곤 제칠층",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/乾坤大挪移"
+ },
+ "용상반야공": {
+  "moves": [
+   "용상 제삼층",
+   "용상 제칠층"
+  ],
+  "finishers": [
+   "용상 제십층"
+  ],
+  "ultimate": "용상 제십삼층",
+  "source": "원전",
+  "ref": "https://zh.wikipedia.org/wiki/龍象般若功"
+ }
+}
