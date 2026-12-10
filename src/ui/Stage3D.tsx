@@ -2,7 +2,7 @@
 // 동작은 BattleView가 주는 anim 문자열(lunge·hurt·dodge 등)과 초식 이름을 보고, 키프레임 동작 중 하나를 골라 재생한다.
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
+import { FxKit, Trail, flavorOf, fxColor, type Flavor, type FxReq } from './three/fx';
 import type { Look } from './three/figure';
 import { createBody, type BodyState } from './three/avatar';
 import { createStage, platform, type Stage } from './three/render';
@@ -66,6 +66,9 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
     let ghostT = 0;
     const motions: (Motion | null)[] = [null, null];
     const kinds: Kind[] = ['fist', 'fist'], steps = [0, 0];
+    const flavors: Flavor[] = ['wind', 'wind'];
+    const mindFlavor = looks.map((l) => (l.mind ? flavorOf(l.mind.art, l.mind.natures) : null));
+    let ambT = 0;
     const hash = (x: string) => [...x].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
     const chest = (i: number) => rigs[i].root.position.clone().setY(looks[i].beast ? 0.85 : 1.4);
     const started: [string, number][] = [['', 0], ['', 0]];
@@ -88,6 +91,7 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         const m = looks[q.side].beast ? null : motionOf(q, looks[q.side].weapon);
         motions[q.side] = m;
         kinds[q.side] = kindOf(q.family, looks[q.side].weapon);
+        flavors[q.side] = flavorOf(q.art, q.natures);
         steps[q.side] = q.tier === 'move' ? hash(q.move ?? '') % 2 : 2;
         trails[q.side].color.copy(fxColor(q.natures));
         const A = big ? ATTACK.big : ATTACK.normal;
@@ -100,6 +104,9 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
       ghostT -= dt;
       const ghostNow = ghostT <= 0; // 0.06초마다 잔상 하나
       if (ghostNow) ghostT = 0.06;
+      ambT -= dt;
+      const ambNow = ambT <= 0;
+      if (ambNow) ambT = 0.09;
       let pull = 0;
       rigs.forEach((r, i) => {
         if (started[i][0] !== anim[i]) {
@@ -139,6 +146,11 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         // 궤적
         r.root.updateMatrixWorld(true);
         trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
+        // 무공의 기운: 휘두르는 동안 병기 끝에서, 평소엔 심법의 기운이 몸 주위에서 흩날린다
+        if (ambNow) {
+          if (swinging) kit.ambient(flavors[i], v.clone(), 2);
+          else if (mindFlavor[i] && !ko[i] && !r.beast) kit.ambient(mindFlavor[i]!, r.root.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.7)), a === 'charge' ? 3 : 1);
+        }
 
         const red = a.startsWith('hurt') && glow > 0;
         r.tint(red ? '#c0281c' : glow > 0 ? '#e0b040' : null, red ? 0.7 : glow);

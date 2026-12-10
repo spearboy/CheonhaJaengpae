@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { Battle, BattleEvent } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
 import { sfx } from './sfx';
-import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
+import { FxKit, Trail, flavorOf, fxColor, type FxReq } from './three/fx';
 import type { Look } from './three/figure';
 import { createBody, type Body, type BodyState } from './three/avatar';
 import { createStage, type Stage } from './three/render';
@@ -76,6 +76,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
     let frameDt = 0, ghostT = 0, ghostNow = false;
+    const mindFlavor = looks.map((l) => (l.mind ? flavorOf(l.mind.art, l.mind.natures) : null));
     const A: [Actor, Actor] = [0, 1].map((i) => ({
       pos: new THREE.Vector3(i ? 3 : -3, 0, i ? -3 : 3), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {}, next: 0, comboWin: 0, queued: false, down: 0, blockHit: 0,
     })) as [Actor, Actor];
@@ -256,7 +257,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       kit.tick(dt);
       frameDt = dt; ghostT -= dt;
       ghostNow = ghostT <= 0; // 0.05초마다 잔상 하나
-      if (ghostNow) ghostT = 0.05;
+      if (ghostNow) ghostT = 0.09;
       if (!b.done && !paused) {
         // ── 내 인물
         const me = A[0];
@@ -387,6 +388,10 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       if (r.ghostable && (a.dash > 0 || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
       r.root.updateMatrixWorld(true);
       trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
+      if (ghostNow) { // 무공의 기운이 흩날린다
+        if (swinging && a.act) kit.ambient(flavorOf(a.act.skill.art, a.act.skill.natures), v.clone(), 2);
+        else if (mindFlavor[i] && !r.beast && !(b.done && b.winner !== i)) kit.ambient(mindFlavor[i]!, a.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.7)), 1);
+      }
       const red = a.hurt > 0.15;
       const glow = a.act?.big ? 0.5 : a.dodge > 0 ? 0.3 : 0;
       r.tint(red ? '#c0281c' : glow ? '#e0b040' : null, red ? 0.6 : glow);

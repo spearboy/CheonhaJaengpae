@@ -485,6 +485,21 @@ export class FxKit {
     this.list.push({ update: (dt) => { t += dt; mat.opacity = 0.32 * Math.max(0, 1 - t / life); return t < life; }, dispose: () => { this.scene.remove(g); mat.dispose(); } });
   }
 
+  /** 무공의 기운이 계속 흩날린다: 휘두르는 병기 끝이나 몸 주위에서 조금씩 (매화 꽃잎, 검붉은 마기, 불티, 서리…) */
+  ambient(f: Flavor, at: THREE.Vector3, n = 1) {
+    switch (f) {
+      case 'petal': this.drift(at, ['#f4a7b9', '#ffd1dc', '#e8708c', '#ffffff'], 2 * n, { up: 0.5, spread: 0.9, size: 0.11, life: 1.6, gravity: 0.9, spin: true }); break;
+      case 'blood': this.drift(at, ['#5a0010', '#8a0a18', '#1a0006'], 2 * n, { up: 1.0, spread: 0.5, size: 0.34, life: 1.1, tex: smokeTex() }); if (Math.random() < 0.4) this.drift(at, ['#ff2030'], n, { up: 1.4, spread: 0.4, size: 0.06, life: 0.8, hdr: 3 }); break;
+      case 'fire': this.drift(at, ['#ff6a00', '#ffb000'], 2 * n, { up: 1.6, spread: 0.4, size: 0.2, life: 0.6, tex: flameTex(), hdr: 3 }); break;
+      case 'ice': this.drift(at, ['#ffffff', '#cfeaff'], 2 * n, { up: -0.2, spread: 0.6, size: 0.07, life: 1.2, gravity: 0.5, hdr: 1.6 }); break;
+      case 'dragon': case 'lotus': this.drift(at, ['#ffd84a', '#e0a800'], n, { up: 1.0, spread: 0.5, size: 0.07, life: 1.0, hdr: 3 }); break;
+      case 'thunder': this.drift(at, ['#fff27a'], n, { up: 0.6, spread: 1.2, size: 0.05, life: 0.25, hdr: 4 }); break;
+      case 'poison': this.drift(at, ['#4a9a3a', '#2f6b2a'], n, { up: 0.5, spread: 0.5, size: 0.3, life: 1.0, tex: smokeTex() }); break;
+      case 'taiji': this.drift(at, ['#ffffff', '#1a1410'], n, { up: 0.5, spread: 0.6, size: 0.07, life: 0.9 }); break;
+      default: break; // 지법·음공·바람은 평소엔 보이지 않는다
+    }
+  }
+
   /** 무공 전용 이펙트 */
   private flavor(f: Flavor, r: FxReq, from: THREE.Vector3, to: THREE.Vector3, at: number, big: boolean) {
     const c = fxColor(r.natures), dir = to.clone().sub(from).normalize();

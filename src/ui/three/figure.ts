@@ -2,6 +2,7 @@
 // 먹선은 법선 방향으로 부풀린 뒷면 껍데기로 그려 두께가 고르다.
 import * as THREE from 'three';
 import type { WeaponKind } from '../../data/weapons';
+import type { Nature } from '../../core/types';
 import { clothMap, clothNormal, hairMap, hairNormal, skinMap, steelMap, steelRough, trimMap, woodMap, woodNormal } from './textures';
 
 // 색으로 재질을 고른다: 비단·피부·머리카락·쇠·금·나무·가죽·수놓은 테두리
@@ -22,6 +23,7 @@ export function surface(c: string, map?: THREE.Texture): THREE.MeshStandardMater
 
 export interface Look {
   gender: 'm' | 'f';
+  mind?: { art: string; natures: Nature[] }; // 운용 중인 심법: 몸 주위에 그 기운이 흩날린다
   robe: string; // 옷 색
   weapon: WeaponKind | null;
   beast: boolean;

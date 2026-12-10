@@ -401,5 +401,6 @@ function lookOf(p: Person, gender: 'm' | 'f'): Look {
     weapon: p.weapon?.kind ?? null,
     beast: p.role === 'beast',
     hat: !sect && p.id !== 'player',
+    mind: p.loadout.mind && ART[p.loadout.mind] ? { art: ART[p.loadout.mind].name, natures: ART[p.loadout.mind].natures } : undefined,
   };
 }

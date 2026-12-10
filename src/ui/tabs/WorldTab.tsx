@@ -11,7 +11,8 @@ import { reaction, repOf, seedOf } from '../../core/dialogue';
 import { Emblem, Hint } from '../common';
 import { Chip, FAMILY_ICON, Icon } from '../Icon';
 import './WorldTab.css';
-import { fastForward, tryAct, useGame } from '../store';
+import { act, fastForward, showResult, skipBusy, toast, tryAct, useGame } from '../store';
+import { LEISURE, leisure, leisurePenalty, type LeisureId } from '../../core/leisure';
 import type { TabId } from '../Game';
 
 type Sub = 'map' | 'here' | 'shop' | 'sects';
@@ -162,6 +163,26 @@ function Here({ go }: { go: (t: TabId) => void }) {
             </div>
           );
         })}
+      </div>
+      <div className="section">
+        <h3><Icon name="people" /> 놀기<Hint label="놀기 설명">돈과 시간을 쓰고 소문을 듣는다. 운이 좋으면 숨은 사건이 의뢰판에 붙는다(안 붙을 수도 있다). 불가 문파는 술·도박·기루를, 도가·정파·황실은 도박·기루를 꺼려 문파 명성과 강호 명성이 깎인다.</Hint></h3>
+        <div className="tiles">
+          {(Object.keys(LEISURE) as LeisureId[]).map((id) => {
+            const L = LEISURE[id], pen = leisurePenalty(g, id);
+            return (
+              <button key={id} className="tile" title={L.desc} disabled={p.silver < L.cost} onClick={() => {
+                const r = act((s) => leisure(s, id));
+                if (typeof r === 'string') { toast(r, 'warn'); return; }
+                showResult(L.name, r.text, r.good ? 'good' : undefined); skipBusy();
+              }}>
+                <Icon name={L.icon} size={22} />
+                <b>{L.name}</b>
+                <span className="sub">{L.cost}냥 · {L.days}일</span>
+                {pen && <span className="sub" style={{ color: 'var(--seal)' }}>문파 명성 −{pen.sectFame}</span>}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="section">
         <h3>소문</h3>
