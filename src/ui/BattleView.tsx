@@ -94,7 +94,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
     if (!dot) move(e.side, ult ? 'lunge big' : 'lunge', d - lead, ult ? 800 : 420);
     const art = ART_BY_NAME.get(e.art);
     const family: FxReq['family'] = dot ? 'poison' : e.tier === 'item' ? 'item' : art?.family ?? 'fist';
-    later(dot ? d : d - lead, () => fxQueue.current.push({ side: e.side, family, natures: art?.natures ?? (e.art === '주작의 불꽃' ? ['yang'] : []), tier: e.tier, miss: e.miss, crit: e.crit, move: e.move }));
+    later(dot ? d : d - lead, () => fxQueue.current.push({ side: e.side, family, natures: art?.natures ?? (e.art === '주작의 불꽃' ? ['yang'] : []), tier: e.tier, miss: e.miss, crit: e.crit, move: e.move, art: e.art }));
     if (e.miss) move(foe, 'dodge', d - 40, 420);
     else if (e.dmg > 0) move(foe, e.crit || ult ? 'hurt big' : 'hurt', d, 420);
     if (e.miss) { pop(foe, e.note?.includes('피함') ? '회피' : '빗나감', 'miss', d); later(d, () => sfx.miss()); return; }

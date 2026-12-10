@@ -260,3 +260,44 @@ export function guardOf(kind: Kind, weapon: WeaponKind | null): Pose {
     default: return P({ sLx: -1.5, sLo: -0.7, eL: -1.95, sRx: -1.5, sRo: -0.7, eR: -1.95, lean: 0.2, hL: -0.65, kL: 0.95, hR: 0.35, kR: 0.95 }); // 팔 교차
   }
 }
+
+// ───────── 스프링: 자세와 천이 목표를 따라가며 반동한다 ─────────
+/** 관절값이 목표 자세를 용수철처럼 따라간다 (살짝 넘쳤다 돌아오는 무게감) */
+export class PoseSpring {
+  cur: Pose | null = null;
+  vel: Partial<Record<keyof Pose, number>> = {};
+  update(target: Pose, dt: number, stiff = 650, ratio = 0.62): Pose {
+    if (!this.cur) { this.cur = { ...target }; return this.cur; }
+    const damp = 2 * Math.sqrt(stiff) * ratio;
+    const h = Math.min(dt, 1 / 30);
+    for (const k of Object.keys(target) as (keyof Pose)[]) {
+      const v = (this.vel[k] ?? 0) + ((target[k] - this.cur[k]) * stiff - (this.vel[k] ?? 0) * damp) * h;
+      this.vel[k] = v;
+      this.cur[k] += v * h;
+    }
+    return this.cur;
+  }
+}
+
+/** 천·머리카락: 몸이 내달리거나 멈추면 반대로 출렁인다 */
+export class Cloth {
+  private ang: number[] = []; private vel: number[] = [];
+  private prev = new THREE.Vector3(); private pv = new THREE.Vector3(); private init = false;
+  update(r: Rig, dt: number, now: number, wind = 1) {
+    const h = Math.min(Math.max(dt, 1e-4), 1 / 30);
+    const p = r.root.position;
+    const v = this.init ? p.clone().sub(this.prev).divideScalar(h) : new THREE.Vector3();
+    const acc = this.init ? v.clone().sub(this.pv).divideScalar(h) : new THREE.Vector3();
+    this.prev.copy(p); this.pv.copy(v); this.init = true;
+    const fwd = new THREE.Vector3(Math.sin(r.root.rotation.y), 0, Math.cos(r.root.rotation.y));
+    const spd = v.dot(fwd), accF = acc.dot(fwd), fall = v.y;
+    r.sway.forEach((s, j) => {
+      const sign = j % 2 ? -1 : 1; // 앞뒤 자락은 서로 반대로
+      const target = Math.max(-1.1, Math.min(1.1, -spd * 0.12 * sign - accF * 0.012 + fall * 0.06 + Math.sin(now * 2.6 + j * 1.7) * 0.06 * wind));
+      this.ang[j] ??= 0; this.vel[j] ??= 0;
+      this.vel[j] += ((target - this.ang[j]) * 90 - this.vel[j] * 9) * h;
+      this.ang[j] += this.vel[j] * h;
+      s.rotation.x = this.ang[j] * (j < 2 ? 1 : 0.7);
+    });
+  }
+}

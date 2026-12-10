@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look } from './three/figure';
-import { ATTACK, CHARGE, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
+import { ATTACK, CHARGE, Cloth, PoseSpring, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
 
 export type { Look };
 
@@ -46,6 +46,10 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
     Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 });
     sun.shadow.bias = -0.0005;
     scene.add(sun);
+    // 역광: 뒤에서 비춰 윤곽을 살린다
+    const rim = new THREE.DirectionalLight('#ffd9a0', 1.1);
+    rim.position.set(4, 5, -8);
+    scene.add(rim);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(45, 56), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -84,6 +88,8 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
 
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
+    const springs = rigs.map(() => new PoseSpring()), cloths = rigs.map(() => new Cloth());
+    let ghostT = 0;
     const motions: (Motion | null)[] = [null, null];
     const chest = (i: number) => rigs[i].root.position.clone().setY(looks[i].beast ? 0.85 : 1.4);
     const started: [string, number][] = [['', 0], ['', 0]];
@@ -113,6 +119,9 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         kit.play(q, from, chest(1 - q.side), main, hits);
       }
       kit.tick(dt);
+      ghostT -= dt;
+      const ghostNow = ghostT <= 0; // 0.06초마다 잔상 하나
+      if (ghostNow) ghostT = 0.06;
       let pull = 0;
       rigs.forEach((r, i) => {
         if (started[i][0] !== anim[i]) {
@@ -152,10 +161,10 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         if (a === 'charge') r.root.position.x += Math.sin(now * 60) * 0.015;
 
         if (r.beast) animateTiger(r, a, k, now, i);
-        else applyPose(r, pose, Math.sin(now * 2.2 + i * 2) * 0.04);
-        // 천이 바람과 움직임에 날린다 (내달릴수록 뒤로 젖혀진다)
-        const rush = a.startsWith('lunge') ? Math.min(1, Math.abs(off) * 0.6) : 0;
-        r.sway.forEach((s, j) => { s.rotation.x = Math.sin(now * 3.2 + j * 1.7 + i) * (0.05 + rush * 0.1) + rush * 0.35 * (j % 2 ? -1 : 1) * (j < 2 ? 1 : 0.5); });
+        else applyPose(r, springs[i].update(pose, dt), Math.sin(now * 2.2 + i * 2) * 0.04);
+        // 비기 돌진·회피 때 잔상
+        if ((a === 'lunge big' || a === 'dodge') && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
+        cloths[i].update(r, dt, now);
         // 쓰러짐
         const down = ko[i] ? Math.min(1, (now - (r.root.userData.koAt ??= now)) * 1.6) : 0;
         if (!ko[i]) r.root.userData.koAt = undefined;

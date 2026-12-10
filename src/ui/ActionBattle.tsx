@@ -7,9 +7,9 @@ import type { MoveInfo } from '../core/moves';
 import { sfx } from './sfx';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look, type Rig } from './three/figure';
-import { CHARGE, COMBOS, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
+import { CHARGE, COMBOS, Cloth, PoseSpring, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
 
-interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures'] }
+interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
 interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
 interface Actor {
   pos: THREE.Vector3; vy: number; yaw: number; act: Act | null;
@@ -39,14 +39,14 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
   // 스킬 1~4: 절초·비기 (없으면 두 번째 무공의 초식)
   const [skills] = useState<Skill[]>(() => {
     const opts = b.options(0);
-    const all = opts.flatMap((o) => o.moves.map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures })));
+    const all = opts.flatMap((o) => o.moves.map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })));
     const special = all.filter((s) => s.move.tier !== 'move');
     const extra = all.filter((s) => s.move.tier === 'move' && s.slot === 1);
     return [...special, ...extra].slice(0, 4);
   });
   const basics = (() => {
     const o = b.options(0)[0];
-    return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures })) : [];
+    return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })) : [];
   })();
 
   useEffect(() => {
@@ -71,6 +71,10 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
     scene.add(sun.target);
     scene.add(sun);
+    // 역광: 뒤에서 비춰 윤곽을 살린다
+    const rim = new THREE.DirectionalLight('#ffd9a0', 1.1);
+    rim.position.set(6, 6, -10);
+    scene.add(rim);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -94,6 +98,8 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const rigs: Rig[] = looks.map((lk) => { const r = buildFigure(lk, grad); scene.add(r.root); return r; });
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
+    const springs = rigs.map(() => new PoseSpring()), cloths = rigs.map(() => new Cloth());
+    let frameDt = 0, ghostT = 0, ghostNow = false;
     const A: [Actor, Actor] = [0, 1].map((i) => ({
       pos: new THREE.Vector3(i ? 3 : -3, 0, i ? -3 : 3), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {}, next: 0, comboWin: 0, queued: false, down: 0, blockHit: 0,
     })) as [Actor, Actor];
@@ -149,7 +155,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
 
     /** 연속기 한 타: 무공 계열·병기마다 다른 1·2·3타 */
     const kinds = [0, 1].map((i) => kindOf((i === 0 ? basics[0]?.family : (b.options(1)[0]?.art.family as FxReq['family'])) ?? 'fist', looks[i].weapon)) as [Kind, Kind];
-    const foeBasics = () => { const o = b.options(1)[0]; return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures })) : []; };
+    const foeBasics = () => { const o = b.options(1)[0]; return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })) : []; };
     const startCombo = (i: 0 | 1) => {
       const a = A[i];
       const list = i === 0 ? basics : foeBasics();
@@ -190,7 +196,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       const from = A[i].pos.clone().setY(1.4), to = A[j].pos.clone().setY(1.4);
       if (!inRange) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
       if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); } return; }
-      const q: FxReq = { side: i, family: act.skill.family, natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name };
+      const q: FxReq = { side: i, family: act.skill.family, natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
       const heavy = act.big || act.step === 2;
       if (heavy) q.tier = act.big ? 'ultimate' : 'finisher';
       if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[j].hurt = Math.max(A[j].hurt, 0.12); sfx.hit(false); return; }
@@ -251,7 +257,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         if (action.type === 'attack') {
           const o = b.options(1).find((x) => x.slot === action.slot) ?? b.options(1)[0];
           if (action.move.tier === 'move') { startCombo(1); ai.chain = Math.random() < 0.35 + foeSkill * 0.55 ? (Math.random() < foeSkill ? 2 : 1) : 0; }
-          else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [] });
+          else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
         } else if (action.type === 'defend') ai.wantBlock = 0.8;
         else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } }
         return { move: new THREE.Vector3() };
@@ -272,6 +278,9 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       const dt = (paused && endT < 0 ? 0 : raw) * slow;
       now += dt;
       kit.tick(dt);
+      frameDt = dt; ghostT -= dt;
+      ghostNow = ghostT <= 0; // 0.05초마다 잔상 하나
+      if (ghostNow) ghostT = 0.05;
       if (!b.done && !paused) {
         // ── 내 인물
         const me = A[0];
@@ -398,8 +407,9 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
       r.root.rotation.y = a.yaw + spin;
       if (r.beast) animateTiger(r, a.act ? 'lunge' : a.hurt > 0 ? 'hurt' : '', a.act ? Math.min(1, a.act.t / a.act.dur) : 0.5, now, i);
-      else applyPose(r, pose, Math.sin(now * 2.2 + i * 2) * 0.04);
-      r.sway.forEach((s, j) => { s.rotation.x = Math.sin(now * 3.2 + j * 1.7 + i) * 0.06 + (a.moving + (a.dash > 0 ? 1 : 0)) * 0.3 * (j % 2 ? -1 : 1) * (j < 2 ? 1 : 0.5); });
+      else applyPose(r, springs[i].update(pose, frameDt), Math.sin(now * 2.2 + i * 2) * 0.04);
+      if ((a.dash > 0 || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
+      cloths[i].update(r, frameDt, now);
       // 쓰러짐
       const ko = b.done && b.winner !== i;
       // 넘어짐: 쓰러졌다가(0.25초) 누워 있다가 일어난다(마지막 0.35초)

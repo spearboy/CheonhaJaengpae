@@ -10,6 +10,7 @@ export interface FxReq {
   miss?: boolean;
   crit?: boolean;
   move?: string; // 초식 이름 (동작 고르기)
+  art?: string; // 무공 이름 (전용 이펙트 고르기)
 }
 
 /** 이펙트 하나: 매 프레임 update가 false를 돌려주면 치운다 */
@@ -51,6 +52,38 @@ function splatTex() {
   return splat;
 }
 const INK_C = new THREE.Color('#1a1410');
+
+/** 무공의 성격: 이름에서 먼저 찾고, 없으면 성질로 정한다. 무공마다 전용 이펙트를 붙인다 */
+export type Flavor = 'dragon' | 'taiji' | 'finger' | 'ice' | 'fire' | 'petal' | 'thunder' | 'sound' | 'lotus' | 'blood' | 'poison' | 'wind';
+const FLAVOR_NAME: [Flavor, RegExp][] = [
+  ['dragon', /항룡|도룡|흑룡|용왕|천룡|해룡|비룡|룡/], ['taiji', /태극|양의|음양/], ['finger', /지$|지법|일양지|육맥|탄지/],
+  ['ice', /빙|설봉|한빙|현명/], ['petal', /매화|화우|산화|낙화/], ['fire', /염|성화|열양|천양|화염|백염/],
+  ['thunder', /뇌|벼락|섬전|전광/], ['sound', /사자후|음공|음파|음풍/], ['lotus', /나한|금강|반야|여래|달마|소림/],
+  ['blood', /혈|천마|흡성|흡혈/], ['poison', /독/],
+];
+export function flavorOf(art: string | undefined, natures: Nature[]): Flavor {
+  for (const [f, re] of FLAVOR_NAME) if (art && re.test(art)) return f;
+  if (natures.includes('demonic')) return 'blood';
+  if (natures.includes('yang')) return 'fire';
+  if (natures.includes('yin')) return 'ice';
+  if (natures.includes('buddhist')) return 'lotus';
+  if (natures.includes('taoist')) return 'taiji';
+  return 'wind';
+}
+let taijiT: THREE.Texture | null = null;
+function taijiTex() {
+  if (taijiT) return taijiT;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  x.translate(64, 64);
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, 60, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1a1410'; x.beginPath(); x.arc(0, 0, 60, -Math.PI / 2, Math.PI / 2); x.arc(0, 30, 30, Math.PI / 2, -Math.PI / 2, true); x.arc(0, -30, 30, Math.PI / 2, -Math.PI / 2); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 30, 9, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#1a1410'; x.beginPath(); x.arc(0, -30, 9, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#1a1410'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 60, 0, Math.PI * 2); x.stroke();
+  taijiT = new THREE.CanvasTexture(c);
+  return taijiT;
+}
 
 /** 무기 끝이 지나간 자리를 따라 그리는 궤적 리본 */
 export class Trail {
@@ -317,6 +350,138 @@ export class FxKit {
     this.qi(at.clone().setY(0.15), new THREE.Color('#b9a98a'), 14, 0.9 * size, delay, 0.6);
   }
 
+  /** 위로 흩날리는 입자 (불꽃·꽃잎·피안개·서리) */
+  private drift(at: THREE.Vector3, colors: string[], n: number, opts: { up?: number; spread?: number; size?: number; life?: number; delay?: number; gravity?: number; spin?: boolean }) {
+    const { up = 1, spread = 1, size = 0.18, life = 0.9, delay = 0, gravity = 0, spin = false } = opts;
+    const grp = new THREE.Group();
+    const parts = Array.from({ length: n }, (_, i) => {
+      const geo = spin ? new THREE.PlaneGeometry(size, size * 0.6) : new THREE.PlaneGeometry(size, size);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colors[i % colors.length], map: spin ? null : softTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.6 * spread, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6 * spread));
+      const vel = new THREE.Vector3((Math.random() - 0.5) * 2.4 * spread, (0.6 + Math.random()) * up, (Math.random() - 0.5) * 2.4 * spread);
+      const rot = new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      grp.add(m);
+      return { m, vel, rot };
+    });
+    let last = 0;
+    this.add(grp, life, (k) => {
+      const dt = (k - last) * life; last = k;
+      for (const p of parts) {
+        p.vel.y -= gravity * dt; p.vel.multiplyScalar(0.97);
+        p.m.position.addScaledVector(p.vel, dt);
+        if (spin) { p.m.rotation.x += p.rot.x * dt; p.m.rotation.y += p.rot.y * dt; } else p.m.lookAt(this.cam.position);
+        (p.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.95;
+      }
+    }, delay);
+  }
+
+  /** 번개: 꺾인 빛줄기가 번쩍인다 */
+  thunder(from: THREE.Vector3, to: THREE.Vector3, c: THREE.Color, delay = 0) {
+    for (let b = 0; b < 3; b++) {
+      const pts: THREE.Vector3[] = [];
+      const top = to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 4 + Math.random() * 2, (Math.random() - 0.5) * 2));
+      const start = b === 0 ? from : top;
+      for (let i = 0; i <= 10; i++) pts.push(start.clone().lerp(to, i / 10).add(i && i < 10 ? new THREE.Vector3().randomDirection().multiplyScalar(0.35) : new THREE.Vector3()));
+      const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 40, 0.035, 5), glowMat(b ? new THREE.Color('#fffbe0') : c));
+      this.add(line, 0.28, (k, o) => { o.visible = Math.random() > 0.25; ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 1 - k; }, delay + b * 0.04);
+    }
+    this.blast(to, new THREE.Color('#fff6c0'), 0.5, delay);
+  }
+
+  /** 음파: 공격자에게서 퍼지는 겹 고리 */
+  sound(from: THREE.Vector3, dir: THREE.Vector3, c: THREE.Color, delay = 0) {
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.03, 6, 40), glowMat(c, 0.8));
+      const start = from.clone();
+      this.add(m, 0.5, (k, o) => {
+        o.position.copy(start).addScaledVector(dir, k * 4);
+        o.lookAt(o.position.clone().add(dir));
+        o.scale.setScalar(1 + k * 3);
+        ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
+      }, delay + i * 0.07);
+    }
+  }
+
+  /** 연꽃: 발밑에 피어나는 꽃잎 고리 */
+  lotus(at: THREE.Vector3, c: THREE.Color, size = 1, delay = 0) {
+    const grp = new THREE.Group();
+    grp.position.copy(at).setY(0.06);
+    for (let i = 0; i < 10; i++) {
+      const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.quadraticCurveTo(0.25, 0.4, 0, 0.9); shape.quadraticCurveTo(-0.25, 0.4, 0, 0);
+      const pm = new THREE.Mesh(new THREE.ShapeGeometry(shape), glowMat(i % 2 ? c : new THREE.Color('#ffe9c8'), 0.85));
+      const holder = new THREE.Group(); holder.rotation.y = (i / 10) * Math.PI * 2; pm.rotation.x = -1.1; holder.add(pm); grp.add(holder);
+    }
+    this.add(grp, 0.9, (k, o) => {
+      o.scale.setScalar(size * (0.3 + Math.min(1, k * 3) * 0.9));
+      o.rotation.y += 0.02;
+      o.traverse((m) => { if (m instanceof THREE.Mesh) (m.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - k); });
+    }, delay);
+  }
+
+  /** 태극: 둘 사이에 도는 음양 원반 */
+  taiji(at: THREE.Vector3, size = 1, delay = 0) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48), new THREE.MeshBasicMaterial({ map: taijiTex(), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.copy(at);
+    m.lookAt(this.cam.position);
+    this.add(m, 0.7, (k, o) => { o.rotateZ(0.25); o.scale.setScalar(size * (0.4 + k * 1.2)); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k * k); }, delay);
+  }
+
+  /** 얼음 조각이 터져 나간다 */
+  ice(at: THREE.Vector3, size = 1, delay = 0) {
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.07 * size, 0.5 * size, 5), new THREE.MeshBasicMaterial({ color: i % 3 ? '#bfe6ff' : '#ffffff', transparent: true, depthWrite: false }));
+      const dir = new THREE.Vector3().randomDirection(); dir.y = Math.abs(dir.y) * 0.8;
+      const start = at.clone();
+      m.lookAt(start.clone().add(dir)); m.rotateX(Math.PI / 2);
+      this.add(m, 0.6, (k, o) => { o.position.copy(start).addScaledVector(dir, (1 - (1 - k) ** 3) * 1.4 * size); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = k < 0.6 ? 1 : (1 - k) / 0.4; }, delay);
+    }
+    this.ring(at, new THREE.Color('#a8dcff'), size, delay, 0.6);
+  }
+
+  /** 지법: 손끝에서 곧게 뻗는 가는 기운 */
+  finger(from: THREE.Vector3, to: THREE.Vector3, c: THREE.Color, n = 1, delay = 0) {
+    for (let i = 0; i < n; i++) {
+      this.beam(from.clone().add(new THREE.Vector3(0, (i - (n - 1) / 2) * 0.12, 0)), to, c, 0.025, delay + i * 0.05);
+      this.beam(from.clone().add(new THREE.Vector3(0, (i - (n - 1) / 2) * 0.12, 0)), to, new THREE.Color('#ffffff'), 0.01, delay + i * 0.05);
+    }
+  }
+
+  /** 금빛 용: 기룡을 더 굵고 길게 */
+  goldDragon(from: THREE.Vector3, to: THREE.Vector3, delay = 0) {
+    this.dragon(from, to, new THREE.Color('#e0a800'), delay);
+    this.dragon(from.clone().add(new THREE.Vector3(0, 0.4, 0)), to, new THREE.Color('#ffd84a'), delay + 0.08);
+  }
+
+  /** 잔상: 몸의 반투명한 그림자가 남았다가 사라진다 (도형은 원본과 함께 쓰므로 재질만 버린다) */
+  ghost(src: THREE.Object3D, c: THREE.Color, life = 0.32) {
+    const g = src.clone(true);
+    const mat = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.32, depthWrite: false });
+    g.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = mat; o.castShadow = false; } });
+    this.scene.add(g);
+    let t = 0;
+    this.list.push({ update: (dt) => { t += dt; mat.opacity = 0.32 * Math.max(0, 1 - t / life); return t < life; }, dispose: () => { this.scene.remove(g); mat.dispose(); } });
+  }
+
+  /** 무공 전용 이펙트 */
+  private flavor(f: Flavor, r: FxReq, from: THREE.Vector3, to: THREE.Vector3, at: number, big: boolean) {
+    const c = fxColor(r.natures), dir = to.clone().sub(from).normalize();
+    const s = big ? 1.6 : r.tier === 'finisher' ? 1.2 : 0.8;
+    switch (f) {
+      case 'dragon': if (big || r.tier === 'finisher') this.goldDragon(from, to, at - 0.4); this.drift(to, ['#ffd84a', '#e0a800'], Math.round(12 * s), { delay: at, up: 1.5 }); break;
+      case 'taiji': this.taiji(from.clone().lerp(to, 0.6), s, at - 0.1); break;
+      case 'finger': this.finger(from, to, c, big ? 6 : r.tier === 'finisher' ? 3 : 1, at - 0.08); break;
+      case 'ice': this.ice(to, s, at); this.drift(to, ['#ffffff', '#d8f0ff'], Math.round(14 * s), { delay: at, up: 0.4, gravity: 1, size: 0.12 }); break;
+      case 'fire': this.drift(to, ['#ff6a00', '#ffb000', '#ff3000'], Math.round(26 * s), { delay: at, up: 2.2, size: 0.32 * s, life: 0.8 }); break;
+      case 'petal': this.drift(to, ['#f4a7b9', '#ffd1dc', '#e8708c'], Math.round(30 * s), { delay: at, up: 1.2, spread: 1.6, size: 0.14, life: 1.4, gravity: 0.8, spin: true }); break;
+      case 'thunder': this.thunder(from, to, new THREE.Color('#ffe14a'), at - 0.02); break;
+      case 'sound': this.sound(from, dir, c, at - 0.2); break;
+      case 'lotus': this.lotus(big ? from : to, new THREE.Color('#e0a000'), s, at - (big ? 0.3 : 0)); break;
+      case 'blood': this.drift(to, ['#7a0010', '#b0101f', '#3a0008'], Math.round(24 * s), { delay: at, up: 0.8, size: 0.4 * s, life: 1.0 }); break;
+      case 'poison': this.cloud(to, new THREE.Color('#5fbf4a'), at); break;
+      case 'wind': this.drift(to, ['#e8e0cc', '#cfc4a8'], Math.round(10 * s), { delay: at, up: 0.6, spread: 2, size: 0.25 }); break;
+    }
+  }
+
   /** 타격 순간: 화면 멈춤·흔들림 */
   private impactAt(t: number, stop: number, shake: number) {
     this.later(t, () => { this.stop = Math.max(this.stop, stop); this.shake = Math.max(this.shake, shake); });
@@ -374,6 +539,7 @@ export class FxKit {
     }
     if (big) { this.pillar(from.clone().setY(0), c, 1.1); this.blast(to, c, 1.2, impact + 0.05); }
     this.dust(from.clone().addScaledVector(dir, -0.3), big ? 1.4 : 0.8, Math.max(0, impact - 0.15));
+    if (!r.miss || big) this.flavor(flavorOf(r.art, r.natures), r, from, to, impact, big);
     if (!r.miss) {
       this.sparks(to, r.crit ? new THREE.Color('#d01818') : c, r.crit || big ? 60 : 30, r.crit || big ? 1.5 : 1, impact);
       this.qi(to, c, big ? 40 : 18, big ? 1.6 : 0.9, impact);

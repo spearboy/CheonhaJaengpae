@@ -91,7 +91,7 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
   const dark = new THREE.Color(robe).multiplyScalar(0.55).getStyle();
   const trim = fem ? '#efe2c4' : '#e6dcc4';
   const sashC = fem ? '#9a2f28' : '#2b2420';
-  const W = fem ? 0.88 : 1; // 어깨 폭 배율
+  const W = fem ? 0.88 : 1.08; // 어깨 폭 배율 (남자는 넓게)
 
   const hips = grp(root, 0, 1.02, 0);
   const torso = grp(hips, 0, 0.02, 0);
@@ -145,7 +145,8 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
   skull.scale.set(fem ? 0.92 : 1, 1.12, 0.98);
   part(new THREE.SphereGeometry(0.09, 12, 10), SKIN, head, 0, -0.12, 0.06, null).scale.set(1.2, 0.8, 1); // 턱
   for (const s of [-1, 1]) {
-    part(new THREE.SphereGeometry(0.026, 8, 6), INK, head, 0.07 * s, 0.02, 0.18, null).scale.set(fem ? 1 : 1.2, fem ? 1.25 : 0.8, 0.5); // 눈
+    part(new THREE.SphereGeometry(0.034, 10, 8), '#fbf6ec', head, 0.07 * s, 0.02, 0.172, null).scale.set(fem ? 1.15 : 1.3, fem ? 1.05 : 0.75, 0.45); // 흰자
+    part(new THREE.SphereGeometry(0.02, 8, 6), INK, head, 0.068 * s, 0.018, 0.186, null).scale.set(1, fem ? 1.25 : 1, 0.5); // 눈동자
     const brow = part(new THREE.BoxGeometry(0.08, fem ? 0.012 : 0.02, 0.01), INK, head, 0.075 * s, 0.085, 0.185, null);
     brow.rotation.z = s * (fem ? -0.1 : 0.18);
     part(new THREE.SphereGeometry(0.035, 8, 6), SKIN, head, 0.2 * s, 0, 0, thin).scale.set(0.5, 1, 0.8); // 귀
@@ -185,6 +186,8 @@ export function buildFigure(look: Look, grad: THREE.Texture): Rig {
     (sl.material as THREE.MeshToonMaterial).side = THREE.DoubleSide;
     part(new THREE.CylinderGeometry(0.172, 0.172, 0.04, 14, 1, true), trim, L.mid, 0, -0.31, 0, null);
     part(new THREE.CapsuleGeometry(0.055, 0.18, 4, 8), SKIN, L.mid, 0, -0.2, 0, thin); // 아래팔
+    part(new THREE.CylinderGeometry(0.068, 0.062, 0.16, 12), '#3b2a20', L.mid, 0, -0.27, 0, thin); // 팔목 보호대
+    part(new THREE.TorusGeometry(0.066, 0.008, 4, 16), '#b08a2b', L.mid, 0, -0.2, 0, null).rotation.x = Math.PI / 2;
     const hand = part(new THREE.BoxGeometry(0.1, 0.12, 0.06, 3, 3, 3), SKIN, L.end, 0, 0, 0.005);
     roundBox(hand.geometry as THREE.BoxGeometry, 0.03);
     const thumb = part(new THREE.CapsuleGeometry(0.018, 0.05, 3, 6), SKIN, L.end, -0.055 * s, 0.01, 0.03, null); // 엄지
