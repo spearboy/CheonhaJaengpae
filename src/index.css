@@ -102,7 +102,7 @@ p { margin: 0.3em 0; }
 
 .btn {
   border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 7px 14px; border-radius: var(--radius);
-  cursor: pointer; font-size: 0.95rem; transition: opacity 0.1s;
+  cursor: pointer; font-size: 0.95rem; transition: opacity 0.1s; white-space: nowrap;
 }
 .btn:hover { opacity: 0.88; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
