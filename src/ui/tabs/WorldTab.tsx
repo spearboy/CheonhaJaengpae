@@ -7,6 +7,7 @@ import {
 } from '../../core/game';
 import { ALIGN_NAMES, MISC_ARTS, SECT, SECTS, curMonthOf, fmtMoney, gradeLabel } from '../uiRules';
 import { asset } from '../assets';
+import { reaction, repOf, seedOf } from '../../core/dialogue';
 import { Emblem } from '../common';
 import { tryAct, useGame } from '../store';
 import type { TabId } from '../Game';
@@ -113,6 +114,20 @@ function Here({ go }: { go: (t: TabId) => void }) {
       <div className="section">
         <h3>{reg.name}</h3>
         <p className="muted">{reg.feature}</p>
+      </div>
+      <div className="section">
+        <h3>길에서 들리는 말</h3>
+        {(() => {
+          const rep = repOf(p, g.world.top10.includes('player'), curMonthOf(g));
+          const seed = seedOf(p.regionId) + curMonthOf(g);
+          return (
+            <div className="card small">
+              <p><span className="muted">양민</span> “{reaction(p, rep, 'civilian', seed)}”</p>
+              <p><span className="muted">정파 무인</span> “{reaction(p, rep, 'orthodox', seed >> 2)}”</p>
+              <p><span className="muted">사파 무인</span> “{reaction(p, rep, 'evil', seed >> 4)}”</p>
+            </div>
+          );
+        })()}
       </div>
       <div className="section">
         <h3>이곳의 문파</h3>

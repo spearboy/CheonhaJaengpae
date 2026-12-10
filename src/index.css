@@ -144,6 +144,7 @@ table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .overlay { position: fixed; inset: 0; background: rgba(20, 14, 6, 0.55); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .modal { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; padding: 16px; }
 .modal h2 { margin-bottom: 6px; }
+.modal p { white-space: pre-line; }
 .modal.event { border-top: 4px solid var(--seal); }
 .modal.good { border-top: 4px solid var(--jade); }
 .modal.bad { border-top: 4px solid var(--danger); }

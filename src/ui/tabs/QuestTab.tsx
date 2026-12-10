@@ -7,6 +7,7 @@ import { boardOf, eventBoard } from '../../core/sim';
 import type { GameState, Quest, QuestChoice, Tag } from '../../core/types';
 import { SECT, fmtMoney, realmName } from '../uiRules';
 import { Modal } from '../common';
+import { clientLine, seedOf } from '../../core/dialogue';
 import { act, openBattle, showResult, toast, tryAct, useGame } from '../store';
 
 const DIFF_COLOR = ['', 'var(--jade)', 'var(--ink-2)', 'var(--gold)', 'var(--seal)'];
@@ -108,6 +109,7 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
     <Modal onClose={onClose} kind={q.type === 'event' ? 'event' : undefined}>
       <h2>{q.title}</h2>
       <p className="muted small">의뢰인: {q.client} · {REGION[q.regionId]?.name} · 소요 약 {q.days}일 · 보상 {fmtMoney(q.silver)}</p>
+      {!twist && q.type !== 'event' && q.type !== 'legend' && <p className="small" style={{ marginTop: 8 }}><b>{q.client}</b>: “{clientLine(q.type, seedOf(q.id))}”</p>}
       <p style={{ margin: '10px 0' }}>{twist ? '산적들은 굶주린 농민이었다. 어떻게 하겠는가?' : q.text}</p>
       <p className="small">상대: {realmName(q.enemyStage)} 안팎 · <span style={{ color: DIFF_COLOR[difficultyOf(p.stage, q.enemyStage)] }}>{DIFF_NAMES[difficultyOf(p.stage, q.enemyStage)]}</span></p>
       {!mine ? (

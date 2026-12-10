@@ -1,6 +1,7 @@
 // 시간 흐름: 일·월·년 단위 처리
 import { LEGEND } from '../data/weapons';
 import { REGION, REGIONS } from '../data/world';
+import { OLD_AGE, arrivalLine, realmNarration } from './dialogue';
 import { checkEndings, grantEndings } from './endings';
 import { endEvents, eventQuests, rollEvents } from './events';
 import {
@@ -54,7 +55,7 @@ function dayTravel(s: GameState) {
     p.regionId = t.to;
     p.travel = null;
     const r = REGION[t.to];
-    notify(s, '도착', `${r.name}에 도착했다. ${r.feature}.`, 'info', true);
+    notify(s, '도착', `${r.name}에 도착했다. ${useRng(s, (x) => arrivalLine(t.to, x))}`, 'info', true);
     return;
   }
   // 이동 중 사건: 하루마다 중원 2%, 새외 4%
@@ -164,7 +165,7 @@ function stageUp(s: GameState, realmCross: boolean) {
   else for (const x of keys) p.special[x] = Math.min(300, p.special[x] + 1);
   p.fame = Math.min(10000, p.fame + (realmCross ? p.stage * 8 : 0));
   const sectName = p.sectId ? SECT[p.sectId].name : null;
-  notify(s, realmCross ? '깨달음' : '경지 상승', `${realmName(p.stage, sectName)}에 올랐다.`, 'good', realmCross);
+  notify(s, realmCross ? '깨달음' : '경지 상승', `${realmName(p.stage, sectName)}에 올랐다.${realmCross ? ` ${realmNarration(p.stage)}` : ''}`, 'good', realmCross);
   if (realmCross) chronicle(s, `${p.name}이(가) ${realmName(p.stage, sectName)}의 경지에 올랐다.`, realmIndex(p.stage) >= 5, true);
   if (p.stage === 22 && !s.world.ascendedSpawned) spawnAscended(s);
   if (p.stage === 25) ascend(s);
@@ -204,7 +205,7 @@ function birthday(s: GameState) {
   const a = age(s);
   agePerson(p, a);
   const start = 55 + p.agingShift;
-  if (a === start && !p.peakLock) notify(s, '노년기', `${a}세. 몸이 예전 같지 않다. 해마다 체력·근력·민첩이 줄어든다.`, 'warn', true);
+  if (a === start && !p.peakLock) notify(s, '노년기', `${a}세. ${OLD_AGE[a % OLD_AGE.length]} 해마다 체력·근력·민첩이 줄어든다.`, 'warn', true);
   const life = effectiveLifespan(p);
   if (life !== Infinity && a === life - 1) notify(s, '수명', '남은 날이 1년 남짓이다. 명예의 전당에 기록을 남겨 두는 것이 좋다.', 'warn', true);
   if (life !== Infinity && a >= life) killPlayer(s, '천수를 다하고 눈을 감았다.', false);

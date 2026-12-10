@@ -51,3 +51,20 @@ describe('게임 흐름', () => {
     expect(s.player.expulsions.length + (s.player.membership?.warnings ?? 0)).toBeGreaterThan(0);
   });
 });
+
+describe('초반 난이도', () => {
+  it('갓 입문한 플레이어 vs 삼류 초입 의뢰 상대: 해볼 만하다', async () => {
+    const { winRate } = await import('./combat');
+    const { makeEnemy } = await import('./game');
+    let total = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = newGame(0, { name: 't', origin: 'commoner', seed });
+      s.player.regionId = 'shaanxi';
+      expect(joinSect(s, SECTS.find((x) => x.name === '화산파')!.id)).toBeNull();
+      total += winRate(s.player, makeEnemy(s, 1, null, 'blade'), 200, seed);
+    }
+    console.log('초반 승률', total / 10);
+    expect(total / 10).toBeGreaterThan(0.3);
+    expect(total / 10).toBeLessThan(0.8);
+  });
+});

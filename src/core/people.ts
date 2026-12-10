@@ -85,8 +85,8 @@ export function npcWeapons(r: Rng, f: Fighter, role: Person['role']): { weapon: 
 
 export const zeroSpecial = (): Special => ({ sense: 0, intuition: 0, aura: 0, alert: 0, bone: 0 });
 
-/** 그 단계에 막 오른 수련자의 능력치 비율: 낮은 단계는 수련이 덜 차 있고, 10단계부터 상한의 약 80% */
-export const typicalFill = (stage: number) => Math.min(0.8, 0.12 + 0.07 * stage);
+/** 그 단계에 막 오른 수련자의 능력치 비율: 삼류 초입은 갓 입문한 수준(상한의 약 12%), 10단계부터 상한의 약 80% */
+export const typicalFill = (stage: number) => Math.min(0.8, 0.04 + 0.076 * stage);
 
 /** 경지에 맞는 NPC 능력치 */
 export function npcStats(r: Rng, stage: number, focus: 'outer' | 'inner' = r.chance(0.5) ? 'outer' : 'inner'): Stats {

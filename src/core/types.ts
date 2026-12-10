@@ -81,7 +81,7 @@ export type Talent = 1 | 1.2 | 1.5 | 2;
 
 export interface Person extends Fighter {
   sectId: string | null;
-  role: 'leader' | 'elder' | 'disciple' | 'wanderer' | 'ascended' | 'hidden' | 'origin' | 'guardian';
+  role: 'leader' | 'elder' | 'disciple' | 'wanderer' | 'ascended' | 'hidden' | 'origin' | 'guardian' | 'beast';
   birthMonth: number; // 절대 개월 (세계 시작 = 0)
   lifespan: number; // 수명 (세)
   talent: Talent;

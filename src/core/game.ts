@@ -4,6 +4,7 @@ import { REGION, REGIONS, WINTER_REGIONS, isWaterway } from '../data/world';
 import { Battle, BATTLE_ITEMS, natureConflict, type BattleResult } from './combat';
 import { TAG_ALIGN, TAG_NAMES, canJoin, codeOf, judge } from './discipline';
 import { applyEventChoice, EVENT } from './events';
+import { masterWelcome } from './dialogue';
 import { makePerson, zeroSpecial } from './people';
 import { isRefusal, lethalQuest, TWIST_CHOICES } from './quests';
 import type { Rng } from './rng';
@@ -247,13 +248,19 @@ export function joinSect(s: GameState, sectId: string): string | null {
   if (!p.sectsVisited.includes(sectId)) p.sectsVisited.push(sectId);
   // 입문하면 기본 심법을 받는다
   const mind = artsOfSect(sectId).find((a) => a.grade === 'basic' && a.family === 'mind');
-  if (mind) learnRaw(s, mind.id);
+  if (mind && !p.arts.some((k) => k.artId === mind.id)) learnRaw(s, mind.id);
+  // 첫 기본 공격 무공도 함께 받는다
+  const basicAtk = artsOfSect(sectId).find((a) => a.grade === 'basic' && !['mind', 'movement'].includes(a.family));
+  if (basicAtk && !p.arts.some((k) => k.artId === basicAtk.id)) learnRaw(s, basicAtk.id);
   // 범철 병기 지급
   const kind = FAMILY_WEAPON[sectMainFamily(sectId)];
   if (kind && !p.weapon) p.weapon = { uid: `w${s.world.nextId++}`, kind, grade: 0, fromSectId: sectId };
   const adapt = p.pastSects.length ? 2 : 0;
   if (adapt) busy(s, adapt * DAYS_PER_MONTH, '새 문파 적응');
-  notify(s, '입문', `${sect.name}에 입문했다. ${sect.intro}`, 'good', true);
+  const master = s.world.sects[sectId].leaderId ? s.world.people[s.world.sects[sectId].leaderId!]?.name : null;
+  notify(s, '입문', `${sect.name}에 입문했다. ${sect.intro}
+
+${master ?? '장로'}: ${masterWelcome(sectId, s.world.day + p.name.length)}`, 'good', true);
   chronicle(s, `${p.name}이(가) ${sect.name}에 입문했다.`, false, true);
   return null;
 }
@@ -743,7 +750,7 @@ export function questEnemy(s: GameState, q: Quest): Person {
   let e = q.eventId ? EVENT_PERSON(s, q) : null;
   if (!e && q.legendId) { e = makeEnemy(s, q.enemyStage, null, 'sword', 'guardian'); e.name = `${LEGEND[q.legendId].name}의 수호자`; }
   e ??= makeEnemy(s, q.enemyStage, q.enemySectId, q.enemyFamily);
-  if (q.enemyKind === 'beast') e.name = q.target;
+  if (q.enemyKind === 'beast') { e.name = q.target; e.role = 'beast'; }
   q.enemy = e;
   return e;
 }
