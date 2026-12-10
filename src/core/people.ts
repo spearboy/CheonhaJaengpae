@@ -1,0 +1,131 @@
+// 인물 생성: NPC 무공 생성, NPC 병기, 기본 능력치
+import { FAMILY_WEAPON, type WeaponGrade, type WeaponKind } from '../data/weapons';
+import type { Rng } from './rng';
+import { ART, ARTS, MISC_ARTS, artsOfSect, realmIndex, statCap, tierOf, type Tier } from './rules';
+import type { ArtData, Fighter, KnownArt, Loadout, Person, Special, Stats, Talent, Weapon } from './types';
+
+const SURNAMES = '김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허유남심노하곽성차주우구민진나엄원채천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경사'.split('');
+const GIVEN = ['무진', '태현', '청운', '진명', '소하', '일휘', '백산', '현우', '설화', '무영', '운학', '천호', '자경', '도윤', '하린', '서진', '명월', '철혈', '광야', '초연', '혜원', '정란', '지혁', '태을', '연비', '승천', '유성', '검웅', '송학', '문성', '사혁', '청하', '월영', '은호', '태극', '건우', '석진', '추영', '단목', '휘연', '규원', '강호', '청산', '무열', '혁련', '모란', '영호', '독고', '호연', '설비'];
+export const randomName = (r: Rng) => r.pick(SURNAMES) + r.pick(GIVEN);
+
+/** 경지별 최고 무공 등급 확률 (기획서 'NPC 무공 생성') */
+const TIER_TABLE: [number, [Tier, number][], [number, number]][] = [
+  [1, [['misc', 40], ['basic', 55], ['core', 5]], [20, 70]],
+  [2, [['misc', 10], ['basic', 55], ['core', 30], ['coreUp', 5]], [40, 90]],
+  [4, [['basic', 25], ['core', 50], ['coreUp', 20], ['secret', 5]], [60, 100]],
+  [6, [['core', 45], ['coreUp', 35], ['secret', 20]], [80, 100]],
+  [7, [['core', 20], ['coreUp', 45], ['secret', 35]], [90, 100]],
+  [8, [['coreUp', 30], ['secret', 70]], [100, 100]],
+];
+function tierRow(stage: number) {
+  const r = realmIndex(stage);
+  return TIER_TABLE.find(([max]) => r <= max)!;
+}
+
+const isAttack = (a: ArtData) => a.family !== 'mind' && a.family !== 'movement';
+const tierRank: Record<Tier, number> = { misc: 0, basic: 1, core: 2, coreUp: 3, secret: 4 };
+
+/** 문파에서 그 등급(없으면 가장 가까운 아래 등급) 무공을 고른다 */
+function pickArt(r: Rng, pool: ArtData[], want: Tier, filter: (a: ArtData) => boolean): ArtData | null {
+  for (let t = tierRank[want]; t >= 0; t--) {
+    const c = pool.filter((a) => filter(a) && tierRank[tierOf(a)] === t);
+    if (c.length) return r.pick(c);
+  }
+  // 등급을 맞출 수 없으면 위로
+  const any = pool.filter(filter);
+  return any.length ? r.pick(any) : null;
+}
+
+export function npcArts(r: Rng, stage: number, sectId: string | null, role: Person['role']): { arts: KnownArt[]; loadout: Loadout } {
+  const row = tierRow(stage);
+  let tier: Tier = r.weighted(row[1]);
+  let [mMin, mMax] = row[2];
+  if (role === 'leader') { tier = r.chance(0.4) ? 'secret' : 'coreUp'; mMin = Math.max(mMin, 90); }
+  if (role === 'ascended') { tier = r.chance(0.7) ? 'secret' : 'coreUp'; mMin = mMax = 100; }
+  const pool = sectId ? [...artsOfSect(sectId), ...MISC_ARTS] : MISC_ARTS;
+  const atk = pickArt(r, pool, tier, isAttack) ?? MISC_ARTS[0];
+  const mind = pickArt(r, pool, tier, (a) => a.family === 'mind') ?? MISC_ARTS.find((a) => a.family === 'mind')!;
+  const move = sectId && r.chance(0.5) ? pickArt(r, pool, tier, (a) => a.family === 'movement') : null;
+  const atk2 = r.chance(0.5) ? pickArt(r, pool, 'basic', (a) => isAttack(a) && a.id !== atk.id) : null;
+  const m = () => Math.min(100, r.int(mMin, mMax));
+  const arts: KnownArt[] = [{ artId: atk.id, mastery: m() }, { artId: mind.id, mastery: m() }];
+  if (move) arts.push({ artId: move.id, mastery: m() });
+  if (atk2) arts.push({ artId: atk2.id, mastery: m() });
+  return {
+    arts,
+    loadout: { attack: [atk.id, atk2?.id ?? null], move: move?.id ?? null, mind: mind.id, conds: [{ when: 'hp30', act: 'recover' }] },
+  };
+}
+
+/** NPC 병기 등급 확률 (기획서 'NPC 병기') */
+const WEAPON_TABLE: [number, [WeaponGrade, number][]][] = [
+  [1, [[0, 80], [1, 20]]],
+  [2, [[0, 40], [1, 50], [2, 10]]],
+  [4, [[1, 40], [2, 50], [3, 10]]],
+  [6, [[2, 50], [3, 50]]],
+  [8, [[2, 25], [3, 75]]],
+];
+let uidSeq = 0;
+export const newUid = (r: Rng) => `w${Date.now().toString(36)}${(uidSeq++).toString(36)}${r.int(0, 1e6).toString(36)}`;
+
+export function npcWeapons(r: Rng, f: Fighter, role: Person['role']): { weapon: Weapon | null; shield: Weapon | null } {
+  const atk = f.loadout.attack[0] ? ART[f.loadout.attack[0]] : null;
+  const kind = atk ? FAMILY_WEAPON[atk.family] : undefined;
+  if (!kind) return { weapon: null, shield: null };
+  const rIdx = realmIndex(f.stage);
+  let grade = r.weighted(WEAPON_TABLE.find(([max]) => rIdx <= max)![1]);
+  if (role === 'leader' || role === 'ascended' || role === 'guardian') grade = 3;
+  const alt: Partial<Record<WeaponKind, WeaponKind[]>> = { sword: ['sword', 'sword', 'dualsword', 'greatsword'], blade: ['blade', 'blade', 'glaive'], spear: ['spear', 'staff', 'whip'], gauntlet: ['gauntlet', 'tonfa'] };
+  const k = alt[kind] ? r.pick(alt[kind]!) : kind;
+  const weapon: Weapon = { uid: newUid(r), kind: k, grade };
+  const oneHand = ['sword', 'blade', 'spear', 'dagger', 'fan', 'whip'].includes(k);
+  const shield: Weapon | null = oneHand && r.chance(0.25) ? { uid: newUid(r), kind: 'shield', grade } : null;
+  return { weapon, shield };
+}
+
+export const zeroSpecial = (): Special => ({ sense: 0, intuition: 0, aura: 0, alert: 0, bone: 0 });
+
+/** 그 단계에 막 오른 수련자의 능력치 비율: 낮은 단계는 수련이 덜 차 있고, 10단계부터 상한의 약 80% */
+export const typicalFill = (stage: number) => Math.min(0.8, 0.12 + 0.07 * stage);
+
+/** 경지에 맞는 NPC 능력치 */
+export function npcStats(r: Rng, stage: number, focus: 'outer' | 'inner' = r.chance(0.5) ? 'outer' : 'inner'): Stats {
+  const cap = statCap(stage) * (typicalFill(stage) / 0.75);
+  const v = (lo: number, hi: number) => Math.round(Math.min(statCap(stage), cap * r.range(lo, hi)));
+  return focus === 'outer'
+    ? { con: v(0.65, 0.85), str: v(0.65, 0.85), agi: v(0.6, 0.8), int: v(0.45, 0.7), qi: v(0.55, 0.75), luck: r.int(5, 20) }
+    : { con: v(0.6, 0.75), str: v(0.55, 0.75), agi: v(0.6, 0.8), int: v(0.6, 0.8), qi: v(0.7, 0.9), luck: r.int(5, 20) };
+}
+
+export function npcSpecial(r: Rng, stage: number, age: number): Special {
+  const base = realmIndex(stage) * 12;
+  const vet = age >= 50 ? Math.min(80, (age - 49) * 4) : 0;
+  const v = () => Math.min(300, Math.max(0, Math.round(base * r.range(0.5, 1.3) + vet)));
+  return { sense: v(), intuition: v(), aura: v(), alert: v(), bone: v() };
+}
+
+export function makePerson(
+  r: Rng, id: string, opts: { stage: number; sectId: string | null; role: Person['role']; age: number; month: number; name?: string; alignment?: number },
+): Person {
+  const { arts, loadout } = npcArts(r, opts.stage, opts.sectId, opts.role);
+  const talent: Talent = r.weighted([[1, 60], [1.2, 28], [1.5, 10], [2, 2]] as const);
+  const p: Person = {
+    id, name: opts.name ?? randomName(r), stage: opts.stage, stats: npcStats(r, opts.stage), special: npcSpecial(r, opts.stage, opts.age),
+    arts, loadout, weapon: null, shield: null, sectId: opts.sectId, role: opts.role,
+    birthMonth: opts.month - (opts.age - 15) * 12 - r.int(0, 11), lifespan: r.int(60, 80), talent,
+    alignment: opts.alignment ?? 0, fame: 0, alive: true, wins: 0, losses: 0, agingShift: 0,
+  };
+  Object.assign(p, npcWeapons(r, p, opts.role));
+  if (opts.role === 'ascended') p.peakLock = 54;
+  return p;
+}
+
+/** 경지별 그럴듯한 나이 */
+export function ageForStage(r: Rng, stage: number) {
+  const ri = realmIndex(stage);
+  const base = [18, 24, 30, 38, 46, 55, 65, 80, 90][ri];
+  return Math.max(16, Math.round(base + r.range(-6, 12)));
+}
+
+export const ATTACK_FILTER = isAttack;
+export { ARTS };

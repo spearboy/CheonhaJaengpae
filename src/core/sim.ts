@@ -1,0 +1,339 @@
+// 시간 흐름: 일·월·년 단위 처리
+import { LEGEND } from '../data/weapons';
+import { REGION, REGIONS } from '../data/world';
+import { checkEndings, grantEndings } from './endings';
+import { endEvents, eventQuests, rollEvents } from './events';
+import {
+  PLAYER_ID, age, becomeLeader, fight, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
+} from './game';
+import { makePerson } from './people';
+import { makeBoard, makeMission } from './quests';
+import {
+  ART, BODY, DAYS_PER_MONTH, MASTERY_MONTHS, SECT, SECTS, STAGE_MONTHS, agingCoef, ageOf, effectiveLifespan, enlightenChance, masteryCap, masteryFactor,
+  monthOf, realmIndex, realmName, statCap, tierOf,
+} from './rules';
+import { chronicle, curMonth, notify, useRng } from './state';
+import type { GameState, Person, Player, Quest } from './types';
+import { populateSect } from './worldgen';
+
+/** 실시간 → 게임 시간. 1배에서 현실 10분 = 게임 1개월 → 게임 하루 20초 */
+export const REAL_SECONDS_PER_DAY = 20;
+
+export function advance(s: GameState, days: number) {
+  for (let i = 0; i < days; i++) {
+    if (s.settings.paused) return;
+    stepDay(s);
+  }
+}
+
+/** 시간 건너뛰기(폐관수련 등): 사건이 생기면 멈춘다 */
+export function skipDays(s: GameState, days: number) {
+  const wasPaused = s.settings.paused;
+  s.settings.paused = false;
+  for (let i = 0; i < days && !s.settings.paused; i++) stepDay(s);
+  if (!s.settings.paused) s.settings.paused = wasPaused;
+}
+
+export function stepDay(s: GameState) {
+  const before = monthOf(s.world.day);
+  s.world.day++;
+  dayTravel(s);
+  dayQuests(s);
+  if (monthOf(s.world.day) !== before) {
+    stepMonth(s);
+    if (monthOf(s.world.day) % 12 === 0) stepYear(s);
+  }
+}
+
+// ───────── 일 ─────────
+function dayTravel(s: GameState) {
+  const p = s.player;
+  const t = p.travel;
+  if (!t || !p.alive) return;
+  if (s.world.day >= t.arriveDay) {
+    p.regionId = t.to;
+    p.travel = null;
+    const r = REGION[t.to];
+    notify(s, '도착', `${r.name}에 도착했다. ${r.feature}.`, 'info', true);
+    return;
+  }
+  // 이동 중 사건: 하루마다 중원 2%, 새외 4%
+  const progress = (s.world.day - t.fromDay) / Math.max(1, t.arriveDay - t.fromDay);
+  const cur = t.path[Math.min(t.path.length - 1, Math.floor(progress * t.path.length))];
+  const chance = REGION[cur].outland ? 0.04 : 0.02;
+  if (!useRng(s, (r) => r.chance(chance))) return;
+  const luckShare = Math.min(0.4, 0.1 + p.stats.luck / 200);
+  if (useRng(s, (r) => r.chance(luckShare))) {
+    notify(s, '이동 중 기연', fortune(s), 'good', true);
+    return;
+  }
+  if (isInjured(s)) return;
+  const beast = useRng(s, (r) => r.chance(0.4));
+  const enemy = makeEnemy(s, Math.max(1, p.stage + useRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade');
+  enemy.name = beast ? useRng(s, (r) => r.pick(['굶주린 이리', '흑곰', '호랑이', '독사 떼'])) : `${enemy.name}(산적)`;
+  const out = fight(s, enemy);
+  s.lastBattle = { out, title: '이동 중 습격' };
+  if (out.won) { p.silver += Math.round(5 * Math.pow(1.15, enemy.stage)); if (!beast) p.tagTotals.kill_evil = (p.tagTotals.kill_evil ?? 0) + 1; }
+  notify(s, '이동 중 습격', `${REGION[cur].name}을(를) 지나다 ${enemy.name}을(를) 만났다. ${out.text}`, out.won ? 'info' : 'bad', true);
+}
+
+function dayQuests(s: GameState) {
+  const p = s.player;
+  const expired = p.activeQuests.filter((q) => q.deadline <= s.world.day);
+  for (const q of expired) {
+    p.activeQuests = p.activeQuests.filter((x) => x !== q);
+    const rumor = q.type === 'escort' ? `${q.client}의 수레가 도적에게 털렸다는 소문이 돈다.` : q.type === 'relief' ? `${q.target}으로 많은 사람이 죽었다는 소문이 돈다.` : `${q.title} 의뢰는 다른 이가 해결했다는 소문이 돈다.`;
+    notify(s, '기한 만료', `${q.title}의 기한이 지났다. ${rumor}`, 'warn');
+    if (q.type === 'mission' && p.membership) { p.membership.missionRefused++; p.membership.sectFame = Math.max(0, p.membership.sectFame - 20); }
+  }
+}
+
+// ───────── 월 ─────────
+function stepMonth(s: GameState) {
+  const p = s.player;
+  const m = curMonth(s);
+  if (p.alive && !p.retired) {
+    const factor = p.seclusion ? 1.2 : p.travel || s.world.day < p.busyUntilDay ? 0.35 : 1;
+    if (!isInjured(s)) trainMonth(s, factor);
+    else if (p.injuryUntil === m) notify(s, '회복', '부상에서 회복했다.', 'good');
+    if (p.seclusion && m >= p.seclusion.untilMonth) { p.seclusion = null; notify(s, '출관', '폐관수련을 마치고 세상으로 나왔다.', 'good', true); }
+    if ((m - p.birthMonth) % 12 === 0) birthday(s);
+    if (p.membership && m >= p.membership.missionMonth) {
+      p.membership.missionMonth = m + 3;
+      const q = useRng(s, (r) => makeMission(s.world, r, p));
+      if (p.activeQuests.length < 6) { p.activeQuests.push(q); notify(s, '문파 임무', q.text, 'info'); }
+    }
+    if (p.membership?.warnings === 2 && m - p.membership.joinedMonth > 0 && m % 6 === 0) p.membership.warnings = 1; // 근신은 반년 뒤 풀린다
+    legendQuest(s);
+    tournament(s);
+    grantEndings(s, checkEndings(s));
+  }
+  useRng(s, (r) => endEvents(s, r));
+  // 오래된 의뢰판은 다음에 볼 때 새로 만든다
+}
+
+
+export function trainMonth(s: GameState, factor: number) {
+  const p = s.player;
+  const mind = p.loadout.mind ? p.arts.find((a) => a.artId === p.loadout.mind) : null;
+  const mindArt = mind ? ART[mind.artId] : null;
+  let mindMult = mindArt ? mindArt.power * masteryFactor(mind!.mastery, true) : 0.6;
+  if (p.constitution === 'nine_yin') mindMult *= 1.3;
+  const realm = realmIndex(p.stage);
+  if (p.stage < 27) {
+    p.enlightenProgress += (factor * p.talent * mindMult) / STAGE_MONTHS[realm];
+    if (p.enlightenProgress >= 1) {
+      const crossing = p.stage % 3 === 0; // 다음 단계가 새 경지의 초입
+      if (!crossing) stageUp(s, false);
+      else {
+        if (!p.breakthroughReady) { p.breakthroughReady = true; notify(s, '벽', `${realmName(p.stage + 1)}의 문턱에 닿았다. 깨달음이 오면 경지가 오른다.`, 'info'); }
+        if (useRng(s, (r) => r.chance(enlightenChance(p.stats.int, p.stage)))) stageUp(s, true);
+        else p.enlightenProgress = Math.min(p.enlightenProgress, 1.5);
+      }
+    }
+  }
+  // 능력치: 집중 수련한 능력치가 빨리 오른다. 경지 상한까지
+  const cap = statCap(p.stage);
+  const focus: Record<Player['trainingFocus'], (keyof Player['stats'])[]> = { body: ['con', 'str'], inner: ['qi', 'int'], agility: ['agi'], mastery: [], study: ['int'] };
+  for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) {
+    const rate = (focus[p.trainingFocus].includes(k) ? 0.07 : 0.025) * factor;
+    const target = cap * 0.95;
+    if (p.stats[k] < target) p.stats[k] = Math.min(cap, p.stats[k] + Math.max(0.3, (target - p.stats[k]) * rate));
+  }
+  // 숙련도: 지식 100 기준으로 기본 2년, 핵심 4년, 핵심 상위 5년, 비전 7년이면 극성
+  const speed = (0.5 + p.stats.int / 200) * factor;
+  const equipped = new Set([p.loadout.attack[0], p.loadout.attack[1], p.loadout.mind, p.loadout.move]);
+  for (const k of p.arts) {
+    const a = ART[k.artId];
+    if (!a) continue;
+    const target = k.artId === p.masteryTarget;
+    const mult = target ? (p.trainingFocus === 'mastery' ? 1.6 : 1) : equipped.has(k.artId) ? 0.5 : 0.15;
+    k.mastery = Math.min(masteryCap(a, p.stage), k.mastery + (100 / MASTERY_MONTHS[tierOf(a)]) * speed * mult);
+  }
+  if (p.membership && factor >= 1 && p.membership.warnings < 2) p.membership.sectFame = Math.min(1000, p.membership.sectFame + 2);
+}
+
+function stageUp(s: GameState, realmCross: boolean) {
+  const p = s.player;
+  p.stage++;
+  p.enlightenProgress = 0;
+  p.breakthroughReady = false;
+  const gain = realmCross ? useRng(s, (r) => r.int(10, 20)) : 2;
+  const keys = ['sense', 'intuition', 'aura', 'alert', 'bone'] as const;
+  if (realmCross) { const k = useRng(s, (r) => r.pick(keys)); p.special[k] = Math.min(300, p.special[k] + gain); for (const x of keys) p.special[x] = Math.min(300, p.special[x] + 3); }
+  else for (const x of keys) p.special[x] = Math.min(300, p.special[x] + 1);
+  p.fame = Math.min(10000, p.fame + (realmCross ? p.stage * 8 : 0));
+  const sectName = p.sectId ? SECT[p.sectId].name : null;
+  notify(s, realmCross ? '깨달음' : '경지 상승', `${realmName(p.stage, sectName)}에 올랐다.`, 'good', realmCross);
+  if (realmCross) chronicle(s, `${p.name}이(가) ${realmName(p.stage, sectName)}의 경지에 올랐다.`, realmIndex(p.stage) >= 5, true);
+  if (p.stage === 22 && !s.world.ascendedSpawned) spawnAscended(s);
+  if (p.stage === 25) ascend(s);
+}
+
+/** 플레이어가 생사경에 오르면 소속 문파를 뺀 5~10개 문파에 등선 경지 인물이 생긴다 */
+function spawnAscended(s: GameState) {
+  s.world.ascendedSpawned = true;
+  const p = s.player;
+  const exclude = p.membership?.sectId ?? p.pastSects[p.pastSects.length - 1] ?? null;
+  const pool = SECTS.filter((x) => x.id !== exclude && !s.world.sects[x.id].destroyed);
+  const n = Math.min(pool.length, useRng(s, (r) => r.int(5, 10)));
+  const chosen = useRng(s, (r) => r.shuffle([...pool]).slice(0, n));
+  for (const sect of chosen) {
+    const id = `n${s.world.nextId++}`;
+    const person = useRng(s, (r) => makePerson(r, id, { stage: r.int(25, 27), sectId: sect.id, role: 'ascended', age: r.int(90, 160), month: curMonth(s), alignment: 0 }));
+    person.fame = 9000;
+    s.world.people[id] = person;
+  }
+  notify(s, '등선 인물 출현', `천지의 기운이 요동친다. ${chosen.map((x) => x.name).join(', ')}에 등선의 경지에 이른 노괴들이 모습을 드러냈다.`, 'event', true);
+  chronicle(s, `등선 경지의 고수들이 ${chosen.length}개 문파에 나타났다.`, true);
+  refreshTop10(s);
+}
+
+/** 등선: 몸의 나이가 가장 강한 나이에서 멈추고, 깎였던 몸 능력치가 전성기 값으로 돌아온다 */
+function ascend(s: GameState) {
+  const p = s.player;
+  const a = age(s);
+  p.peakLock = Math.min(a, 54 + p.agingShift);
+  if (p.peakBody) { p.stats.con = Math.max(p.stats.con, p.peakBody[0]); p.stats.str = Math.max(p.stats.str, p.peakBody[1]); p.stats.agi = Math.max(p.stats.agi, p.peakBody[2]); }
+  grantTitle(s, '등선자');
+  notify(s, '등선', '육신의 시간이 멈췄다. 더는 늙지 않는다.', 'good', true);
+}
+
+function birthday(s: GameState) {
+  const p = s.player;
+  const a = age(s);
+  agePerson(p, a);
+  const start = 55 + p.agingShift;
+  if (a === start && !p.peakLock) notify(s, '노년기', `${a}세. 몸이 예전 같지 않다. 해마다 체력·근력·민첩이 줄어든다.`, 'warn', true);
+  const life = effectiveLifespan(p);
+  if (life !== Infinity && a === life - 1) notify(s, '수명', '남은 날이 1년 남짓이다. 명예의 전당에 기록을 남겨 두는 것이 좋다.', 'warn', true);
+  if (life !== Infinity && a >= life) killPlayer(s, '천수를 다하고 눈을 감았다.', false);
+}
+
+/** 노화와 노련함 */
+export function agePerson(p: Person, a: number) {
+  const start = 55 + p.agingShift;
+  if (a >= 50 && a <= 69) for (const k of ['sense', 'intuition', 'aura', 'alert', 'bone'] as const) p.special[k] = Math.min(300, p.special[k] + 4);
+  if (p.peakLock || p.role === 'ascended' || a < start) return;
+  if (!p.peakBody) p.peakBody = [p.stats.con, p.stats.str, p.stats.agi];
+  const rate = (0.01 + 0.001 * (a - start)) * agingCoef(p.stage);
+  for (const k of BODY) p.stats[k] = p.stats[k] * (1 - rate);
+}
+
+// ───────── 년 ─────────
+function stepYear(s: GameState) {
+  const w = s.world;
+  const m = curMonth(s);
+  w.tension = Math.min(100, w.tension + 2);
+  w.wanderingRegion = useRng(s, (r) => r.pick(REGIONS).id);
+  for (const p of Object.values(w.people)) {
+    if (!p.alive) continue;
+    const a = ageOf(p, m);
+    agePerson(p, a);
+    if (a >= effectiveLifespan(p)) {
+      p.alive = false; p.deathMonth = m;
+      if (p.role === 'leader' || w.top10.includes(p.id)) chronicle(s, `${p.sectId ? SECT[p.sectId].name + '의 ' : ''}${p.name}이(가) ${a}세로 세상을 떠났다.`, p.role === 'leader');
+      continue;
+    }
+    // NPC 성장: 젊을수록, 재능이 있을수록
+    if (p.stage < 24 && a < 65 && p.role !== 'ascended' && useRng(s, (r) => r.chance(Math.min(0.9, (12 * p.talent) / STAGE_MONTHS[realmIndex(p.stage)] * 0.6)))) {
+      p.stage++;
+      const cap = statCap(p.stage);
+      for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) p.stats[k] = Math.min(cap, p.stats[k] * 1.02);
+      for (const k of p.arts) k.mastery = Math.min(100, k.mastery + 5);
+    }
+  }
+  succession(s);
+  refreshTop10(s);
+  useRng(s, (r) => rollEvents(s, r));
+}
+
+function succession(s: GameState) {
+  const w = s.world;
+  for (const sect of SECTS) {
+    const st = w.sects[sect.id];
+    if (st.destroyed) continue;
+    const members = Object.values(w.people).filter((x) => x.alive && x.sectId === sect.id);
+    const leaderAlive = st.leaderId === PLAYER_ID || (st.leaderId && w.people[st.leaderId]?.alive);
+    if (!leaderAlive) {
+      const p = s.player;
+      const best = members.filter((x) => x.role === 'elder').sort((a, b) => b.stage - a.stage)[0];
+      if (p.membership?.sectId === sect.id && p.alive && p.membership.rank >= 2 && (!best || p.stage >= best.stage)) {
+        becomeLeader(s);
+      } else if (best) {
+        best.role = 'leader'; st.leaderId = best.id;
+        chronicle(s, `${sect.name}의 새 장문인으로 ${best.name}이(가) 올랐다.`);
+        if (p.membership?.sectId === sect.id) notify(s, '장문인 교체', `${sect.name}의 새 장문인으로 ${best.name}이(가) 올랐다.`, 'event');
+      } else st.leaderId = null;
+      st.fame = Math.max(0, st.fame - 100);
+    }
+    // 세대교체: 인원이 줄면 새 제자를 받는다
+    if (members.length < 5) {
+      useRng(s, (r) => {
+        const id = `n${w.nextId++}`;
+        const np = makePerson(r, id, { stage: r.int(3, 9), sectId: sect.id, role: 'disciple', age: r.int(18, 28), month: curMonth(s) });
+        w.people[id] = np;
+      });
+      if (members.length === 0) useRng(s, (r) => populateSect(w, r, sect, curMonth(s)));
+    }
+    st.fame = Math.min(1000, st.fame + 10);
+  }
+}
+
+// ───────── 전설 병기 시련, 무림대회 ─────────
+function legendQuest(s: GameState) {
+  const p = s.player;
+  for (const [id, n] of Object.entries(p.legendClues)) {
+    if (n < 3 || s.world.legendOwner[id] || p.activeQuests.some((q) => q.legendId === id)) continue;
+    const l = LEGEND[id];
+    if (l.id === 'yellowdragon' && p.legendsSeen.filter((x) => LEGEND[x]?.fourSymbol).length < 2) continue;
+    const q: Quest = {
+      id: `q${s.world.nextId++}`, type: 'legend', title: `전설: ${l.name}`, text: `단서 세 개가 한 장소를 가리킨다. ${l.howTo}`, regionId: p.regionId, client: '전설', target: l.name,
+      enemyStage: Math.max(p.stage, l.reqStage + 1), enemyFamily: 'sword', enemySectId: null, enemyKind: 'beast', deadline: s.world.day + 10 * 12 * DAYS_PER_MONTH,
+      silver: 0, fame: 500, days: 30, legendId: id,
+      choices: [{ text: '시련에 도전한다 (수호자와 싸운다)', tags: {}, align: 0, fight: true, reward: 1 }, { text: '아직 때가 아니다', tags: {}, align: 0, reward: 0 }],
+    };
+    p.activeQuests.push(q);
+    notify(s, '전설의 장소', `${l.name}이(가) 잠든 곳을 알아냈다. 의뢰 목록에서 시련에 도전할 수 있다.`, 'event', true);
+  }
+}
+
+function tournament(s: GameState) {
+  const m = curMonth(s);
+  if (m % 60 !== 4) return; // 5년마다 5월
+  const p = s.player;
+  const q: Quest = {
+    id: `q${s.world.nextId++}`, type: 'event', title: '무림대회', text: '5년에 한 번 열리는 무림대회가 하남에서 열린다. 세 번을 연달아 이기면 우승이다.', regionId: 'henan', client: '무림맹', target: '무림대회',
+    enemyStage: p.stage, enemyFamily: 'sword', enemySectId: null, enemyKind: 'evil', deadline: s.world.day + DAYS_PER_MONTH, silver: 300, fame: 500, days: 20, eventId: 'tournament',
+    choices: [{ text: '대회에 나간다 (비무 3연전)', tags: { duel: 3 }, align: 0, fight: true, reward: 1 }, { text: '이번엔 나가지 않는다', tags: {}, align: 0, reward: 0 }],
+  };
+  p.activeQuests.push(q);
+  notify(s, '무림대회', '5년 만의 무림대회가 열린다. 한 달 안에 하남으로 가면 참가할 수 있다.', 'event', true);
+  chronicle(s, '무림대회가 열렸다.');
+}
+
+/** 지역 의뢰판 (매달 갱신) + 진행 중인 강호 대사 */
+export function boardOf(s: GameState, regionId: string): Quest[] {
+  const m = curMonth(s);
+  const b = s.world.boards[regionId];
+  if (!b || b.month !== m) s.world.boards[regionId] = { month: m, quests: useRng(s, (r) => makeBoard(s.world, r, s.player, regionId)) };
+  return s.world.boards[regionId].quests;
+}
+export function eventBoard(s: GameState): Quest[] {
+  const key = `__events_${curMonth(s)}`;
+  const b = s.world.boards[key];
+  if (b) return b.quests.filter((q) => s.world.events.some((e) => e.uid === q.eventId && !e.joined));
+  for (const k of Object.keys(s.world.boards)) if (k.startsWith('__events_')) delete s.world.boards[k];
+  const quests = useRng(s, (r) => eventQuests(s, r));
+  s.world.boards[key] = { month: curMonth(s), quests };
+  return quests;
+}
+
+export function startSeclusion(s: GameState, months: number): string | null {
+  const p = s.player;
+  if (p.travel || s.world.day < p.busyUntilDay) return '지금은 할 수 없다';
+  p.seclusion = { untilMonth: curMonth(s) + months };
+  notify(s, '폐관', `${months}개월 동안 폐관수련에 들어간다. 세상의 큰일이 생기면 알린다.`, 'info');
+  return null;
+}
+export { makeEnemy };

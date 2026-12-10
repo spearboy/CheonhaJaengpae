@@ -95,6 +95,7 @@ export interface Person extends Fighter {
   injuryUntil?: number; // 절대 개월
   agingShift: number; // 노화 시작 나이 보정
   peakLock?: number; // 등선 시 멈춘 나이
+  peakBody?: [number, number, number]; // 노화 직전 몸 능력치
 }
 
 export type Tag =
@@ -120,7 +121,7 @@ export interface Membership {
   warnings: number; // 경고 단계 (0 없음, 1 경고, 2 근신)
   missionMonth: number; // 다음 문파 임무가 내려오는 달
   missionRefused: number;
-  rank: number; // 0 제자, 1 핵심 제자, 2 장로급
+  rank: number; // 0 제자, 1 핵심 제자, 2 장로급, 3 장문인
 }
 
 export interface QuestChoice {
@@ -155,6 +156,7 @@ export interface Quest {
   choices: QuestChoice[];
   eventId?: string;
   legendId?: string;
+  enemy?: Person; // 정해진 상대 (수동 전투용)
 }
 
 export interface ActiveEvent {
@@ -263,6 +265,10 @@ export interface Player extends Person {
   combatsWon: number;
   sectsVisited: string[];
   ngPlus: number; // 회차
+  beatStrongest: string[]; // 최강자를 이긴 문파 id
+  secretFound: string[]; // 기연으로 찾은 숨은 세력 id
+  hallId?: string; // 명예의 전당에 등록된 기록 id
+  sequelOf?: string; // 후속 세계라면 원본 전당 기록 id
 }
 
 export interface Notice {
@@ -282,4 +288,5 @@ export interface GameState {
   log: { month: number; text: string }[];
   settings: { speed: number; paused: boolean };
   playMs: number;
+  lastBattle?: { title: string; out: import('./game').FightOutcome } | null;
 }

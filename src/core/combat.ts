@@ -1,11 +1,12 @@
 // 기획서 '세부 결정 사항 > 전투 계산', '병기' 탭
 import { GRADE_MULT, LEGEND, WEAPON_TYPES, type Legend } from '../data/weapons';
 import { Rng } from './rng';
-import { ART, MIND_LIFE, masteryFactor, tierOf } from './rules';
+import { moveStats, movesOf, type MoveInfo } from './moves';
+import { ART, MIND_LIFE, masteryFactor, statCap, tierOf } from './rules';
 import type { ArtData, Condition, Fighter, KnownArt, Nature } from './types';
 
-/** 피해 배율. 한 단계 위 33%, 한 경지 위 10%, 두 경지 위 1% 미만이 나오도록 combat.test.ts로 맞춤 */
-export const DMG_SCALE = 1.4;
+/** 피해 배율. 한 단계 위 33%, 한 경지 위 10%, 두 경지 위 1% 미만이 나오도록 combat.test.ts로 맞춤 (빗나감이 있어 전투는 양쪽 합계 약 20수) */
+export const DMG_SCALE = 0.55;
 const CONFLICTS: [Nature, Nature][] = [['yin', 'yang'], ['righteous', 'demonic'], ['buddhist', 'demonic']];
 export const natureConflict = (a: Nature[], b: Nature[]) => CONFLICTS.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)));
 
@@ -19,7 +20,9 @@ export interface Derived {
   critDmg: number; // %
   evade: number; // %
   dmgTaken: number; // 병기·방패로 받는 피해 감소
-  arts: { art: ArtData; atk: number }[]; // 공격 슬롯 1, 2
+  arts: { art: ArtData; atk: number; mastery: number }[]; // 공격 슬롯 1, 2
+  mind: { art: ArtData; mastery: number } | null;
+  move: { art: ArtData; mastery: number } | null;
   legend: Legend | null; // 봉인되지 않은 전설
   realmIgnore: boolean;
 }
@@ -64,7 +67,7 @@ export function derive(f: Fighter, foe?: Fighter): Derived {
     }
     const fits = wt && (wt.fits.includes(art.family) || (legend?.effect.type === 'ruyi' && ['sword', 'blade', 'spear'].includes(art.family)));
     if (f.weapon && wt && fits) atk *= wt.atk * GRADE_MULT[gradeOf(f.weapon)];
-    return { art, atk };
+    return { art, atk, mastery: k.mastery };
   });
 
   const fitsPrimary = !!(wt && f.weapon && (wt.fits.includes(arts[0].art.family) || legend?.effect.type === 'ruyi'));
@@ -102,6 +105,7 @@ export function derive(f: Fighter, foe?: Fighter): Derived {
     hp, speed: Math.max(1, speed), dr,
     crit: Math.min(60, Math.max(5, crit)), critDmg: Math.min(300, Math.max(120, critDmg)), evade: Math.min(40, Math.max(0, evade)),
     dmgTaken: Math.min(0.3, dmgTaken), arts, legend, realmIgnore: legend?.effect.type === 'ignoreRealm',
+    mind: mind ? { art: mind.art, mastery: mind.k.mastery } : null, move: move ? { art: move.art, mastery: move.k.mastery } : null,
   };
 }
 
@@ -112,6 +116,8 @@ export interface BattleEvent {
   crit?: boolean;
   miss?: boolean;
   note?: string;
+  move?: string; // 초식 이름
+  tier?: 'move' | 'finisher' | 'ultimate' | 'mind' | 'step' | 'item' | 'stance';
   hp: [number, number];
 }
 
@@ -121,53 +127,169 @@ export interface BattleResult {
   maxHp: [number, number];
   hpLeft: [number, number];
   turns: number;
+  itemsUsed: Record<string, number>; // 0번(플레이어)이 쓴 아이템
 }
+
+/** 전투에서 쓰는 아이템 */
+export const BATTLE_ITEMS: Record<string, { name: string; desc: string }> = {
+  salve: { name: '금창약', desc: '생명력 25% 회복' },
+  qipill: { name: '선단', desc: '생명력 15% 회복, 다음 두 번의 피해 25% 감소' },
+  dart: { name: '비표', desc: '민첩으로 던지는 암기. 명중 90%' },
+  poison: { name: '독분', desc: '상대가 행동할 때마다 생명력 6% 피해 (3회). 독 사용으로 기록된다' },
+};
+
+export type Action =
+  | { type: 'attack'; slot: 0 | 1; move: MoveInfo }
+  | { type: 'item'; id: string }
+  | { type: 'evade' }
+  | { type: 'defend' }
+  | { type: 'recover' }; // 운기조식 (자동 전투 조건 명령)
 
 interface Side {
   f: Fighter;
   d: Derived;
   hp: number;
   gauge: number;
-  guard: boolean;
   recovers: number;
   burn: number;
+  poison: number;
   conds: Condition[];
   fired: Set<number>;
+  moveIdx: number[];
+  ultUsed: boolean[];
+  cooldown: Record<string, number>; // 절초 재사용 대기 (내 차례 수)
+  mindUlt: boolean;
+  stepUlt: boolean;
+  shieldHits: number;
+  sureEvade: boolean;
+  stance: 'evade' | 'defend' | null;
+  items: Record<string, number>;
 }
 
-/** 자동 전투. a가 0번, b가 1번 */
-export function battle(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number } = {}): BattleResult {
-  const mk = (f: Fighter, foe: Fighter): Side => {
-    const d = derive(f, foe);
-    return { f, d, hp: d.hp, gauge: rng.range(0, 500), guard: false, recovers: 0, burn: 0, conds: f.loadout.conds.slice(0, 3), fired: new Set() };
-  };
-  const S: [Side, Side] = [mk(a, b), mk(b, a)];
-  const maxHp: [number, number] = [S[0].d.hp, S[1].d.hp];
-  const events: BattleEvent[] = [];
-  const log = opts.log !== false;
-  const maxActions = opts.maxActions ?? 300;
-  let actions = 0;
+/** 한 수씩 진행되는 전투. 자동 전투는 battle(), 수동 전투는 화면이 next()/act()를 직접 부른다 */
+export class Battle {
+  S: [Side, Side];
+  events: BattleEvent[] = [];
+  actions = 0;
+  maxHp: [number, number];
+  itemsUsed: Record<string, number> = {};
+  private rng: Rng;
+  private log: boolean;
+  maxActions: number;
 
-  const realmMult = (me: Side, foe: Side) => {
+  constructor(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number; items?: Record<string, number> } = {}) {
+    this.rng = rng;
+    this.log = opts.log !== false;
+    this.maxActions = opts.maxActions ?? 300;
+    const mk = (f: Fighter, foe: Fighter, items: Record<string, number>): Side => {
+      const d = derive(f, foe);
+      return {
+        f, d, hp: d.hp, gauge: rng.range(0, 500), recovers: 0, burn: 0, poison: 0, conds: f.loadout.conds.slice(0, 3), fired: new Set(),
+        moveIdx: [0, 0], ultUsed: [false, false], cooldown: {}, mindUlt: false, stepUlt: false, shieldHits: 0, sureEvade: false, stance: null, items,
+      };
+    };
+    this.S = [mk(a, b, { ...(opts.items ?? {}) }), mk(b, a, {})];
+    this.maxHp = [this.S[0].d.hp, this.S[1].d.hp];
+  }
+
+  get done() { return this.S[0].hp <= 0 || this.S[1].hp <= 0 || this.actions >= this.maxActions; }
+
+  get winner(): 0 | 1 {
+    const S = this.S;
+    if (S[0].hp <= 0 && S[1].hp <= 0) return S[0].hp >= S[1].hp ? 0 : 1;
+    if (S[1].hp <= 0) return 0;
+    if (S[0].hp <= 0) return 1;
+    return S[0].hp / this.maxHp[0] >= S[1].hp / this.maxHp[1] ? 0 : 1;
+  }
+
+  result(): BattleResult {
+    return { winner: this.winner, events: this.events, maxHp: this.maxHp, hpLeft: [Math.max(0, this.S[0].hp), Math.max(0, this.S[1].hp)], turns: this.actions, itemsUsed: this.itemsUsed };
+  }
+
+  private push(e: Omit<BattleEvent, 'hp'>) {
+    if (this.log) this.events.push({ ...e, hp: [Math.max(0, this.S[0].hp), Math.max(0, this.S[1].hp)] });
+  }
+
+  /** 다음에 움직일 쪽을 정한다 (행동 게이지). 화상·독 피해와 위기 시 심법·경공 비기도 여기서 처리 */
+  next(): 0 | 1 | null {
+    if (this.done) return null;
+    const S = this.S, rng = this.rng;
+    const need = S.map((s) => (1000 - s.gauge) / s.d.speed);
+    const i = (need[0] === need[1] ? (rng.chance(0.5) ? 0 : 1) : need[0] < need[1] ? 0 : 1) as 0 | 1;
+    const t = Math.max(0, need[i]);
+    S.forEach((s) => (s.gauge += s.d.speed * t * rng.range(0.9, 1.1)));
+    S[i].gauge = 0;
+    this.actions++;
+    const me = S[i], foe = S[(1 - i) as 0 | 1];
+    me.stance = null;
+    for (const k of Object.keys(me.cooldown)) if (me.cooldown[k] > 0) me.cooldown[k]--;
+    if (me.burn > 0) {
+      const dmg = Math.round(foe.d.arts[0].atk * 0.06 * me.burn * DMG_SCALE * 2);
+      me.hp -= dmg;
+      this.push({ side: (1 - i) as 0 | 1, art: '주작의 불꽃', dmg });
+    }
+    if (me.poison > 0) {
+      me.poison--;
+      const dmg = Math.round(me.d.hp * 0.06);
+      me.hp -= dmg;
+      this.push({ side: (1 - i) as 0 | 1, art: '독', dmg, tier: 'item' });
+    }
+    if (this.done) return null;
+    const hpr = me.hp / me.d.hp;
+    // 심법 비기: 위기에 호신강기로 다음 두 번의 피해를 줄인다
+    if (me.d.mind && !me.mindUlt && me.d.mind.mastery >= 75 && hpr <= 0.4) {
+      me.mindUlt = true; me.shieldHits = 2;
+      this.push({ side: i, art: me.d.mind.art.name, dmg: 0, move: movesOf(me.d.mind.art).ultimate, tier: 'mind' });
+    }
+    // 경공 비기: 위기에 다음 공격 하나를 반드시 피한다
+    if (me.d.move && !me.stepUlt && me.d.move.mastery >= 75 && hpr <= 0.5) {
+      me.stepUlt = true; me.sureEvade = true;
+      this.push({ side: i, art: me.d.move.art.name, dmg: 0, move: movesOf(me.d.move.art).ultimate, tier: 'step' });
+    }
+    return i;
+  }
+
+  /** 이 쪽이 지금 쓸 수 있는 공격 초식 (수동 전투 메뉴) */
+  options(i: 0 | 1): { slot: 0 | 1; art: ArtData; moves: (MoveInfo & { ready: boolean; hit: number; dmg: number })[] }[] {
+    const me = this.S[i], foe = this.S[(1 - i) as 0 | 1];
+    return me.d.arts.map((a, si) => ({
+      slot: si as 0 | 1, art: a.art,
+      moves: moveStats(a.art, a.mastery).map((m) => ({
+        ...m,
+        ready: m.tier === 'ultimate' ? !me.ultUsed[si] : m.tier === 'finisher' ? !(me.cooldown[m.name] > 0) : true,
+        hit: Math.round(m.acc * (1 - foe.d.evade / 100) * 100),
+        dmg: Math.round(a.atk * m.power * DMG_SCALE * (1 - foe.d.dr) * (1 - foe.d.dmgTaken) * this.realmMult(me, foe)),
+      })),
+    }));
+  }
+
+  /** 회피·방어 자세의 효과 (화면 표시용) */
+  stanceValue(i: 0 | 1, kind: 'evade' | 'defend') {
+    const f = this.S[i].f;
+    const cap = statCap(f.stage);
+    return kind === 'evade' ? Math.min(75, 20 + (f.stats.agi / cap) * 30) : Math.min(70, 25 + (f.stats.con / cap) * 15 + (f.stats.qi / cap) * 15);
+  }
+
+  private realmMult(me: Side, foe: Side) {
     const diff = me.f.stage - foe.f.stage;
-    if (diff > 0 && !foe.d.realmIgnore) return Math.pow(1.02, diff);
-    return 1;
-  };
+    return diff > 0 && !foe.d.realmIgnore ? Math.pow(1.02, diff) : 1;
+  }
 
-  const hit = (i: 0 | 1, power: number, artName: string, extra?: string): number => {
+  private hit(i: 0 | 1, power: number, acc: number, artName: string, extra?: string, mv?: { move: string; tier: BattleEvent['tier'] }): number {
+    const S = this.S, rng = this.rng;
     const me = S[i], foe = S[(1 - i) as 0 | 1];
     const legend = me.d.legend?.effect;
     const ignoreEvade = legend?.type === 'double' && legend.ignoreEvade;
-    if (!ignoreEvade && rng.chance(foe.d.evade / 100)) {
-      if (log) events.push({ side: i, art: artName, dmg: 0, miss: true, hp: [S[0].hp, S[1].hp], note: extra });
-      const fl = foe.d.legend?.effect;
-      if (fl?.type === 'counter' && foe.hp > 0) {
-        const c = hit((1 - i) as 0 | 1, 0.6, '귀영 반격');
-        void c;
-      }
+    const evade = (foe.d.evade + (foe.stance === 'evade' ? this.stanceValue((1 - i) as 0 | 1, 'evade') : 0)) / 100;
+    if (foe.sureEvade || !rng.chance(acc) || (!ignoreEvade && rng.chance(Math.min(0.85, evade)))) {
+      foe.sureEvade = false;
+      const step = foe.d.move ? rng.pick(movesOf(foe.d.move.art).moves) : undefined;
+      this.push({ side: i, art: artName, dmg: 0, miss: true, note: step ? `${step}(으)로 피함` : foe.stance === 'evade' ? '몸을 날려 피함' : extra, ...mv });
+      if (foe.stance === 'evade') foe.stance = null;
+      if (foe.d.legend?.effect.type === 'counter' && foe.hp > 0) this.hit((1 - i) as 0 | 1, foe.d.arts[0].atk * 0.6, 1, '귀영 반격');
       return 0;
     }
-    let dmg = power * rng.range(0.6, 1.4) * realmMult(me, foe) * DMG_SCALE;
+    let dmg = power * rng.range(0.6, 1.4) * this.realmMult(me, foe) * DMG_SCALE;
     const crit = rng.chance(me.d.crit / 100);
     if (crit) dmg *= me.d.critDmg / 100;
     let dr = foe.d.dr;
@@ -175,8 +297,9 @@ export function battle(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; 
     dmg *= (1 - dr) * (1 - foe.d.dmgTaken);
     if (legend?.type === 'ruyi' && rng.chance(0.22)) { dmg *= 1.5; extra = '거대화'; }
     if (legend?.type === 'execute' && foe.hp / foe.d.hp <= 0.3) dmg *= legend.mult;
-    if (legend?.type === 'demonsword' && me.d.arts.length && foe.hp / foe.d.hp <= 0.3) dmg *= 1.2;
-    if (foe.guard) { dmg *= 0.5; foe.guard = false; }
+    if (legend?.type === 'demonsword' && foe.hp / foe.d.hp <= 0.3) dmg *= 1.2;
+    if (foe.stance === 'defend') { dmg *= 1 - this.stanceValue((1 - i) as 0 | 1, 'defend') / 100; foe.stance = null; extra = extra ?? '막아냄'; }
+    if (foe.shieldHits > 0) { dmg *= 0.75; foe.shieldHits--; }
     const fl = foe.d.legend?.effect;
     if (fl?.type === 'parry' && rng.chance(fl.chance)) { dmg *= 0.5; extra = '태청 흘림'; }
     dmg = Math.max(1, Math.round(dmg));
@@ -188,28 +311,62 @@ export function battle(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; 
     }
     if (legend?.type === 'paralyze' && rng.chance(legend.chance)) { foe.gauge = 0; extra = '마비'; }
     if (legend?.type === 'burn') foe.burn = Math.min(3, foe.burn + 1);
-    if (log) events.push({ side: i, art: artName, dmg, crit, hp: [Math.max(0, S[0].hp), Math.max(0, S[1].hp)], note: extra });
+    this.push({ side: i, art: artName, dmg, crit, note: extra, ...mv });
     return dmg;
-  };
+  }
 
-  while (S[0].hp > 0 && S[1].hp > 0 && actions < maxActions) {
-    // 행동 게이지: 먼저 1000에 닿는 쪽이 움직인다
-    const need = S.map((s) => (1000 - s.gauge) / s.d.speed);
-    const i = (need[0] === need[1] ? (rng.chance(0.5) ? 0 : 1) : need[0] < need[1] ? 0 : 1) as 0 | 1;
-    const t = Math.max(0, need[i]);
-    S.forEach((s) => (s.gauge += s.d.speed * t * rng.range(0.9, 1.1)));
-    S[i].gauge = 0;
-    actions++;
-    const me = S[i], foe = S[(1 - i) as 0 | 1];
-
-    if (me.burn > 0) {
-      const burnDmg = Math.round(foe.d.arts[0].atk * 0.06 * me.burn * DMG_SCALE * 2);
-      me.hp -= burnDmg;
-      if (log) events.push({ side: (1 - i) as 0 | 1, art: '주작의 불꽃', dmg: burnDmg, hp: [Math.max(0, S[0].hp), Math.max(0, S[1].hp)] });
-      if (me.hp <= 0) break;
+  /** 행동 실행 */
+  act(i: 0 | 1, a: Action, allout = false) {
+    const me = this.S[i], foe = this.S[(1 - i) as 0 | 1];
+    if (a.type === 'evade' || a.type === 'defend') {
+      me.stance = a.type;
+      this.push({ side: i, art: a.type === 'evade' ? '회피 자세' : '방어 자세', dmg: 0, tier: 'stance', note: `${Math.round(this.stanceValue(i, a.type))}%` });
+      return;
     }
+    if (a.type === 'recover') {
+      me.recovers++;
+      const heal = Math.round(me.d.hp * 0.12);
+      me.hp = Math.min(me.d.hp, me.hp + heal);
+      this.push({ side: i, art: '운기조식', dmg: -heal, note: 'heal' });
+      return;
+    }
+    if (a.type === 'item') {
+      if (!(me.items[a.id] > 0)) return;
+      me.items[a.id]--;
+      if (i === 0) this.itemsUsed[a.id] = (this.itemsUsed[a.id] ?? 0) + 1;
+      const name = BATTLE_ITEMS[a.id]?.name ?? a.id;
+      if (a.id === 'salve' || a.id === 'qipill') {
+        const heal = Math.round(me.d.hp * (a.id === 'salve' ? 0.25 : 0.15));
+        me.hp = Math.min(me.d.hp, me.hp + heal);
+        if (a.id === 'qipill') me.shieldHits = Math.max(me.shieldHits, 2);
+        this.push({ side: i, art: name, dmg: -heal, tier: 'item', note: 'heal' });
+      } else if (a.id === 'dart') {
+        this.hit(i, me.f.stats.agi * 0.9, 0.9, name, undefined, { move: '비표 투척', tier: 'item' });
+      } else if (a.id === 'poison') {
+        if (this.rng.chance(0.85 * (1 - foe.d.evade / 100))) { foe.poison = 3; this.push({ side: i, art: name, dmg: 0, tier: 'item', note: '독이 퍼졌다' }); }
+        else this.push({ side: i, art: name, dmg: 0, miss: true, tier: 'item' });
+      }
+      return;
+    }
+    const slot = me.d.arts[a.slot] ?? me.d.arts[0];
+    const m = a.move;
+    if (m.tier === 'ultimate') me.ultUsed[a.slot] = true;
+    if (m.tier === 'finisher') me.cooldown[m.name] = 2;
+    if (m.tier === 'move') me.moveIdx[a.slot]++;
+    let power = slot.atk * m.power * (allout ? 1.25 : 1);
+    this.hit(i, power, m.acc, slot.art.name, allout ? '전력' : undefined, { move: m.name, tier: m.tier });
+    const l = me.d.legend?.effect;
+    if (l?.type === 'double' && foe.hp > 0 && this.rng.chance(l.chance)) {
+      const ms = moveStats(slot.art, slot.mastery).filter((x) => x.tier === 'move');
+      const nm = ms[me.moveIdx[a.slot]++ % ms.length];
+      power = slot.atk * l.power;
+      this.hit(i, power, 1, slot.art.name, '연격', { move: nm.name, tier: 'move' });
+    }
+  }
 
-    // 조건 명령 (위에서부터 먼저 맞는 것 하나)
+  /** 자동 전투 판단: 조건 명령 → 비기·절초·초식 순 */
+  auto(i: 0 | 1): { action: Action; allout: boolean } {
+    const me = this.S[i], foe = this.S[(1 - i) as 0 | 1], rng = this.rng;
     let act: Condition['act'] | null = null;
     me.conds.forEach((c, ci) => {
       if (act) return;
@@ -220,29 +377,36 @@ export function battle(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; 
       act = c.act;
       me.fired.add(ci);
     });
-
-    if (act === 'guard') { me.guard = true; if (log) events.push({ side: i, art: '방어 자세', dmg: 0, hp: [S[0].hp, S[1].hp], note: 'guard' }); continue; }
-    if (act === 'recover') {
-      me.recovers++;
-      const heal = Math.round(me.d.hp * 0.12);
-      me.hp = Math.min(me.d.hp, me.hp + heal);
-      if (log) events.push({ side: i, art: '운기조식', dmg: -heal, hp: [S[0].hp, S[1].hp], note: 'heal' });
-      continue;
-    }
-    const slot = act === 'slot2' && me.d.arts[1] ? me.d.arts[1] : me.d.arts[0];
-    let power = slot.atk * (act === 'allout' ? 1.25 : 1);
-    if (act === 'allout') me.guard = false;
-    hit(i, power, slot.art.name, act === 'allout' ? '전력' : undefined);
-    const l = me.d.legend?.effect;
-    if (l?.type === 'double' && foe.hp > 0 && rng.chance(l.chance)) { power = slot.atk * l.power; hit(i, power, slot.art.name, '연격'); }
+    if (act === 'guard') return { action: { type: 'defend' }, allout: false };
+    if (act === 'recover') return { action: { type: 'recover' }, allout: false };
+    const si: 0 | 1 = act === 'slot2' && me.d.arts[1] ? 1 : 0;
+    const slot = me.d.arts[si];
+    const ms = moveStats(slot.art, slot.mastery);
+    const ult = ms.find((m) => m.tier === 'ultimate')!;
+    const fins = ms.filter((m) => m.tier === 'finisher' && !(me.cooldown[m.name] > 0));
+    const normals = ms.filter((m) => m.tier === 'move');
+    let move: MoveInfo;
+    if (!me.ultUsed[si] && (foe.hp / foe.d.hp <= 0.6 || me.hp / me.d.hp <= 0.4) && rng.chance(0.5)) move = ult;
+    else if (fins.length && rng.chance(0.12 + slot.mastery / 1000)) move = rng.pick(fins);
+    else move = normals[me.moveIdx[si] % normals.length];
+    return { action: { type: 'attack', slot: si, move }, allout: act === 'allout' };
   }
 
-  let winner: 0 | 1;
-  if (S[0].hp <= 0 && S[1].hp <= 0) winner = S[0].hp >= S[1].hp ? 0 : 1;
-  else if (S[1].hp <= 0) winner = 0;
-  else if (S[0].hp <= 0) winner = 1;
-  else winner = S[0].hp / maxHp[0] >= S[1].hp / maxHp[1] ? 0 : 1;
-  return { winner, events, maxHp, hpLeft: [Math.max(0, S[0].hp), Math.max(0, S[1].hp)], turns: actions };
+  /** 끝날 때까지 자동으로 */
+  runAuto() {
+    while (!this.done) {
+      const i = this.next();
+      if (i === null) break;
+      const { action, allout } = this.auto(i);
+      this.act(i, action, allout);
+    }
+    return this.result();
+  }
+}
+
+/** 자동 전투. a가 0번, b가 1번 */
+export function battle(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number } = {}): BattleResult {
+  return new Battle(a, b, rng, opts).runAuto();
 }
 
 /** 예상 승률 (몬테카를로) */

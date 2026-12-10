@@ -107,9 +107,10 @@ function statsFor(family) {
 // 무공 데이터 표에 없는 문파 무공은 문파 목록의 이름으로 채운다 (기본=1.0, 핵심=1.2, 마지막 핵심이 심법이면 그것)
 for (const s of sects) {
   const have = new Set(arts.filter((a) => a.sectId === s.id).map((a) => a.name));
-  const add = (name, grade) => {
-    if (have.has(name)) return;
-    const family = guessFamily(name);
+  const add = (raw, grade) => {
+    const name = raw.replace(/\(.*?\)/g, '').trim();
+    if (have.has(name) || have.has(raw)) return;
+    const family = guessFamily(raw);
     const [main, sub] = statsFor(family);
     const power = family === 'mind' ? (grade === 'basic' ? 1.0 : 1.2) : grade === 'basic' ? 1.0 : 1.2;
     arts.push({ id: `a${arts.length}`, name, sectId: s.id, grade, family, natures: [], power, main, sub, desc: '' });
@@ -123,11 +124,15 @@ for (const s of sects) {
   }
 }
 
-function guessFamily(n) {
+function guessFamily(raw) {
+  const tag = raw.match(/\((.+?)\)/)?.[1];
+  if (tag && FAMILY[tag]) return FAMILY[tag];
+  if (tag === '암기') return 'hidden';
+  const n = raw.replace(/\(.*?\)/g, '');
   const rules = [
-    [/심법|토납|호흡|신공|공$|경$|심경|대법|단련법|잠식법|양생/, 'mind'], [/검|섬/, 'sword'], [/도$|도법|도술|대도/, 'blade'],
-    [/창|봉/, 'spear'], [/장$|장법|조$|수$|지$/, 'palm'], [/권|퇴|각|씨름/, 'fist'], [/비도|침|표$|암기|수리검/, 'hidden'],
-    [/보$|보법|종$|경공|미보|행$/, 'movement'], [/진|기문|팔괘/, 'formation'], [/독/, 'poison'], [/침술|의|회춘/, 'medicine'],
+    [/보$|보법|종$|미보|신법|경공/, 'movement'], [/심법|토납|호흡|신공$|공$|경$|심경|대법|단련법|잠식법|양생|진언/, 'mind'],
+    [/침술|침$|금침|비도|표$|암기|수리검|신망/, 'hidden'], [/도$|도법|도술|대도/, 'blade'], [/검|섬/, 'sword'], [/창|봉/, 'spear'],
+    [/장$|장법|장 기초|조$|수$|지$|수인/, 'palm'], [/권|퇴|각|씨름/, 'fist'], [/진$|진도|기문|팔괘/, 'formation'], [/독/, 'poison'], [/의|회춘/, 'medicine'],
   ];
   for (const [re, f] of rules) if (re.test(n)) return f;
   return 'craft';
@@ -140,3 +145,31 @@ writeFileSync(new URL('../src/data/sects.json', import.meta.url), JSON.stringify
 writeFileSync(new URL('../src/data/arts.json', import.meta.url), JSON.stringify(arts, null, 1));
 const noTitle = sects.filter((s) => !s.title).map((s) => s.name);
 console.log(`문파 ${sects.length}개, 무공 ${arts.length}개`, noTitle.length ? `칭호 없음: ${noTitle}` : '');
+
+// ───────── 초식 데이터 병합: moves/part*.json + moves/canon.json(원작 확인분이 우선) → moves.json ─────────
+import { readdirSync, existsSync } from 'node:fs';
+const movesDir = new URL('../src/data/moves/', import.meta.url);
+if (existsSync(movesDir)) {
+  const files = readdirSync(movesDir).filter((f) => f.endsWith('.json')).sort((a, b) => (a === 'canon.json') - (b === 'canon.json'));
+  const merged = {};
+  for (const f of files) Object.assign(merged, JSON.parse(readFileSync(new URL(f, movesDir), 'utf8')));
+  // 무공 이름 표기 차이 보정: 키에서 '*'·괄호 제거
+  const norm = {};
+  for (const [k, v] of Object.entries(merged)) norm[k.replace(/\*/g, '').replace(/\(.*?\)/g, '').trim()] = v;
+  // 다른 무공과 겹치는 초식명은 뒤쪽 것을 무공 이름 첫 글자로 구분
+  const seen = new Map();
+  for (const [k, v] of Object.entries(norm)) {
+    const fix = (m) => { if (seen.has(m) && seen.get(m) !== k) return k.slice(0, 2) + m.slice(2); seen.set(m, k); return m; };
+    v.moves = (v.moves ?? []).map(fix); v.finishers = (v.finishers ?? []).map(fix); v.ultimate = fix(v.ultimate);
+  }
+  // 설명이 없던 무공에 desc 채우기
+  const artsPath = new URL('../src/data/arts.json', import.meta.url);
+  const artsData = JSON.parse(readFileSync(artsPath, 'utf8'));
+  let filled = 0;
+  for (const a of artsData) if ((!a.desc || a.desc.endsWith('입문 호흡법')) && norm[a.name]?.desc) { a.desc = norm[a.name].desc; filled++; }
+  writeFileSync(artsPath, JSON.stringify(artsData, null, 1));
+  const out = Object.fromEntries(Object.entries(norm).map(([k, v]) => [k, { moves: v.moves, finishers: v.finishers, ultimate: v.ultimate, source: v.source ?? '창작', ...(v.ref ? { ref: v.ref } : {}) }]));
+  writeFileSync(new URL('../src/data/moves.json', import.meta.url), JSON.stringify(out, null, 1));
+  const missing = artsData.filter((a) => !out[a.name]).map((a) => a.name);
+  console.log(`초식 ${Object.keys(out).length}개 무공 (원전 ${Object.values(out).filter((v) => v.source === '원전').length}), 설명 채움 ${filled}`, missing.length ? `초식 없음: ${missing.join(', ')}` : '');
+}

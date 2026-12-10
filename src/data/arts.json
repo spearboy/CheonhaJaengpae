@@ -3496,78 +3496,6 @@
  },
  {
   "id": "a235",
-  "name": "제운종(경공)",
-  "sectId": "s1",
-  "grade": "core",
-  "family": "movement",
-  "natures": [],
-  "power": 1.2,
-  "main": "agi",
-  "sub": "qi",
-  "desc": ""
- },
- {
-  "id": "a236",
-  "name": "암향표(경공)",
-  "sectId": "s2",
-  "grade": "core",
-  "family": "movement",
-  "natures": [],
-  "power": 1.2,
-  "main": "agi",
-  "sub": "qi",
-  "desc": ""
- },
- {
-  "id": "a237",
-  "name": "운룡대팔식(경공)",
-  "sectId": "s4",
-  "grade": "core",
-  "family": "movement",
-  "natures": [],
-  "power": 1.2,
-  "main": "agi",
-  "sub": "qi",
-  "desc": ""
- },
- {
-  "id": "a238",
-  "name": "타구봉법(방주 전용)",
-  "sectId": "s9",
-  "grade": "core",
-  "family": "spear",
-  "natures": [],
-  "power": 1.2,
-  "main": "str",
-  "sub": "agi",
-  "desc": ""
- },
- {
-  "id": "a239",
-  "name": "천산신망(암기)",
-  "sectId": "s17",
-  "grade": "core",
-  "family": "hidden",
-  "natures": [],
-  "power": 1.2,
-  "main": "agi",
-  "sub": "str",
-  "desc": ""
- },
- {
-  "id": "a240",
-  "name": "팔진도(진법)",
-  "sectId": "s22",
-  "grade": "core",
-  "family": "formation",
-  "natures": [],
-  "power": 1.2,
-  "main": "int",
-  "sub": "qi",
-  "desc": ""
- },
- {
-  "id": "a241",
   "name": "독 해독술 기초",
   "sectId": "s23",
   "grade": "basic",
@@ -3576,10 +3504,10 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "만독의 기운을 풀어내는 사천당가의 기초 해독술, 독을 다루는 법을 배운다"
  },
  {
-  "id": "a242",
+  "id": "a236",
   "name": "조방 호흡법",
   "sectId": "s47",
   "grade": "basic",
@@ -3588,10 +3516,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "조방 제자가 가장 먼저 익히는 호흡의 법, 탁한 기를 밀어내고 맑은 기를 들인다"
  },
  {
-  "id": "a243",
+  "id": "a237",
   "name": "배작살 권",
   "sectId": "s47",
   "grade": "basic",
@@ -3600,10 +3528,10 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "등 뒤로 돌려 살을 가르듯 치는 조방의 거친 권법, 틈을 노려 단숨에 꺾는다"
  },
  {
-  "id": "a244",
+  "id": "a238",
   "name": "운하신권",
   "sectId": "s47",
   "grade": "core",
@@ -3612,10 +3540,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "구름 사이로 번개가 내려치듯 빠르고 날카로운 조방의 중급 권법이다"
  },
  {
-  "id": "a245",
+  "id": "a239",
   "name": "천리수맹인",
   "sectId": "s47",
   "grade": "core",
@@ -3624,10 +3552,10 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "눈먼 노인이 천 리 밖의 소리를 듣듯 기척으로 적을 좇는 조방의 기예다"
  },
  {
-  "id": "a246",
+  "id": "a240",
   "name": "염방 단련법",
   "sectId": "s48",
   "grade": "basic",
@@ -3636,10 +3564,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "불길 속에서 몸을 달구는 염방의 기초 수련법, 뜨거운 기운을 단전에 가둔다"
  },
  {
-  "id": "a247",
+  "id": "a241",
   "name": "염도술",
   "sectId": "s48",
   "grade": "basic",
@@ -3648,10 +3576,10 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "염방 무사가 칼날에 불꽃을 실어 베는 기초 도술, 열기를 칼끝에 모은다"
  },
  {
-  "id": "a248",
+  "id": "a242",
   "name": "백염새장",
   "sectId": "s48",
   "grade": "core",
@@ -3660,10 +3588,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "새외 흰 불꽃을 손바닥에 모아 찍어 누르는 염방의 장법, 사방을 태운다"
  },
  {
-  "id": "a249",
+  "id": "a243",
   "name": "염왕도법",
   "sectId": "s48",
   "grade": "core",
@@ -3672,10 +3600,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "지옥의 염왕이 칼을 휘두른다 하여 이름 붙은 염방의 극악한 도법이다"
  },
  {
-  "id": "a250",
+  "id": "a244",
   "name": "천기 정심법",
   "sectId": "s49",
   "grade": "basic",
@@ -3684,10 +3612,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "천기각 주역을 따라 기맥을 바로 세우는 정심법, 마음을 고요히 가다듬는다"
  },
  {
-  "id": "a251",
+  "id": "a245",
   "name": "청이술 기초",
   "sectId": "s49",
   "grade": "basic",
@@ -3696,10 +3624,10 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "귀가 밝고 눈이 맑은 천기각 제자가 소리와 기척을 가려 듣는 기초 기예다"
  },
  {
-  "id": "a252",
+  "id": "a246",
   "name": "천리지청술",
   "sectId": "s49",
   "grade": "core",
@@ -3708,10 +3636,10 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "천 리 밖 바람의 움직임까지 귀로 짚어내는 천기각의 고급 청음 기예다"
  },
  {
-  "id": "a253",
+  "id": "a247",
   "name": "천기비산수",
   "sectId": "s49",
   "grade": "core",
@@ -3720,10 +3648,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "하늘의 기틀을 읽어 손끝으로 산을 흩어 버리는 천기각의 정묘한 장법이다"
  },
  {
-  "id": "a254",
+  "id": "a248",
   "name": "의선 양생심법",
   "sectId": "s50",
   "grade": "basic",
@@ -3732,10 +3660,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "의선문이 전하는 양생의 심법, 몸 안의 생기를 돌려 병든 기운을 물린다"
  },
  {
-  "id": "a255",
+  "id": "a249",
   "name": "혈도 침술 기초",
   "sectId": "s50",
   "grade": "basic",
@@ -3744,10 +3672,10 @@
   "power": 1,
   "main": "agi",
   "sub": "str",
-  "desc": ""
+  "desc": "몸의 혈도를 짚어 기운을 끊고 잇는 의선문의 기초 침술 수법이다"
  },
  {
-  "id": "a256",
+  "id": "a250",
   "name": "회춘신수",
   "sectId": "s50",
   "grade": "core",
@@ -3756,10 +3684,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "말라 죽은 나무에 봄을 되살린다는 의선문 장법, 생기를 손끝으로 불어넣는다"
  },
  {
-  "id": "a257",
+  "id": "a251",
   "name": "천수금침",
   "sectId": "s50",
   "grade": "core",
@@ -3768,10 +3696,10 @@
   "power": 1.2,
   "main": "agi",
   "sub": "str",
-  "desc": ""
+  "desc": "천 개의 금침을 한 번에 뿌려 혈을 노리는 의선문의 고절 암기 침술이다"
  },
  {
-  "id": "a258",
+  "id": "a252",
   "name": "강호 잡심법",
   "sectId": "s51",
   "grade": "basic",
@@ -3780,22 +3708,22 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "강호를 떠도는 무인들이 두루 익힌 잡다한 심법, 기초를 든든히 다진다"
  },
  {
-  "id": "a259",
+  "id": "a253",
   "name": "잡검잡도",
   "sectId": "s51",
   "grade": "basic",
-  "family": "sword",
+  "family": "blade",
   "natures": [],
   "power": 1,
   "main": "str",
-  "sub": "agi",
-  "desc": ""
+  "sub": "con",
+  "desc": "정해진 문파 없이 떠돌며 익힌 검과 도의 잡기, 어디서든 쓸 수 있는 실전 검도다"
  },
  {
-  "id": "a260",
+  "id": "a254",
   "name": "백가통합권",
   "sectId": "s51",
   "grade": "core",
@@ -3804,10 +3732,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "백 갈래 권법을 한데 엮어 빈틈없이 몰아치는 수리도장의 권법이다"
  },
  {
-  "id": "a261",
+  "id": "a255",
   "name": "유랑검",
   "sectId": "s51",
   "grade": "core",
@@ -3816,10 +3744,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "정처 없이 떠도는 검객의 발걸음처럼 흐름을 타고 찌르는 수리도장의 검법이다"
  },
  {
-  "id": "a262",
+  "id": "a256",
   "name": "빙궁 한기심법",
   "sectId": "s52",
   "grade": "basic",
@@ -3828,22 +3756,22 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "북해 얼음궁에서 전해지는 한기 심법, 차가운 기운을 혈맥에 가둔다"
  },
  {
-  "id": "a263",
+  "id": "a257",
   "name": "빙백장 기초",
   "sectId": "s52",
   "grade": "basic",
-  "family": "craft",
+  "family": "palm",
   "natures": [],
   "power": 1,
-  "main": "int",
-  "sub": "qi",
-  "desc": ""
+  "main": "qi",
+  "sub": "str",
+  "desc": "얼음처럼 차가운 장력을 손바닥에 모으는 빙궁의 기초 장법이다"
  },
  {
-  "id": "a264",
+  "id": "a258",
   "name": "빙백신공",
   "sectId": "s52",
   "grade": "core",
@@ -3852,10 +3780,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "북해 빙궁의 내공 근본, 깊은 한기를 단전에 쌓아 천하를 얼리는 신공이다"
  },
  {
-  "id": "a265",
+  "id": "a259",
   "name": "빙백신장",
   "sectId": "s52",
   "grade": "core",
@@ -3864,10 +3792,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "손바닥 끝에서 천 년 빙설이 쏟아지는 북해 빙궁의 극한 장법이다"
  },
  {
-  "id": "a266",
+  "id": "a260",
   "name": "빙령검법",
   "sectId": "s52",
   "grade": "core",
@@ -3876,10 +3804,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "얼음 영혼이 검을 따르듯 차가운 빛을 흩뿌리는 빙궁의 검법이다"
  },
  {
-  "id": "a267",
+  "id": "a261",
   "name": "야수 호흡법",
   "sectId": "s53",
   "grade": "basic",
@@ -3888,10 +3816,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "짐승의 숨결을 흉내 내어 기운을 가다듬는 남만 야수궁의 호흡법이다"
  },
  {
-  "id": "a268",
+  "id": "a262",
   "name": "수조권",
   "sectId": "s53",
   "grade": "basic",
@@ -3900,10 +3828,10 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "맹수의 발톱을 닮은 손짓으로 찍고 할퀴는 남만 야수궁의 권법이다"
  },
  {
-  "id": "a269",
+  "id": "a263",
   "name": "야수 다루기 기초",
   "sectId": "s53",
   "grade": "basic",
@@ -3912,10 +3840,10 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "사나운 짐승과 눈을 맞추고 길들이는 남만 야수궁의 기초 기예다"
  },
  {
-  "id": "a270",
+  "id": "a264",
   "name": "백수어령술",
   "sectId": "s53",
   "grade": "core",
@@ -3924,10 +3852,10 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "흰 짐승과 물고기의 영혼을 불러 부리는 남만 야수궁의 비술이다"
  },
  {
-  "id": "a271",
+  "id": "a265",
   "name": "야수광황공",
   "sectId": "s53",
   "grade": "core",
@@ -3936,10 +3864,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "야수의 광기와 황무지의 기운을 한데 끓여 내는 야수궁의 내공 심법이다"
  },
  {
-  "id": "a272",
+  "id": "a266",
   "name": "밀종 진언호흡법",
   "sectId": "s54",
   "grade": "basic",
@@ -3948,10 +3876,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "진언을 외며 숨을 고르는 포달랍궁 밀종의 기초 호흡법이다"
  },
  {
-  "id": "a273",
+  "id": "a267",
   "name": "라마권",
   "sectId": "s54",
   "grade": "basic",
@@ -3960,22 +3888,22 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "포달랍궁 라마들이 수행 중 익힌 주먹질, 강하고 묵직하게 내리친다"
  },
  {
-  "id": "a274",
+  "id": "a268",
   "name": "대수인",
   "sectId": "s54",
   "grade": "core",
-  "family": "craft",
+  "family": "palm",
   "natures": [],
   "power": 1.2,
-  "main": "int",
-  "sub": "qi",
-  "desc": ""
+  "main": "qi",
+  "sub": "str",
+  "desc": "손바닥에 인을 새겨 상대의 기맥을 봉하는 포달랍궁 밀종의 최상승 장법이다"
  },
  {
-  "id": "a275",
+  "id": "a269",
   "name": "용상반야공",
   "sectId": "s54",
   "grade": "core",
@@ -3984,10 +3912,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "용과 코끼리의 힘을 반야의 지혜로 다스리는 포달랍궁의 극악한 내공이다"
  },
  {
-  "id": "a276",
+  "id": "a270",
   "name": "화염도",
   "sectId": "s54",
   "grade": "core",
@@ -3996,10 +3924,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "칼끝에서 불길이 일어 천지를 태우는 포달랍궁 밀종의 패도 도법이다"
  },
  {
-  "id": "a277",
+  "id": "a271",
   "name": "기마법",
   "sectId": "s55",
   "grade": "basic",
@@ -4008,10 +3936,10 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "말 위에서 몸을 흔들림 없이 세우는 서역 마승문의 기초 기마술이다"
  },
  {
-  "id": "a278",
+  "id": "a272",
   "name": "곡도술 기초",
   "sectId": "s55",
   "grade": "basic",
@@ -4020,22 +3948,22 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "휘어진 칼날의 궤적을 익히는 서역 마승문의 기초 도술이다"
  },
  {
-  "id": "a279",
+  "id": "a273",
   "name": "사막섬광도",
   "sectId": "s55",
   "grade": "core",
-  "family": "sword",
+  "family": "blade",
   "natures": [],
   "power": 1.2,
   "main": "str",
-  "sub": "agi",
-  "desc": ""
+  "sub": "con",
+  "desc": "모래바람 속에서 번쩍이는 섬광처럼 베어 드는 서역 마승문의 도법이다"
  },
  {
-  "id": "a280",
+  "id": "a274",
   "name": "풍사만리보",
   "sectId": "s55",
   "grade": "core",
@@ -4044,10 +3972,10 @@
   "power": 1.2,
   "main": "agi",
   "sub": "qi",
-  "desc": ""
+  "desc": "모래바람을 타고 만 리를 달리는 서역 마승문의 경공 신법이다"
  },
  {
-  "id": "a281",
+  "id": "a275",
   "name": "서역마승문 토납법",
   "sectId": "s55",
   "grade": "basic",
@@ -4056,10 +3984,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": "서역마승문의 입문 호흡법"
+  "desc": "사막의 메마른 공기를 들이마셔 기를 다스리는 마승문의 토납법이다"
  },
  {
-  "id": "a282",
+  "id": "a276",
   "name": "초원 단련법",
   "sectId": "s56",
   "grade": "basic",
@@ -4068,10 +3996,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "드넓은 초원에서 바람을 맞으며 몸을 단련하는 신궁문의 수련법이다"
  },
  {
-  "id": "a283",
+  "id": "a277",
   "name": "기사 기초",
   "sectId": "s56",
   "grade": "basic",
@@ -4080,10 +4008,10 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "말을 달리며 활을 당기는 초원 기사의 기본 재주를 익힌다"
  },
  {
-  "id": "a284",
+  "id": "a278",
   "name": "씨름술",
   "sectId": "s56",
   "grade": "basic",
@@ -4092,10 +4020,10 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "맨몸으로 상대를 들어 던지는 초원 씨름의 거친 기술이다"
  },
  {
-  "id": "a285",
+  "id": "a279",
   "name": "화총난무",
   "sectId": "s56",
   "grade": "core",
@@ -4104,10 +4032,10 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "화약 통을 연달아 터뜨려 적진을 흩뜨리는 신궁문의 기예다"
  },
  {
-  "id": "a286",
+  "id": "a280",
   "name": "천랑신궁",
   "sectId": "s56",
   "grade": "core",
@@ -4116,10 +4044,10 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "푸른 늑대의 울음을 따라 활을 쏘는 신궁문의 비전 기예다"
  },
  {
-  "id": "a287",
+  "id": "a281",
   "name": "인술 호흡법",
   "sectId": "s57",
   "grade": "basic",
@@ -4128,10 +4056,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "기척을 죽이고 숨을 감추는 동영 인자문의 기초 호흡법이다"
  },
  {
-  "id": "a288",
+  "id": "a282",
   "name": "잠행술",
   "sectId": "s57",
   "grade": "basic",
@@ -4140,22 +4068,22 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "그림자처럼 소리 없이 움직여 적의 등 뒤에 서는 기예다"
  },
  {
-  "id": "a289",
+  "id": "a283",
   "name": "수리검 기초",
   "sectId": "s57",
   "grade": "basic",
-  "family": "sword",
+  "family": "hidden",
   "natures": [],
   "power": 1,
-  "main": "str",
-  "sub": "agi",
-  "desc": ""
+  "main": "agi",
+  "sub": "str",
+  "desc": "손목 힘으로 수리검을 날려 목표를 꿰뚫는 인자문의 기초 암기다"
  },
  {
-  "id": "a290",
+  "id": "a284",
   "name": "분신인법",
   "sectId": "s57",
   "grade": "core",
@@ -4164,22 +4092,22 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "그림자를 흩어 여럿으로 나누는 환영의 술법, 적을 혼란에 빠뜨린다"
  },
  {
-  "id": "a291",
+  "id": "a285",
   "name": "동영일섬도",
   "sectId": "s57",
   "grade": "core",
-  "family": "sword",
+  "family": "blade",
   "natures": [],
   "power": 1.2,
   "main": "str",
-  "sub": "agi",
-  "desc": ""
+  "sub": "con",
+  "desc": "번뜩이는 한 줄기 섬광으로 베어 내는 동영 인자문의 날카로운 도법이다"
  },
  {
-  "id": "a292",
+  "id": "a286",
   "name": "요가 호흡법",
   "sectId": "s58",
   "grade": "basic",
@@ -4188,10 +4116,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "천축의 고행자가 숨을 길게 고르며 기를 쌓는 기초 호흡법이다"
  },
  {
-  "id": "a293",
+  "id": "a287",
   "name": "유연술",
   "sectId": "s58",
   "grade": "basic",
@@ -4200,10 +4128,10 @@
   "power": 1,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "뼈마디를 비틀어 공격을 흘려 넘기는 천축 반야문의 몸 놀림이다"
  },
  {
-  "id": "a294",
+  "id": "a288",
   "name": "천축반야장",
   "sectId": "s58",
   "grade": "core",
@@ -4212,10 +4140,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "반야의 지혜를 손바닥에 실어 천축의 바람처럼 밀어내는 장법이다"
  },
  {
-  "id": "a295",
+  "id": "a289",
   "name": "유가삼매공",
   "sectId": "s58",
   "grade": "core",
@@ -4224,10 +4152,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "유가행자의 삼매에 들어 잡념을 끊어 내는 천축 반야문의 내공이다"
  },
  {
-  "id": "a296",
+  "id": "a290",
   "name": "해상 호흡법",
   "sectId": "s59",
   "grade": "basic",
@@ -4236,10 +4164,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "파도 소리에 맞춰 숨을 고르는 해외삼도의 기초 호흡법이다"
  },
  {
-  "id": "a297",
+  "id": "a291",
   "name": "파도보",
   "sectId": "s59",
   "grade": "basic",
@@ -4248,10 +4176,10 @@
   "power": 1,
   "main": "agi",
   "sub": "qi",
-  "desc": ""
+  "desc": "물결이 밀려오듯 발을 옮겨 적의 공격을 비켜 가는 해외삼도의 보법이다"
  },
  {
-  "id": "a298",
+  "id": "a292",
   "name": "해룡천풍장",
   "sectId": "s59",
   "grade": "core",
@@ -4260,10 +4188,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "바다의 용이 바람을 몰고 와 내려치는 해외삼도의 웅혼한 장법이다"
  },
  {
-  "id": "a299",
+  "id": "a293",
   "name": "삼도복해검",
   "sectId": "s59",
   "grade": "core",
@@ -4272,10 +4200,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "세 갈래 물길을 검 하나로 가르는 해외삼도의 검법이다"
  },
  {
-  "id": "a300",
+  "id": "a294",
   "name": "금의 단련법",
   "sectId": "s60",
   "grade": "basic",
@@ -4284,10 +4212,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "비단옷 아래 쇠처럼 단단한 몸을 만드는 금의위의 수련법이다"
  },
  {
-  "id": "a301",
+  "id": "a295",
   "name": "수춘도법 기초",
   "sectId": "s60",
   "grade": "basic",
@@ -4296,10 +4224,10 @@
   "power": 1,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "봄날 물가처럼 부드럽고도 날카로운 금의위의 기초 도법이다"
  },
  {
-  "id": "a302",
+  "id": "a296",
   "name": "수춘탈혼도",
   "sectId": "s60",
   "grade": "core",
@@ -4308,10 +4236,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "con",
-  "desc": ""
+  "desc": "봄의 바람에 혼을 빼앗듯 상대의 기세를 무너뜨리는 금의위의 도법이다"
  },
  {
-  "id": "a303",
+  "id": "a297",
   "name": "금의호체공",
   "sectId": "s60",
   "grade": "core",
@@ -4320,10 +4248,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "금의위 호신 내공으로 온몸을 쇠처럼 지켜 내는 심법이다"
  },
  {
-  "id": "a304",
+  "id": "a298",
   "name": "동창 음유심법",
   "sectId": "s61",
   "grade": "basic",
@@ -4332,10 +4260,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "음지에서 조용히 기를 모으는 동창의 음유한 심법이다"
  },
  {
-  "id": "a305",
+  "id": "a299",
   "name": "섬인수",
   "sectId": "s61",
   "grade": "basic",
@@ -4344,10 +4272,10 @@
   "power": 1,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "그림자 같은 손놀림으로 목을 노리는 동창 은밀 검술의 기초다"
  },
  {
-  "id": "a306",
+  "id": "a300",
   "name": "규화보전류",
   "sectId": "s61",
   "grade": "core",
@@ -4356,22 +4284,22 @@
   "power": 1.2,
   "main": "int",
   "sub": "qi",
-  "desc": ""
+  "desc": "해바라기를 닮은 빠른 보법과 검의 흐름을 담은 동창의 기예다"
  },
  {
-  "id": "a307",
+  "id": "a301",
   "name": "동창섬영보",
   "sectId": "s61",
   "grade": "core",
-  "family": "sword",
+  "family": "movement",
   "natures": [],
   "power": 1.2,
-  "main": "str",
-  "sub": "agi",
-  "desc": ""
+  "main": "agi",
+  "sub": "qi",
+  "desc": "섬광과 그림자를 밟고 나아가는 동창의 날랜 신법이다"
  },
  {
-  "id": "a308",
+  "id": "a302",
   "name": "황극경세공",
   "sectId": "s62",
   "grade": "core",
@@ -4380,10 +4308,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "황실의 기틀을 세우는 정통 내공, 천하를 다스리는 기운을 품는다"
  },
  {
-  "id": "a309",
+  "id": "a303",
   "name": "제왕승천검",
   "sectId": "s62",
   "grade": "core",
@@ -4392,10 +4320,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "황제의 기상이 하늘로 솟구치듯 검을 올려 치는 황실 무고의 검법이다"
  },
  {
-  "id": "a310",
+  "id": "a304",
   "name": "황실무고 토납법",
   "sectId": "s62",
   "grade": "basic",
@@ -4404,10 +4332,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": "황실무고의 입문 호흡법"
+  "desc": "궁궐 깊숙이 전해진 토납법으로 기를 고르고 가다듬는다"
  },
  {
-  "id": "a311",
+  "id": "a305",
   "name": "소요 정심법",
   "sectId": "s63",
   "grade": "basic",
@@ -4416,10 +4344,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "산수에 노닐 듯 마음을 비우고 기를 고르는 소요파의 정심법이다"
  },
  {
-  "id": "a312",
+  "id": "a306",
   "name": "소요보",
   "sectId": "s63",
   "grade": "basic",
@@ -4428,10 +4356,10 @@
   "power": 1,
   "main": "agi",
   "sub": "qi",
-  "desc": ""
+  "desc": "구름 가듯 가볍게 걸으며 적을 피하는 소요파의 기초 보법이다"
  },
  {
-  "id": "a313",
+  "id": "a307",
   "name": "북명신공",
   "sectId": "s63",
   "grade": "core",
@@ -4440,10 +4368,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "북녘 바다처럼 깊은 내공을 빨아들여 제 것으로 삼는 소요파의 신공이다"
  },
  {
-  "id": "a314",
+  "id": "a308",
   "name": "능파미보",
   "sectId": "s63",
   "grade": "core",
@@ -4452,10 +4380,10 @@
   "power": 1.2,
   "main": "agi",
   "sub": "qi",
-  "desc": ""
+  "desc": "물결 위를 걷듯 가볍고 빠르게 움직이는 소요파의 절묘한 보법이다"
  },
  {
-  "id": "a315",
+  "id": "a309",
   "name": "천산절매수",
   "sectId": "s63",
   "grade": "core",
@@ -4464,10 +4392,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "천산에 핀 매화 가지를 꺾듯 손끝으로 적의 기맥을 끊는 장법이다"
  },
  {
-  "id": "a316",
+  "id": "a310",
   "name": "고묘 정심법",
   "sectId": "s64",
   "grade": "basic",
@@ -4476,10 +4404,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "고묘의 적막한 기운에 몸을 맡겨 마음을 고요히 하는 정심법이다"
  },
  {
-  "id": "a317",
+  "id": "a311",
   "name": "천라지망장",
   "sectId": "s64",
   "grade": "basic",
@@ -4488,10 +4416,10 @@
   "power": 1,
   "main": "qi",
   "sub": "str",
-  "desc": ""
+  "desc": "하늘과 땅에 그물을 펼치듯 사방을 장력으로 둘러싸는 고묘파의 장법이다"
  },
  {
-  "id": "a318",
+  "id": "a312",
   "name": "옥녀심경",
   "sectId": "s64",
   "grade": "core",
@@ -4500,10 +4428,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "옥녀의 맑은 마음을 담은 고묘파의 내공 심법, 잡념을 씻어 낸다"
  },
  {
-  "id": "a319",
+  "id": "a313",
   "name": "옥녀검법",
   "sectId": "s64",
   "grade": "core",
@@ -4512,10 +4440,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "옥녀가 꽃을 흩뿌리듯 맑고 우아하게 찌르는 고묘파의 검법이다"
  },
  {
-  "id": "a320",
+  "id": "a314",
   "name": "천외구중천공",
   "sectId": "s65",
   "grade": "core",
@@ -4524,10 +4452,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "아홉 겹 하늘 밖으로 기운을 밀어내는 천외천의 고절 내공이다"
  },
  {
-  "id": "a321",
+  "id": "a315",
   "name": "만상귀일검",
   "sectId": "s65",
   "grade": "core",
@@ -4536,10 +4464,10 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "만 가지 검초가 하나로 돌아가는 천외천의 일검, 모든 흐름을 한 점에 모은다"
  },
  {
-  "id": "a322",
+  "id": "a316",
   "name": "천외천 토납법",
   "sectId": "s65",
   "grade": "basic",
@@ -4548,10 +4476,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": "천외천의 입문 호흡법"
+  "desc": "천외천 제자가 맑은 기를 들이마시며 기초를 다지는 토납법이다"
  },
  {
-  "id": "a323",
+  "id": "a317",
   "name": "무명 토납법",
   "sectId": "s66",
   "grade": "basic",
@@ -4560,10 +4488,10 @@
   "power": 1,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "이름 없는 골짜기의 바람을 들이마셔 기를 다스리는 토납법이다"
  },
  {
-  "id": "a324",
+  "id": "a318",
   "name": "산행보",
   "sectId": "s66",
   "grade": "basic",
@@ -4572,10 +4500,10 @@
   "power": 1,
   "main": "agi",
   "sub": "qi",
-  "desc": ""
+  "desc": "험한 산길을 자유롭게 오르는 무명곡의 기초 보법이다"
  },
  {
-  "id": "a325",
+  "id": "a319",
   "name": "무상무아공",
   "sectId": "s66",
   "grade": "core",
@@ -4584,10 +4512,10 @@
   "power": 1.2,
   "main": "qi",
   "sub": "int",
-  "desc": ""
+  "desc": "나도 없고 상대도 없는 경지로 기를 가다듬는 무명곡의 내공이다"
  },
  {
-  "id": "a326",
+  "id": "a320",
   "name": "무명일검",
   "sectId": "s66",
   "grade": "core",
@@ -4596,6 +4524,6 @@
   "power": 1.2,
   "main": "str",
   "sub": "agi",
-  "desc": ""
+  "desc": "이름 없는 검객이 남긴 한 수, 찌르는 순간 모든 빈틈을 꿰뚫는다"
  }
 ]

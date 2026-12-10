@@ -10,7 +10,7 @@ export function testFighter(stage: number, artId = sword('basic', 1).id, mastery
     id: `t${stage}`, name: 't', stage,
     stats: { con: v, str: v, agi: v, int: v, qi: v, luck: 10 },
     special: { sense: 0, intuition: 0, aura: 0, alert: 0, bone: 0 },
-    arts: [{ artId, mastery }, { artId: mindId, mastery }],
+    arts: [{ artId, mastery }, { artId: mindId, mastery: 100 }],
     loadout: { attack: [artId, null], move: null, mind: mindId, conds: [] },
     weapon: null, shield: null,
   };

@@ -1,6 +1,7 @@
 /** 시드 고정 난수 (mulberry32). 상태를 world.rng에 저장해서 저장·불러오기로 결과를 바꿀 수 없게 한다 */
 export class Rng {
-  constructor(public state: number) {}
+  state: number;
+  constructor(state: number) { this.state = state; }
   next(): number {
     let t = (this.state = (this.state + 0x6d2b79f5) | 0);
     t = Math.imul(t ^ (t >>> 15), t | 1);
