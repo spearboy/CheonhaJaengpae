@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { natureConflict } from '../../core/combat';
 import { ITEMS, descend, isInjured, learnArt, learnInfo, unlockOf, useItem } from '../../core/game';
 import { moveStats } from '../../core/moves';
-import { startSeclusion } from '../../core/sim';
+import { endSeclusion, startSeclusion } from '../../core/sim';
 import type { Player } from '../../core/types';
 import {
   ART, FAMILY_NAMES, MASTERY_MONTHS, NATURE_NAMES, SECT, STAGE_MONTHS, STAT_NAMES, artsOfSect, enlightenChance, gradeLabel, masteryCap, masteryName, realmIndex,
   realmName, statCap, tierOf,
 } from '../uiRules';
 import { Bar, Modal } from '../common';
-import { refresh, tryAct, useGame } from '../store';
+import { fastForward, refresh, tryAct, useGame } from '../store';
 
 const FOCUS: [Player['trainingFocus'], string, string][] = [
   ['inner', '내공', '내공·지식이 빨리 오른다'],
@@ -52,8 +52,18 @@ export function TrainingTab() {
         <p className="muted small">{FOCUS.find((f) => f[0] === p.trainingFocus)![2]}. 일이 없을 때 매달 수련한다. 이동·의뢰 중에는 3분의 1만 오른다.</p>
         <div className="row" style={{ marginTop: 6 }}>
           <span className="small">폐관수련 (수련 효율 1.2배, 그동안 다른 일을 못 한다):</span>
-          {[3, 6, 12, 36].map((m) => <button key={m} className="btn sm ghost" disabled={!!p.seclusion} onClick={() => tryAct((s) => startSeclusion(s, m))}>{m}개월</button>)}
+          {[3, 6, 12, 36].map((m) => <button key={m} className="btn sm ghost" disabled={!!p.seclusion}
+            onClick={() => { if (tryAct((s) => startSeclusion(s, m)) === null) fastForward((s) => !s.player.seclusion, (m + 1) * 30); }}>{m}개월</button>)}
         </div>
+        {p.seclusion && (
+          <div className="card between" style={{ marginTop: 6 }}>
+            <span className="small">폐관 중 · {p.seclusion.untilMonth - Math.floor(g.world.day / 30)}개월 남음</span>
+            <span className="row">
+              <button className="btn sm" onClick={() => fastForward((s) => !s.player.seclusion, (p.seclusion!.untilMonth - Math.floor(g.world.day / 30) + 1) * 30)}>이어서 수련</button>
+              <button className="btn sm ghost" onClick={() => tryAct(endSeclusion)}>출관</button>
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="section">

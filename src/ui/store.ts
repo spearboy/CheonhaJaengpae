@@ -1,6 +1,7 @@
 // 화면 상태: 게임 상태 객체를 직접 바꾸고 버전을 올려 다시 그린다
 import { useSyncExternalStore } from 'react';
 import { saveGame } from '../core/meta';
+import { skipUntil } from '../core/sim';
 import type { GameState } from '../core/types';
 
 let game: GameState | null = null;
@@ -55,6 +56,16 @@ export function act<T>(fn: (s: GameState) => T): T {
 }
 
 export function refresh() { emit(); }
+
+/** 조건이 맞을 때까지 시간을 한 번에 넘긴다. 중요한 알림이 뜨면 거기서 멈춘다 */
+export function fastForward(done: (s: GameState) => boolean, maxDays: number) {
+  if (!game) return;
+  ui.userPaused = false;
+  const n = act((s) => skipUntil(s, done, maxDays));
+  const stopped = !done(game) && game.notices.some((x) => x.pause);
+  toast(n ? `${n}일이 흘렀다${stopped ? ' — 일이 생겨 멈췄다' : ''}` : '넘길 시간이 없다', 'info');
+  if (game.settings.autosave !== false) saveNow().catch(() => {});
+}
 
 export function scheduleSave(delay = 1500) {
   if (game?.settings.autosave === false) return; // 자동 저장을 끄면 수동 저장만

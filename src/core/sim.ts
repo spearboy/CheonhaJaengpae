@@ -349,4 +349,11 @@ export function startSeclusion(s: GameState, months: number): string | null {
   notify(s, '폐관', `${months}개월 동안 폐관수련에 들어간다. 세상의 큰일이 생기면 알린다.`, 'info');
   return null;
 }
+/** 조기 출관 */
+export function endSeclusion(s: GameState): string | null {
+  if (!s.player.seclusion) return '폐관 중이 아니다';
+  s.player.seclusion = null;
+  notify(s, '출관', '폐관을 일찍 마치고 세상으로 나왔다.', 'info');
+  return null;
+}
 export { makeEnemy };

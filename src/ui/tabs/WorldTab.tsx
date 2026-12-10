@@ -9,7 +9,7 @@ import { ALIGN_NAMES, MISC_ARTS, SECT, SECTS, curMonthOf, fmtMoney, gradeLabel }
 import { asset } from '../assets';
 import { reaction, repOf, seedOf } from '../../core/dialogue';
 import { Emblem } from '../common';
-import { tryAct, useGame } from '../store';
+import { fastForward, tryAct, useGame } from '../store';
 import type { TabId } from '../Game';
 
 type Sub = 'map' | 'here' | 'shop' | 'sects';
@@ -90,7 +90,7 @@ function MapView() {
               {g.world.wanderingRegion === sel && <div className="small" style={{ color: 'var(--jade)' }}>소요파가 올해 이곳에 머문다는 소문이 있다</div>}
             </div>
             {sel !== p.regionId && r && (
-              <button className="btn" disabled={!!p.travel} onClick={() => { tryAct((s) => travel(s, sel)); setSel(null); }}>
+              <button className="btn" disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
                 {r.days}일 여정
               </button>
             )}

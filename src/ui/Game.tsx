@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { codeOf, judge, nextThreshold } from '../core/discipline';
 import { age, isInjured } from '../core/game';
 import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, monthOf } from '../core/rules';
-import { REAL_SECONDS_PER_DAY, skipUntil, stepDay } from '../core/sim';
+import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
 import { BattleView } from './BattleView';
 import { Modal, personRealm } from './common';
-import { act, closeResult, refresh, saveNow, toast, toasts, ui, useGame } from './store';
+import { act, closeResult, fastForward, refresh, saveNow, toast, toasts, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { QuestTab } from './tabs/QuestTab';
@@ -180,12 +180,8 @@ function SkipMenu({ g, onClose }: { g: GameState; onClose: () => void }) {
   opts.push({ label: '일 년 뒤로', hint: '360일', done: target(DAYS_PER_MONTH * 12), max: DAYS_PER_MONTH * 12 });
 
   const run = (o: (typeof opts)[number]) => {
-    ui.userPaused = false;
-    const n = act((s) => skipUntil(s, o.done, o.max));
     onClose();
-    const stopped = g.notices.some((x) => x.pause);
-    toast(n ? `${n}일이 흘렀다${stopped && !o.done(g) ? ' — 일이 생겨 멈췄다' : ''}` : '넘길 시간이 없다', 'info');
-    if (g.settings.autosave !== false) saveNow().catch(() => {});
+    fastForward(o.done, o.max);
   };
   return (
     <Modal onClose={onClose}>
