@@ -367,3 +367,24 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .tile:disabled { opacity: 0.45; cursor: not-allowed; }
 .tile .sub { font-size: 0.72rem; color: var(--ink-3); }
 .icon-badge { width: 38px; height: 38px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--paper-3); color: var(--ink-2); }
+
+/* 전투 조작 영역: 높이를 고정해 메뉴가 바뀌어도 무대가 흔들리지 않게 */
+.bctl { flex: none; height: 158px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.bctl > * { flex: none; }
+.mpanel { gap: 6px; }
+.mhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mhead .mtitle { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mhead .hint-body { position: absolute; left: 16px; right: 16px; bottom: 160px; z-index: 7; box-shadow: var(--shadow); }
+.mtabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.mtabs button { white-space: nowrap; }
+.mstrip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.mstrip::-webkit-scrollbar { display: none; }
+.mcard { flex: 0 0 112px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); cursor: pointer; text-align: left; color: var(--ink); }
+.mcard:disabled { opacity: 0.4; cursor: not-allowed; }
+.mcard .move-name { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mcard-tier { font-size: 0.68rem; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); }
+.mcard.finisher { border-color: var(--gold); } .mcard.finisher .mcard-tier { border-color: var(--gold); color: var(--gold); }
+.mcard.ultimate { border-color: var(--seal); background: var(--seal-soft); } .mcard.ultimate .mcard-tier { border-color: var(--seal); color: var(--seal); }
+.mcard-stat { display: inline-flex; align-items: center; gap: 3px; font-size: 0.72rem; color: var(--ink-2); white-space: nowrap; }
+.mcard-dmg { font-size: 0.72rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 600px) { .bctl { height: 152px; } }

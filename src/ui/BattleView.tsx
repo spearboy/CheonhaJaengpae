@@ -9,7 +9,8 @@ import type { Fighter, Person } from '../core/types';
 import { asset } from './assets';
 import type { Look } from './Stage3D';
 import type { FxReq } from './three/fx';
-import { GROUP_COLOR, Bar, Modal, personRealm, sectName, weaponLabel } from './common';
+import { Icon } from './Icon';
+import { GROUP_COLOR, Bar, Hint, Modal, personRealm, sectName, weaponLabel } from './common';
 import { getGame } from './store';
 import { isMuted, setMuted, sfx } from './sfx';
 
@@ -212,6 +213,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
           {!b.events.length && <span className="muted">서로 기세를 살핀다…</span>}
         </div>
 
+        <div className="bctl">
         {finished ? (
           <div className="stack">
             <h3 style={{ textAlign: 'center', color: b.winner === 0 ? 'var(--jade)' : 'var(--seal)' }}>{b.winner === 0 ? '승리' : req.lethal ? '패배… 목숨이 다했다' : '패배'}</h3>
@@ -233,6 +235,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
           </div>
         )}
         {manual && !awaiting && !finished && <p className="muted small">내 차례가 오면 행동을 고른다.</p>}
+        </div>
       </div>
     </Modal>
   );
@@ -300,6 +303,7 @@ function FocusBar({ tier, onDone }: { tier: MoveInfo['tier']; onDone: (f: 0 | 1 
 
 function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void }) {
   const items = Object.entries(b.S[0].items).filter(([, n]) => n > 0);
+  const [artIdx, setArtIdx] = useState(0);
   useEffect(() => {
     if (menu !== 'root') return;
     const key = (e: KeyboardEvent) => {
@@ -313,37 +317,47 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto }: { b: Battle;
   });
   if (menu === 'attack') {
     const opts = b.options(0);
+    const o = opts[Math.min(artIdx, opts.length - 1)];
     return (
-      <div className="stack">
-        <div className="between"><b>공격: 초식 선택</b><button className="btn sm ghost" onClick={() => setMenu('root')}>뒤로</button></div>
-        <div className="movelist">
-          {opts.map((o) => (
-            <div key={o.slot} className="moveset">
-              <div className="muted small">{o.art.name}</div>
-              {o.moves.map((m) => (
-                <button key={m.name} className="movebtn" disabled={!m.ready} onClick={() => onPick({ slot: o.slot, move: m })}>
-                  <span className="move-name">{m.name}</span>
-                  <span className={`tag ${m.tier}`}>{m.tier === 'move' ? '초식' : m.tier === 'finisher' ? '절초' : '비기'}</span>
-                  <span className="small stat">위력 {m.power.toFixed(2)}×</span>
-                  <span className="small stat">명중 {m.hit}% · 약 {m.dmg}</span>
-                </button>
-              ))}
-            </div>
+      <div className="stack mpanel">
+        <div className="mhead">
+          <button className="btn sm ghost" onClick={() => setMenu('root')} aria-label="뒤로"><Icon name="back" size={15} /></button>
+          {opts.length > 1 ? (
+            <div className="seg mtabs">{opts.map((x, i) => <button key={x.slot} className={i === artIdx ? 'on' : ''} onClick={() => setArtIdx(i)}>{x.art.name}</button>)}</div>
+          ) : <b className="mtitle">{o.art.name}</b>}
+          <Hint>초식을 고르면 기세 판정이 나온다. 절초는 쓰고 나면 두 차례 쉬어야 하고, 비기는 한 전투에 한 번뿐이다.</Hint>
+        </div>
+        <div className="mstrip">
+          {o.moves.map((m) => (
+            <button key={m.name} className={`mcard ${m.tier}`} disabled={!m.ready} onClick={() => onPick({ slot: o.slot, move: m })}>
+              <span className="mcard-tier">{m.tier === 'move' ? '초식' : m.tier === 'finisher' ? '절초' : '비기'}</span>
+              <span className="move-name">{m.name}</span>
+              <span className="mcard-stat"><Icon name="swords" size={12} />{m.power.toFixed(2)}× <Icon name="eye" size={12} />{m.hit}%</span>
+              <span className="mcard-dmg">약 {m.dmg}</span>
+            </button>
           ))}
         </div>
-        <p className="muted small hint">초식을 고르면 기세 판정이 나온다. 절초는 쓰고 나면 두 차례 쉬어야 하고, 비기는 한 전투에 한 번뿐이다.</p>
       </div>
     );
   }
   if (menu === 'item') {
     return (
-      <div className="stack">
-        <div className="between"><b>아이템</b><button className="btn sm ghost" onClick={() => setMenu('root')}>뒤로</button></div>
-        {items.length ? items.map(([id, n]) => (
-          <button key={id} className="movebtn" style={{ gridTemplateColumns: '1fr auto' }} onClick={() => doManual(() => b.act(0, { type: 'item', id }))}>
-            <span><b>{BATTLE_ITEMS[id].name}</b> <span className="muted small">{BATTLE_ITEMS[id].desc}</span></span><span>×{n}</span>
-          </button>
-        )) : <p className="muted">쓸 수 있는 아이템이 없다. 시장에서 금창약·비표·독분을 살 수 있다.</p>}
+      <div className="stack mpanel">
+        <div className="mhead">
+          <button className="btn sm ghost" onClick={() => setMenu('root')} aria-label="뒤로"><Icon name="back" size={15} /></button>
+          <b className="mtitle">아이템</b>
+        </div>
+        {items.length ? (
+          <div className="mstrip">
+            {items.map(([id, n]) => (
+              <button key={id} className="mcard" title={BATTLE_ITEMS[id].desc} onClick={() => doManual(() => b.act(0, { type: 'item', id }))}>
+                <span className="mcard-tier">×{n}</span>
+                <span className="move-name">{BATTLE_ITEMS[id].name}</span>
+                <span className="mcard-dmg">{BATTLE_ITEMS[id].desc}</span>
+              </button>
+            ))}
+          </div>
+        ) : <p className="muted small">쓸 수 있는 아이템이 없다. 저잣거리에서 금창약·비표·독분을 산다.</p>}
       </div>
     );
   }
