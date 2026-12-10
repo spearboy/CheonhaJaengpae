@@ -26,3 +26,6 @@ dist-ssr
 .playwright-mcp
 
 art-src
+
+.vercel
+.env*
