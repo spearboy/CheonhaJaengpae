@@ -41,3 +41,15 @@ describe('전투 밸런스 (기획서 목표)', () => {
     expect(r).toBeGreaterThan(0.78);
   });
 });
+
+describe('연전 (무림대회)', () => {
+  it('hp0로 남은 체력에서 시작하고, 다음 판은 최대 체력의 10%를 되찾는다', async () => {
+    const { Battle } = await import('./combat');
+    const { nextRoundHp } = await import('./game');
+    const b = new Battle(testFighter(5), testFighter(5), new Rng(1), { hp0: 10 });
+    expect(b.S[0].hp).toBe(10);
+    const r = b.runAuto();
+    const next = nextRoundHp(r);
+    expect(next).toBeCloseTo(Math.min(r.maxHp[0], r.hpLeft[0] + r.maxHp[0] * 0.1));
+  });
+});

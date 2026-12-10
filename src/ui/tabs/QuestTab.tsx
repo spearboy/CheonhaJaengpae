@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { REGION } from '../../data/world';
 import { TAG_NAMES, codeOf, judge } from '../../core/discipline';
-import { abandonQuest, acceptQuest, isBusy, isInjured, questEnemy, resolveQuest, withPreset, type QuestResult } from '../../core/game';
+import { ROUND_NAMES, abandonQuest, acceptQuest, isBusy, isInjured, nextRoundHp, questEnemy, resolveQuest, tournamentBracket, withPreset, type QuestResult } from '../../core/game';
+import type { BattleResult } from '../../core/combat';
 import { DIFF_NAMES, QUEST_NAMES, TWIST_CHOICES, difficultyOf } from '../../core/quests';
 import { boardOf, eventBoard } from '../../core/sim';
 import type { GameState, Quest, QuestChoice, Tag } from '../../core/types';
@@ -117,6 +118,24 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
         enemy, title: q.title, lethal,
         onDone: (r) => finish(act((s) => withPreset(r, () => resolveQuest(s, q.id, idx, twist))), q.title),
       });
+      return;
+    }
+    if (c.fight && q.eventId === 'tournament' && p.regionId === 'henan') {
+      // 무림대회: 예선·준결승·결승을 차례로 직접 싸운다. 이기면 체력 10%를 되찾고 다음 판으로
+      const bracket = act((s) => tournamentBracket(s, q));
+      const results: BattleResult[] = [];
+      const round = (n: number, hp0?: number) => openBattle({
+        enemy: bracket[n], title: `무림대회 ${ROUND_NAMES[n]}`, hp0,
+        onDone: (r) => {
+          results.push(r);
+          if (r.winner === 0 && n < bracket.length - 1) {
+            const next = nextRoundHp(r);
+            toast(`${ROUND_NAMES[n]} 승리! 숨을 고른다 · 체력 ${Math.round(r.hpLeft[0])} → ${Math.round(next)}`, 'good');
+            setTimeout(() => round(n + 1, next), 50);
+          } else finish(act((s) => withPreset(results, () => resolveQuest(s, q.id, idx, twist))), q.title);
+        },
+      });
+      round(0);
       return;
     }
     finish(act((s) => resolveQuest(s, q.id, idx, twist)), q.title);

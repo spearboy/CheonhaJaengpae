@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look } from './three/figure';
-import { ATTACK, CHARGE, GUARD, HURT, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
+import { ATTACK, CHARGE, HURT, guardOf, kindOf, MOTIONS, STANCE, P, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion } from './three/motion';
 
 export type { Look };
 
@@ -143,7 +143,7 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         } else if (a === 'dodge') {
           off = -arc * 0.8; up = arc * 0.45;
           pose = mix(STANCE, P({ lean: -0.25, twist: -0.6, hL: -0.9, kL: 1.3, hR: -0.3, kR: 1.2 }), arc);
-        } else if (a === 'guard') pose = mix(STANCE, GUARD, Math.sin(Math.PI * Math.min(1, t / 0.6)));
+        } else if (a === 'guard') pose = mix(STANCE, guardOf(kindOf('mind', looks[i].weapon), looks[i].weapon), Math.sin(Math.PI * Math.min(1, t / 0.6)));
         else if (a === 'ready') { up = Math.sin(Math.PI * Math.min(1, t / 0.5)) * 0.4; pose = mix(STANCE, P({ hL: -0.9, kL: 1.4, hR: -0.6, kR: 1.3 }), Math.min(1, up * 2)); }
         else if (a === 'glow') glow = 0.6 * Math.sin(Math.PI * Math.min(1, t / 0.7));
         else if (a === 'charge') { glow = 0.5 + 0.3 * Math.sin(now * 20); pose = mix(STANCE, CHARGE, Math.min(1, t / 0.3)); }

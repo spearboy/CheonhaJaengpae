@@ -26,6 +26,7 @@ export interface BattleRequest {
   lethal?: boolean;
   allowManual?: boolean;
   self?: Fighter; // 플레이어 대신 쓸 전투 인물 (무한의 탑 특수 조건 등)
+  hp0?: number; // 연전: 이 체력으로 시작
   onDone: (r: BattleResult) => void;
 }
 
@@ -36,7 +37,7 @@ type Pick = { slot: 0 | 1; move: MoveInfo };
 export function BattleView({ req }: { req: BattleRequest }) {
   const g = getGame()!;
   // 렌더 중에는 갱신 신호를 보내지 않도록 직접 만든다 (시드 난수만 소비)
-  const [b] = useState<Battle>(() => startBattle(g, req.enemy, req.self));
+  const [b] = useState<Battle>(() => startBattle(g, req.enemy, req.self, req.hp0));
   const [lines] = useState(() => battleLines(req.enemy, g.player, repOf(g.player, g.world.top10.includes('player'), monthOf(g.world.day)), g.world.top10, seedOf(req.enemy.id + g.world.day)));
   const [, setTick] = useState(0);
   const [manual, setManual] = useState(() => req.allowManual !== false && g.settings.battleMode !== 'auto');

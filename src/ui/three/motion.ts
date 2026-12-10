@@ -48,9 +48,9 @@ export function scenery(scene: THREE.Scene, spread = 1) { // spread: 소나무·
 }
 
 // ───────── 자세와 동작 ─────────
-// 자세: 왼·오른 어깨(앞으로 듦 x, 벌림 o), 팔꿈치, 엉덩이, 무릎, 몸 숙임, 몸 비틂
-export interface Pose { sLx: number; sLo: number; sRx: number; sRo: number; eL: number; eR: number; hL: number; hR: number; kL: number; kR: number; lean: number; twist: number }
-export const STANCE: Pose = { sLx: -0.95, sLo: 0.2, sRx: -0.35, sRo: 0.3, eL: -1.35, eR: -1.0, hL: -0.45, hR: 0.3, kL: 0.4, kR: 0.5, lean: 0.06, twist: 0.25 };
+// 자세: 왼·오른 어깨(앞으로 듦 x, 벌림 o), 팔꿈치, 손목 비틂(w)·꺾음(f), 엉덩이, 무릎, 몸 숙임, 몸 비틂
+export interface Pose { sLx: number; sLo: number; sRx: number; sRo: number; eL: number; eR: number; wL: number; wR: number; fL: number; fR: number; hL: number; hR: number; kL: number; kR: number; lean: number; twist: number }
+export const STANCE: Pose = { sLx: -0.95, sLo: 0.2, sRx: -0.35, sRo: 0.3, eL: -1.35, eR: -1.0, wL: 0, wR: 0, fL: 0, fR: 0, hL: -0.45, hR: 0.3, kL: 0.4, kR: 0.5, lean: 0.06, twist: 0.25 };
 export const P = (o: Partial<Pose>): Pose => ({ ...STANCE, ...o });
 export const mix = (a: Pose, b: Pose, k: number): Pose => {
   const o = { ...a };
@@ -157,6 +157,8 @@ export function applyPose(r: Rig, p: Pose, breathe: number) {
   aR.root.rotation.set(p.sRx - breathe, 0, p.sRo);
   aL.mid.rotation.x = p.eL;
   aR.mid.rotation.x = p.eR;
+  aL.end.rotation.set(p.fL, p.wL, 0);
+  aR.end.rotation.set(p.fR, p.wR, 0);
   lL.root.rotation.x = p.hL; lL.mid.rotation.x = p.kL; lL.end.rotation.x = -(p.hL + p.kL);
   lR.root.rotation.x = p.hR; lR.mid.rotation.x = p.kR; lR.end.rotation.x = -(p.hR + p.kR);
   r.torso.rotation.set(p.lean, p.twist, 0);
@@ -176,4 +178,85 @@ export function animateTiger(r: Rig, a: string, k: number, now: number, i: numbe
   r.head.rotation.x = -pounce * 0.3 + hurt * 0.4 + breathe;
   r.torso.rotation.x = -pounce * 0.15;
   r.hips.position.y = 0.82;
+}
+
+// ───────── 액션 전투: 3연속기와 병기별 방어 ─────────
+/** 무공 계열과 병기로 정하는 싸움 갈래 */
+export type Kind = 'sword' | 'blade' | 'dual' | 'spear' | 'staff' | 'fist' | 'palm' | 'hidden';
+export function kindOf(family: FxReq['family'], weapon: WeaponKind | null): Kind {
+  if (family === 'sword') return weapon === 'dualsword' ? 'dual' : 'sword';
+  if (family === 'blade') return 'blade';
+  if (family === 'spear') return weapon === 'staff' ? 'staff' : 'spear';
+  if (family === 'fist') return 'fist';
+  if (family === 'palm') return 'palm';
+  if (family === 'hidden' || family === 'poison' || family === 'item') return 'hidden';
+  switch (weapon) {
+    case 'sword': case 'dagger': case 'fan': case 'whip': return 'sword';
+    case 'dualsword': return 'dual';
+    case 'greatsword': case 'blade': return 'blade';
+    case 'glaive': case 'spear': return 'spear';
+    case 'staff': return 'staff';
+    default: return 'fist';
+  }
+}
+const LL = { hL: -0.8, kL: 0.8, hR: 0.5, kR: 0.35, lean: 0.22 }; // 가볍게 내딛은 다리
+const HL = { hL: -1.0, kL: 0.95, hR: 0.6, kR: 0.2, lean: 0.4 }; // 깊게 내딛은 다리
+const M = (keys: Key[], hits: number[]): Motion => ({ keys, hits });
+/** 3연속기: [1타, 2타, 3타]. 3타는 크고 무겁다 */
+export const COMBOS: Record<Kind, [Motion, Motion, Motion]> = {
+  sword: [
+    M([START, K(0.25, { sRx: -1.4, sRo: 1.1, eR: -0.4, wR: -0.5, twist: -0.7 }, 0.15), K(0.45, { sRx: -1.4, sRo: -0.6, eR: -0.05, wR: 0.3, twist: 0.7, ...LL }, 0.6), K(0.7, { sRx: -1.3, sRo: -0.7, twist: 0.7, ...LL }, 0.55), BACK], [0.45]),
+    M([START, K(0.22, { sRx: -0.2, sRo: -0.7, eR: -0.6, wR: 1.2, twist: 0.7 }, 0.15), K(0.45, { sRx: -2.6, sRo: 0.6, eR: -0.1, wR: 0.4, twist: -0.6, ...LL, lean: 0 }, 0.6, 0.08), K(0.7, { sRx: -2.4, sRo: 0.5, ...LL }, 0.55), BACK], [0.45]),
+    M([START, K(0.3, { sRx: -3.0, eR: -0.4, sLx: -2.6, eL: -0.6, lean: -0.15, hL: -0.9, kL: 1.3, hR: -0.2, kR: 1.0 }, 0.3, 0.2), K(0.5, { sRx: -0.55, eR: 0, sLx: -0.7, eL: -0.3, ...HL, lean: 0.55 }, 1.3), K(0.72, { sRx: -0.5, sLx: -0.6, ...HL, lean: 0.5 }, 1.25), BACK], [0.5]),
+  ],
+  blade: [
+    M([START, K(0.28, { sRx: -2.7, sRo: 0.7, eR: -0.5, sLx: -2.3, sLo: 0.5, eL: -0.7, twist: -0.5 }, 0.15), K(0.5, { sRx: -0.7, sRo: -0.5, eR: -0.1, sLx: -0.8, eL: -0.4, twist: 0.6, ...HL }, 0.7), K(0.72, { sRx: -0.6, sRo: -0.5, ...HL }, 0.65), BACK], [0.5]),
+    M([START, K(0.28, { sRx: -1.5, sRo: -0.8, eR: -0.3, sLx: -1.5, sLo: -0.6, eL: -0.5, twist: 1.0 }, 0.15), K(0.5, { sRx: -1.5, sRo: 1.2, eR: -0.1, sLx: -1.3, sLo: 0.9, eL: -0.3, twist: -1.0, ...LL }, 0.7), K(0.72, { sRx: -1.4, sRo: 1.2, twist: -1.0, ...LL }, 0.65), BACK], [0.5]),
+    M([START, K(0.2, { sRx: -1.5, sRo: 1.4, eR: -0.1, sLx: -1.5, sLo: 1.4, eL: -0.1, hL: -0.8, kL: 1.2, hR: 0.2, kR: 1.1 }, 0.2), K(0.55, { sRx: -1.5, sRo: 1.4, eR: -0.1, sLx: -1.5, sLo: 1.4, eL: -0.1, ...HL, lean: 0.15 }, 1.2, 0.15, Math.PI * 2), K(0.75, { sRx: -0.7, sRo: -0.3, ...HL }, 1.15, 0, Math.PI * 2), K(1, {}, 0, 0, Math.PI * 2)], [0.35, 0.55]),
+  ],
+  dual: [
+    M([START, K(0.22, { sRx: -1.3, sRo: 1.0, eR: -0.5, twist: -0.6 }, 0.15), K(0.42, { sRx: -1.3, sRo: -0.6, eR: -0.05, twist: 0.6, ...LL }, 0.55), BACK], [0.42]),
+    M([START, K(0.22, { sLx: -1.3, sLo: 1.0, eL: -0.5, twist: 0.6 }, 0.15), K(0.42, { sLx: -1.3, sLo: -0.6, eL: -0.05, twist: -0.6, ...LL }, 0.55), BACK], [0.42]),
+    M([START, K(0.28, { sRx: -2.6, sRo: 0.9, eR: -0.3, sLx: -2.6, sLo: 0.9, eL: -0.3, lean: -0.1 }, 0.2, 0.1), K(0.5, { sRx: -1.1, sRo: -0.7, eR: 0, sLx: -1.1, sLo: -0.7, eL: 0, ...HL }, 1.2), K(0.72, { sRx: -1.0, sRo: -0.7, sLx: -1.0, sLo: -0.7, ...HL }, 1.15), BACK], [0.42, 0.5]),
+  ],
+  spear: [
+    M([START, K(0.22, { sRx: -0.9, eR: -1.7, sLx: -1.0, eL: -0.9, twist: -0.5 }, 0.1), K(0.42, { sRx: -1.55, eR: 0, sLx: -1.4, eL: -0.3, twist: 0.2, ...LL }, 0.7), BACK], [0.42]),
+    M([START, K(0.25, { sRx: -1.3, sRo: 0.9, eR: -0.6, sLx: -1.2, sLo: 0.6, eL: -0.8, twist: -0.9 }, 0.1), K(0.48, { sRx: -1.3, sRo: -0.7, eR: -0.2, sLx: -1.2, sLo: -0.5, eL: -0.6, twist: 0.9, ...LL }, 0.6), BACK], [0.48]),
+    M([START, K(0.3, { sRx: -0.7, eR: -1.9, sLx: -0.9, eL: -1.2, twist: -0.6, hL: -0.9, kL: 1.3, hR: 0.1, kR: 1.2 }, 0), K(0.5, { sRx: -1.6, eR: 0, sLx: -1.45, eL: -0.2, twist: 0.25, ...HL, lean: 0.5 }, 1.8), K(0.72, { sRx: -1.55, sLx: -1.4, ...HL }, 1.7), BACK], [0.5]),
+  ],
+  staff: [
+    M([START, K(0.25, { sRx: -1.4, sRo: 1.0, eR: -0.5, sLx: -1.3, sLo: 0.7, eL: -0.7, twist: -0.8 }, 0.1), K(0.45, { sRx: -1.4, sRo: -0.6, eR: -0.2, sLx: -1.3, sLo: -0.4, eL: -0.5, twist: 0.8, ...LL }, 0.6), BACK], [0.45]),
+    M([START, K(0.25, { sRx: 0.1, eR: -0.6, sLx: -0.2, eL: -0.9, lean: 0.3, hL: -0.8, kL: 1.1 }, 0.1), K(0.45, { sRx: -2.5, eR: -0.2, sLx: -2.2, eL: -0.4, lean: -0.15 }, 0.6, 0.15), BACK], [0.45]),
+    M([START, K(0.3, { sRx: -3.0, eR: -0.2, sLx: -3.0, eL: -0.2, lean: -0.2 }, 0.2, 0.35), K(0.52, { sRx: -1.0, eR: 0, sLx: -1.0, eL: 0, ...HL, lean: 0.6 }, 1.3), K(0.74, { sRx: -0.9, sLx: -0.9, ...HL, lean: 0.55 }, 1.25), BACK], [0.52]),
+  ],
+  fist: [
+    M([START, K(0.2, { sLx: -0.7, eL: -2.0, twist: 0.3 }, 0.1), K(0.4, { sLx: -1.55, eL: -0.05, sRx: -0.7, eR: -2.0, twist: -0.4, ...LL }, 0.5), BACK], [0.4]),
+    M([START, K(0.2, { sRx: -0.6, eR: -2.1, twist: -0.4 }, 0.1), K(0.42, { sRx: -1.55, sRo: 0.05, eR: -0.05, sLx: -0.6, eL: -1.9, twist: 0.6, ...LL }, 0.6), BACK], [0.42]),
+    M([START, K(0.25, { sLx: -1.3, eL: -1.6, sRx: -1.2, eR: -1.6, hR: 0.6, kR: 0.8, twist: 0.6 }, 0.2, 0, -0.6), K(0.5, { sLx: -0.9, sLo: 0.9, eL: -0.6, sRx: -0.9, sRo: 0.9, eR: -0.6, hR: -1.6, kR: 0.15, hL: -0.2, kL: 0.4, lean: -0.35, twist: 0 }, 0.9, 0.1, Math.PI * 1.4), K(0.75, { hR: -1.2, kR: 0.6, lean: -0.2 }, 0.85, 0, Math.PI * 2), K(1, {}, 0, 0, Math.PI * 2)], [0.5]),
+  ],
+  palm: [
+    M([START, K(0.22, { sRx: -0.5, eR: -2.0, fR: -0.6, twist: -0.3 }, 0.1), K(0.42, { sRx: -1.5, eR: -0.1, fR: -1.2, twist: 0.4, ...LL }, 0.55), BACK], [0.42]),
+    M([START, K(0.22, { sLx: -0.5, eL: -2.0, fL: -0.6, twist: 0.3 }, 0.1), K(0.42, { sLx: -1.5, eL: -0.1, fL: -1.2, twist: -0.4, ...LL }, 0.55), BACK], [0.42]),
+    M([START, K(0.3, { sLx: 0.4, sLo: 0.5, eL: -1.2, sRx: 0.4, sRo: 0.5, eR: -1.2, hL: -0.9, kL: 1.2, hR: 0.4, kR: 1.0, lean: -0.15, twist: -0.3 }, -0.1), K(0.52, { sLx: -1.5, eL: 0, fL: -1.3, sRx: -1.5, eR: 0, fR: -1.3, sLo: 0, sRo: 0, ...HL, lean: 0.45, twist: 0 }, 1.0), K(0.74, { sLx: -1.45, sRx: -1.45, fL: -1.3, fR: -1.3, ...HL }, 0.95), BACK], [0.52]),
+  ],
+  hidden: [
+    M([START, K(0.25, { sRx: -2.9, eR: -1.3, twist: -0.4 }, 0), K(0.42, { sRx: -1.3, eR: -0.1, sRo: -0.2, twist: 0.45, lean: 0.2 }, 0.2), BACK], [0.42]),
+    M([START, K(0.25, { sLx: -1.3, sLo: 1.3, eL: -1.2, twist: 0.6 }, 0), K(0.42, { sLx: -1.4, sLo: -0.4, eL: -0.1, twist: -0.5 }, 0.2), BACK], [0.42]),
+    M([START, K(0.2, { sRx: -1.4, sRo: 1.3, eR: -0.5, sLx: -1.4, sLo: 1.3, eL: -0.5, hL: -0.9, kL: 1.3 }, -0.2, 0.3), K(0.5, { sRx: -1.4, sRo: -0.3, eR: -0.1, sLx: -1.4, sLo: -0.3, eL: -0.1 }, -0.3, 0.5, Math.PI * 2), K(0.8, {}, -0.3, 0, Math.PI * 2), K(1, {}, 0, 0, Math.PI * 2)], [0.35, 0.5]),
+  ],
+};
+
+/** 병기에 맞는 막기 자세 */
+export function guardOf(kind: Kind, weapon: WeaponKind | null): Pose {
+  const legs = { hL: -0.65, kL: 0.95, hR: 0.35, kR: 0.95, lean: 0.1 };
+  if (weapon === 'shield') return P({ sLx: -1.45, sLo: -0.35, eL: -0.5, wL: 1.2, sRx: -0.5, eR: -1.4, twist: -0.25, ...legs });
+  if (weapon === 'fan') return P({ sRx: -1.5, sRo: -0.4, eR: -1.3, wR: 1.5, fR: 0.3, sLx: -0.8, eL: -1.6, ...legs });
+  switch (kind) {
+    case 'sword': return P({ sRx: -1.15, sRo: -0.35, eR: -1.0, wR: 1.35, fR: 0.5, sLx: -1.0, sLo: -0.3, eL: -1.6, twist: -0.15, ...legs }); // 비스듬히 세운 칼날
+    case 'blade': return P({ sRx: -1.0, sRo: -0.2, eR: -1.5, wR: 1.55, fR: 1.1, sLx: -1.0, sLo: -0.45, eL: -1.5, fL: 0.8, twist: -0.2, ...legs }); // 두 손으로 세운 칼
+    case 'dual': return P({ sRx: -1.2, sRo: -0.5, eR: -1.3, wR: 0.8, fR: 0.9, sLx: -1.2, sLo: -0.5, eL: -1.3, wL: -0.8, fL: 0.9, ...legs }); // X자
+    case 'spear': case 'staff': return P({ sRx: -1.0, sRo: 0.1, eR: -1.4, wR: 1.57, fR: 1.2, sLx: -1.0, sLo: 0.25, eL: -1.4, wL: -1.57, fL: 1.2, twist: 0, ...legs }); // 가로로 든 자루
+    case 'palm': return P({ sRx: -1.2, sRo: -0.2, eR: -0.9, fR: -1.3, sLx: -0.8, sLo: 0.1, eL: -1.7, fL: -1.2, twist: -0.3, ...legs }); // 손바닥으로 흘리기
+    default: return P({ sLx: -1.5, sLo: -0.7, eL: -1.95, sRx: -1.5, sRo: -0.7, eR: -1.95, lean: 0.2, hL: -0.65, kL: 0.95, hR: 0.35, kR: 0.95 }); // 팔 교차
+  }
 }

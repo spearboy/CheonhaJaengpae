@@ -536,21 +536,24 @@ export function makeEnemy(s: GameState, stage: number, sectId: string | null, fa
 
 /** 플레이어 vs 적. 패배하면 중상과 기절(1~6개월), 생사결이면 사망 */
 /** 수동 전투로 이미 치른 결과. 화면이 withPreset으로 넘긴다 */
-let preset: BattleResult | null = null;
-export function withPreset<T>(result: BattleResult, fn: () => T): T {
-  preset = result;
-  try { return fn(); } finally { preset = null; }
+let presets: BattleResult[] = [];
+/** 화면에서 직접 싸운 결과를 차례로 쓰게 한다 (연전이면 여러 개) */
+export function withPreset<T>(result: BattleResult | BattleResult[], fn: () => T): T {
+  presets = Array.isArray(result) ? [...result] : [result];
+  try { return fn(); } finally { presets = []; }
 }
 export const battleItems = (p: Player) => Object.fromEntries(p.items.filter((i) => BATTLE_ITEMS[i.id] && i.count > 0).map((i) => [i.id, i.count]));
 /** 화면에서 수동 전투를 시작할 때 쓰는 전투 객체 */
-export function startBattle(s: GameState, enemy: Person, self?: Fighter) {
-  return useRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player) }));
+export function startBattle(s: GameState, enemy: Person, self?: Fighter, hp0?: number) {
+  return useRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player), hp0 }));
 }
+/** 연전에서 이긴 뒤 다음 판 체력: 남은 체력 + 최대 체력의 10% */
+export const TOURNEY_HEAL = 0.1;
+export const nextRoundHp = (r: BattleResult) => Math.min(r.maxHp[0], r.hpLeft[0] + r.maxHp[0] * TOURNEY_HEAL);
 
-export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string } = {}): FightOutcome {
+export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string; hp0?: number } = {}): FightOutcome {
   const p = s.player;
-  const result = preset ?? useRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p) }).runAuto());
-  preset = null;
+  const result = presets.shift() ?? useRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p), hp0: opts.hp0 }).runAuto());
   for (const [id, n] of Object.entries(result.itemsUsed)) { const it = p.items.find((x) => x.id === id); if (it) it.count = Math.max(0, it.count - n); }
   p.items = p.items.filter((x) => x.count > 0);
   if (result.itemsUsed.poison) applyTags(s, { poison: result.itemsUsed.poison });
@@ -693,16 +696,26 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   return res;
 }
 
+export const ROUND_NAMES = ['예선', '준결승', '결승'];
+/** 무림대회 상대 셋: 한 번 정하면 의뢰에 붙여 두어 직접 싸울 때와 결과가 같다 */
+export function tournamentBracket(s: GameState, q: Quest): Person[] {
+  const p = s.player;
+  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, Math.max(1, p.stage + round - 1 + useRng(s, (r) => r.int(0, 1))), useRng(s, (r) => r.pick(SECTS).id)));
+  return q.bracket;
+}
+
 function tournamentRun(s: GameState, q: Quest): QuestResult {
   const p = s.player;
   const res: QuestResult = { text: [], silver: 0, fame: 0, tags: { duel: 3 }, success: true };
   if (p.regionId !== 'henan') return { ...res, success: false, text: ['무림대회는 하남에서 열린다. 먼저 하남으로 가야 한다.'] };
-  for (let round = 0; round < 3; round++) {
-    const e = makeEnemy(s, Math.max(1, p.stage + round - 1 + useRng(s, (r) => r.int(0, 1))), useRng(s, (r) => r.pick(SECTS).id));
-    const out = fight(s, e, { duel: true });
+  let hp0: number | undefined;
+  for (const [round, e] of tournamentBracket(s, q).entries()) {
+    const out = fight(s, e, { duel: true, hp0 });
     res.fight = out;
-    res.text.push(`${['예선', '준결승', '결승'][round]}: ${out.text}`);
+    res.text.push(`${ROUND_NAMES[round]}: ${out.text}`);
     if (!out.won) { res.success = false; break; }
+    hp0 = nextRoundHp(out.result);
+    if (round < 2) res.text.push(`숨을 고르고 기력을 조금 되찾았다 (체력 +${Math.round(TOURNEY_HEAL * 100)}%).`);
   }
   if (res.success) {
     res.silver = q.silver; res.fame = q.fame;

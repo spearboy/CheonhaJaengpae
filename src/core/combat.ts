@@ -177,7 +177,7 @@ export class Battle {
   private log: boolean;
   maxActions: number;
 
-  constructor(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number; items?: Record<string, number> } = {}) {
+  constructor(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number; items?: Record<string, number>; hp0?: number } = {}) {
     this.rng = rng;
     this.log = opts.log !== false;
     this.maxActions = opts.maxActions ?? 300;
@@ -190,6 +190,7 @@ export class Battle {
     };
     this.S = [mk(a, b, { ...(opts.items ?? {}) }), mk(b, a, {})];
     this.maxHp = [this.S[0].d.hp, this.S[1].d.hp];
+    if (opts.hp0 !== undefined) this.S[0].hp = Math.max(1, Math.min(this.maxHp[0], opts.hp0)); // 연전: 앞 판에서 남은 체력으로 시작
   }
 
   get done() { return this.S[0].hp <= 0 || this.S[1].hp <= 0 || this.actions >= this.maxActions; }

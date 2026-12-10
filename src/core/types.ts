@@ -157,6 +157,7 @@ export interface Quest {
   eventId?: string;
   legendId?: string;
   enemy?: Person; // 정해진 상대 (수동 전투용)
+  bracket?: Person[]; // 무림대회 예선·준결승·결승 상대
 }
 
 export interface ActiveEvent {

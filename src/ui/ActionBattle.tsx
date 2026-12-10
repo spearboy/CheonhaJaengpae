@@ -7,17 +7,19 @@ import type { MoveInfo } from '../core/moves';
 import { sfx } from './sfx';
 import { FxKit, Trail, fxColor, type FxReq } from './three/fx';
 import { buildFigure, toonGradient, type Look, type Rig } from './three/figure';
-import { CHARGE, GUARD, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, mix, motionOf, sample, scenery, type Motion, type Pose } from './three/motion';
+import { CHARGE, COMBOS, HURT, MOTIONS, P, STANCE, animateTiger, applyPose, guardOf, kindOf, mix, motionOf, sample, scenery, type Kind, type Motion, type Pose } from './three/motion';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures'] }
-interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean }
+interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
 interface Actor {
   pos: THREE.Vector3; vy: number; yaw: number; act: Act | null;
   dash: number; dashCd: number; hurt: number; dodge: number; block: boolean; walk: number; moving: number;
+  next: number; comboWin: number; queued: boolean; // 연속기: 다음 타, 이어 칠 수 있는 남은 시간, 미리 누른 입력
+  down: number; blockHit: number; // 넘어짐(초), 막고 밀림(초)
   cd: Record<string, number>; // 절초 쿨타임(초)
 }
 
-const ARENA = 9;
+const ARENA = 22;
 const GRAV = 16;
 
 /** 공격 사거리: 계열·병기에 따라 */
@@ -59,29 +61,41 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const scene = new THREE.Scene();
     const sky = '#ebe2cd';
     scene.background = new THREE.Color(sky);
-    scene.fog = new THREE.Fog(sky, 14, 40);
+    scene.fog = new THREE.Fog(sky, 24, 80);
     const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
     scene.add(new THREE.HemisphereLight('#fff8ea', '#8a7a60', 1.5));
     const sun = new THREE.DirectionalLight('#fff4e0', 1.6);
     sun.position.set(-5, 10, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 30 });
+    Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+    scene.add(sun.target);
     scene.add(sun);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(50, 64), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 96), new THREE.MeshToonMaterial({ color: '#d9cdaf' }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA - 0.08, ARENA, 96), new THREE.MeshBasicMaterial({ color: '#8a7a5a', transparent: true, opacity: 0.6 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA - 0.12, ARENA, 160), new THREE.MeshBasicMaterial({ color: '#8a7a5a', transparent: true, opacity: 0.6 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
     scene.add(ring);
-    scenery(scene, 2.4);
+    scenery(scene, 6);
+    // 경기장 가장자리의 바위와 깃발: 넓은 땅에서 거리감을 준다
+    const edgeM = new THREE.MeshToonMaterial({ color: '#8b8475' }), poleM = new THREE.MeshToonMaterial({ color: '#4a3a2a' }), flagM = new THREE.MeshToonMaterial({ color: '#a8322a', side: THREE.DoubleSide });
+    for (let k = 0; k < 16; k++) {
+      const t = (k / 16) * Math.PI * 2, rr = ARENA + 1.2 + (k % 3) * 0.6;
+      if (k % 4 === 0) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 6), poleM); pole.position.set(Math.cos(t) * rr, 1.6, Math.sin(t) * rr); pole.castShadow = true; scene.add(pole);
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), flagM); flag.position.set(Math.cos(t) * rr + 0.45, 2.85, Math.sin(t) * rr); scene.add(flag);
+      } else {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + (k % 3) * 0.3, 0), edgeM); rock.position.set(Math.cos(t) * rr, 0.25, Math.sin(t) * rr); rock.rotation.set(k, k * 2, 0); rock.castShadow = rock.receiveShadow = true; scene.add(rock);
+      }
+    }
     const grad = toonGradient();
     const rigs: Rig[] = looks.map((lk) => { const r = buildFigure(lk, grad); scene.add(r.root); return r; });
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
     const A: [Actor, Actor] = [0, 1].map((i) => ({
-      pos: new THREE.Vector3(i ? 2.5 : -2.5, 0, i ? -2.5 : 2.5), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {},
+      pos: new THREE.Vector3(i ? 3 : -3, 0, i ? -3 : 3), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {}, next: 0, comboWin: 0, queued: false, down: 0, blockHit: 0,
     })) as [Actor, Actor];
     A.forEach((a, i) => { const d = A[1 - i].pos.clone().sub(a.pos); a.yaw = Math.atan2(d.x, d.z); });
 
@@ -89,12 +103,12 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const spd = (i: 0 | 1) => Math.min(1.5, Math.max(0.75, b.S[i].d.speed / Math.max(1, b.S[0].d.speed)));
     const stage = b.S[1].f.stage;
     const foeSkill = Math.min(1, stage / 18 + spd(1) * 0.15); // 0~1
-    const ai = { think: 0, strafe: 1, cd: 1.2, wantBlock: 0 };
+    const ai = { think: 0, strafe: 1, cd: 1.2, wantBlock: 0, chain: 0 }; // chain: 이어 칠 연속기 수
 
     // 입력
     const keys = new Set<string>();
     // 카메라는 내 인물 뒤에서 적을 바라보게 시작한다
-    let yaw = Math.atan2(A[0].pos.x - A[1].pos.x, A[0].pos.z - A[1].pos.z), pitch = 0.25, clickQ = false, blocking = false, loaded = -1, paused = true, combo = 0, free = false; // free: 포인터 잠금이 안 되는 환경에서 잠금 없이 조작
+    let yaw = Math.atan2(A[0].pos.x - A[1].pos.x, A[0].pos.z - A[1].pos.z), pitch = 0.25, clickQ = false, blocking = false, loaded = -1, paused = true, free = false; // free: 포인터 잠금이 안 되는 환경에서 잠금 없이 조작
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (e.code === 'Escape') { if (free) { paused = true; setLocked(false); keys.clear(); } return; }
       if (down) keys.add(e.code); else keys.delete(e.code);
@@ -133,6 +147,24 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const facing = (i: 0 | 1) => new THREE.Vector3(Math.sin(A[i].yaw), 0, Math.cos(A[i].yaw));
     const toFoe = (i: 0 | 1) => A[1 - i].pos.clone().sub(A[i].pos).setY(0);
 
+    /** 연속기 한 타: 무공 계열·병기마다 다른 1·2·3타 */
+    const kinds = [0, 1].map((i) => kindOf((i === 0 ? basics[0]?.family : (b.options(1)[0]?.art.family as FxReq['family'])) ?? 'fist', looks[i].weapon)) as [Kind, Kind];
+    const foeBasics = () => { const o = b.options(1)[0]; return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures })) : []; };
+    const startCombo = (i: 0 | 1) => {
+      const a = A[i];
+      const list = i === 0 ? basics : foeBasics();
+      if (!list.length) return;
+      const step = a.comboWin > 0 ? a.next : 0;
+      const skill = list[step % list.length];
+      const motion = looks[i].beast ? MOTIONS.punch[0] : COMBOS[kinds[i]][step];
+      const dur = [0.36, 0.4, 0.58][step] / spd(i) * (kinds[i] === 'blade' || kinds[i] === 'staff' ? 1.15 : 1);
+      a.act = { kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big: false, step };
+      a.next = (step + 1) % 3;
+      a.queued = false;
+      trails[i].color.copy(fxColor(skill.natures));
+      if (step === 2) kit.dust(a.pos.clone(), 0.9);
+    };
+
     /** 공격 시작 */
     const startAttack = (i: 0 | 1, skill: Skill) => {
       const big = skill.move.tier === 'ultimate';
@@ -140,7 +172,8 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       const motion = looks[i].beast ? MOTIONS.punch[0] : motionOf(q, looks[i].weapon);
       const base = big ? 0.8 : 0.42;
       const dur = base / (big ? 1 : spd(i) * (i === 0 ? 1.05 : 1));
-      A[i].act = { kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big };
+      A[i].act = { kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big, step: -1 };
+      A[i].comboWin = 0;
       trails[i].color.copy(fxColor(skill.natures));
       if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i]} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
       if (skill.move.tier === 'finisher') A[i].cd[skill.move.name] = 4.5;
@@ -158,10 +191,12 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       if (!inRange) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
       if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); } return; }
       const q: FxReq = { side: i, family: act.skill.family, natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name };
+      const heavy = act.big || act.step === 2;
+      if (heavy) q.tier = act.big ? 'ultimate' : 'finisher';
       if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[j].hurt = Math.max(A[j].hurt, 0.12); sfx.hit(false); return; }
       if (A[j].block) b.S[j].stance = 'defend';
       const n0 = b.events.length;
-      b.act(i, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: i === 0 ? 1 : 0 });
+      b.act(i, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : i === 0 ? 1 : 0 });
       b.S[i].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
       const evs = b.events.slice(n0) as BattleEvent[];
       for (const e of evs) {
@@ -170,11 +205,22 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         if (e.dmg <= 0) continue;
         kit.play({ ...q, crit: e.crit }, from, to, 0);
         pop(tgt.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, act.big ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
-        if (e.note === '막아냄') { sfx.block(); pop(tgt.pos, '막아냄', 'info'); } else if (e.crit) sfx.crit(); else sfx.hit(act.big || act.skill.move.tier === 'finisher');
-        const hurtTime = act.big || e.crit ? 0.45 : 0.28;
-        tgt.hurt = Math.max(tgt.hurt, hurtTime);
+        const away = d.clone().normalize().multiplyScalar(e.side === i ? 1 : -1);
+        if (e.note === '막아냄') {
+          // 막았다: 병기 끝에서 불꽃이 튀고 몸이 밀린다
+          sfx.block(); pop(tgt.pos, '막아냄', 'info');
+          const ti = (e.side === i ? j : i) as 0 | 1;
+          rigs[ti].tip.getWorldPosition(v);
+          kit.sparks(v.clone(), new THREE.Color('#ffd27a'), 26, 1.1);
+          tgt.blockHit = 0.25;
+          tgt.pos.addScaledVector(away, heavy ? 0.8 : 0.35);
+          continue;
+        }
+        if (e.crit) sfx.crit(); else sfx.hit(heavy);
+        tgt.hurt = Math.max(tgt.hurt, heavy || e.crit ? 0.45 : 0.28);
         if (tgt.act && !tgt.act.big) tgt.act = null; // 비기 중에는 끊기지 않는다
-        tgt.pos.addScaledVector(d.clone().normalize().multiplyScalar(e.side === i ? 1 : -1), act.big ? 1.2 : 0.45);
+        tgt.pos.addScaledVector(away, act.big ? 1.6 : act.step === 2 ? 1.1 : 0.4);
+        if (act.big || (act.step === 2 && e.crit)) { tgt.down = 1.1; tgt.hurt = 1.1; kit.dust(tgt.pos.clone(), 1.2); } // 넘어뜨린다
       }
       b.S[j].stance = null;
       setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp] }));
@@ -193,6 +239,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         else if (r < 0.15 + foeSkill * 0.35) ai.wantBlock = 0.5;
       }
       me.block = ai.wantBlock > 0; ai.wantBlock -= dt;
+      if (me.act && me.act.step >= 0 && ai.chain > 0 && me.act.t / me.act.dur > 0.4) { me.queued = true; }
       if (me.act || me.hurt > 0) return { move: new THREE.Vector3() };
       if (ai.think <= 0) { ai.think = 0.6 + Math.random() * 0.8 - foeSkill * 0.3; ai.strafe = Math.random() < 0.5 ? -1 : 1; }
       const dirN = d.clone().normalize();
@@ -203,7 +250,8 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         const { action } = b.auto(1);
         if (action.type === 'attack') {
           const o = b.options(1).find((x) => x.slot === action.slot) ?? b.options(1)[0];
-          startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [] });
+          if (action.move.tier === 'move') { startCombo(1); ai.chain = Math.random() < 0.35 + foeSkill * 0.55 ? (Math.random() < foeSkill ? 2 : 1) : 0; }
+          else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [] });
         } else if (action.type === 'defend') ai.wantBlock = 0.8;
         else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } }
         return { move: new THREE.Vector3() };
@@ -241,13 +289,14 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
             const ready = s.move.tier === 'ultimate' ? !b.S[0].ultUsed[s.slot] : !(me.cd[s.move.name] > 0);
             if (ready) { sk = s; loaded = -1; } else { pop(me.pos, '아직 못 쓴다', 'info'); loaded = -1; }
           }
-          sk ??= basics.length ? basics[combo++ % basics.length] : undefined;
-          if (sk) {
-            const d = toFoe(0);
-            me.yaw = d.length() < 7 && camF.angleTo(d.clone().normalize()) < 1.3 ? Math.atan2(d.x, d.z) : Math.atan2(camF.x, camF.z);
-            startAttack(0, sk);
-          }
-        } else if (clickQ && me.act) { /* 연타 입력은 버린다 */ clickQ = false; }
+          const d = toFoe(0);
+          me.yaw = d.length() < 8 && camF.angleTo(d.clone().normalize()) < 1.3 ? Math.atan2(d.x, d.z) : Math.atan2(camF.x, camF.z);
+          if (sk) startAttack(0, sk); else startCombo(0);
+        } else if (clickQ && me.act) {
+          // 연속기 중에 누르면 다음 타를 예약한다
+          if (me.act.step >= 0 && me.act.step < 2 && me.act.t / me.act.dur > 0.3) me.queued = true;
+          clickQ = false;
+        }
         stepActor(0, wish.lengthSq() ? wish.normalize() : wish, dt, 5.2 * spd(0));
         // ── 적
         const { move } = think(dt);
@@ -260,6 +309,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       if (endT >= 0 && now - endT > 1.4) { endT = -2; onEnd(); }
       // ── 그리기
       rigs.forEach((r, i) => drawActor(r, i as 0 | 1));
+      sun.position.set(A[0].pos.x - 5, 10, A[0].pos.z + 6); sun.target.position.copy(A[0].pos);
       // 카메라: 내 인물 뒤
       const me = A[0];
       const dist = 5.2;
@@ -280,6 +330,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     function stepActor(i: 0 | 1, wish: THREE.Vector3, dt: number, speed: number) {
       const a = A[i];
       a.dashCd = Math.max(0, a.dashCd - dt); a.dodge = Math.max(0, a.dodge - dt); a.hurt = Math.max(0, a.hurt - dt);
+      a.comboWin = Math.max(0, a.comboWin - dt); a.down = Math.max(0, a.down - dt); a.blockHit = Math.max(0, a.blockHit - dt);
       for (const k of Object.keys(a.cd)) a.cd[k] = Math.max(0, a.cd[k] - dt);
       // 공격 진행: 키프레임의 앞으로 나감(f)을 실제 이동으로 쓴다
       if (a.act) {
@@ -294,7 +345,18 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         a.pos.addScaledVector(fwd, Math.max(-1, Math.min(room, df * 0.75)));
         const hits = act.motion.hits;
         while (act.hitIdx < hits.length && k1 >= hits[act.hitIdx]) { resolve(i, act, act.hitIdx === hits.length - 1); act.hitIdx++; }
-        if (k1 >= 1) a.act = null;
+        if (k1 >= 1) {
+          const wasStep = act.step;
+          a.act = null;
+          if (wasStep >= 0 && wasStep < 2) {
+            a.comboWin = 0.45;
+            if (a.queued) {
+              if (i === 1) ai.chain--;
+              const d = toFoe(i); if (d.length() < 6) a.yaw = Math.atan2(d.x, d.z);
+              startCombo(i);
+            }
+          } else a.comboWin = 0;
+        }
         wish = new THREE.Vector3();
       }
       if (a.hurt > 0) wish = new THREE.Vector3();
@@ -329,7 +391,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         pose = s.pose; up = s.up; spin = s.spin; swinging = k > 0.1 && k < 0.8;
       } else if (a.hurt > 0) pose = mix(STANCE, HURT, Math.min(1, a.hurt * 4));
       else if (a.dash > 0) pose = P({ lean: 0.6, sLx: 0.6, sRx: 0.6, eL: -0.2, eR: -0.2, hL: -0.9, kL: 1.2, hR: 0.6, kR: 0.4 });
-      else if (a.block) pose = GUARD;
+      else if (a.block) { pose = guardOf(kinds[i], looks[i].weapon); if (a.blockHit > 0) pose = mix(pose, HURT, a.blockHit * 1.2); }
       else if (a.pos.y > 0.05) pose = P({ hL: -1.2, kL: 1.8, hR: -0.6, kR: 1.6, sLx: -1.8, sLo: 0.6, sRx: -1.8, sRo: 0.6, eL: -0.4, eR: -0.4 });
       else if (a.moving > 0) pose = mix(STANCE, runPose, a.moving);
       if (b.done && b.winner !== i) pose = CHARGE;
@@ -340,7 +402,9 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       r.sway.forEach((s, j) => { s.rotation.x = Math.sin(now * 3.2 + j * 1.7 + i) * 0.06 + (a.moving + (a.dash > 0 ? 1 : 0)) * 0.3 * (j % 2 ? -1 : 1) * (j < 2 ? 1 : 0.5); });
       // 쓰러짐
       const ko = b.done && b.winner !== i;
-      const down = ko ? Math.min(1, (now - (r.root.userData.koAt ??= now)) * 1.6) : 0;
+      // 넘어짐: 쓰러졌다가(0.25초) 누워 있다가 일어난다(마지막 0.35초)
+      const knock = a.down > 0 ? (a.down > 0.85 ? (1.1 - a.down) / 0.25 : a.down < 0.35 ? a.down / 0.35 : 1) : 0;
+      const down = ko ? Math.min(1, (now - (r.root.userData.koAt ??= now)) * 1.6) : knock;
       if (r.beast) r.root.rotation.z = down * 1.3;
       else if (down > 0) { r.hips.rotation.x = -down * 1.45; r.hips.position.y = r.hips.position.y * (1 - down) + 0.3 * down; }
       else r.hips.rotation.x = 0;
