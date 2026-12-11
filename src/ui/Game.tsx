@@ -14,6 +14,7 @@ import { Chip, Icon } from './Icon';
 import { act, closeResult, fastForward, openBattle, refresh, saveNow, saveStatus, showResult, toast, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
+import { pendingBreak } from '../core/statWalls';
 import { QuestTab } from './tabs/QuestTab';
 import { RecordTab } from './tabs/RecordTab';
 import { TrainingTab } from './tabs/TrainingTab';
@@ -46,6 +47,8 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   const notice = g.notices.find((n) => n.pause);
   const gv = guideView(g);
   const guideTab = gv?.current && gv.current.tab !== 'skip' ? gv.current.tab : null;
+  // 큰 경지를 넘었는데 아직 능력치를 안 봤으면 인물 탭에 점
+  const breakTab = pendingBreak(g.player) ? 'char' : null;
 
   return (
     <div className="app paper-bg">
@@ -61,7 +64,7 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
       </main>
       <nav className="tabs" aria-label="주 메뉴">
         {TABS.map((t) => (
-          <button key={t.id} className={`${tab === t.id ? 'on' : ''} ${guideTab === t.id && tab !== t.id ? 'guide-dot' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
+          <button key={t.id} className={`${tab === t.id ? 'on' : ''} ${(guideTab === t.id || breakTab === t.id) && tab !== t.id ? 'guide-dot' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
             <span className="glyph">{t.glyph}</span>{t.name}
           </button>
         ))}

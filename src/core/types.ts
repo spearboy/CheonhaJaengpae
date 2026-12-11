@@ -295,6 +295,8 @@ export interface Player extends Person {
   masteryTarget: string | null;
   enlightenProgress: number; // 현재 단계 수련 진행도 0~1
   breakthroughReady: boolean;
+  /** 능력치 화면에서 마지막으로 본 큰 경지(0~8). 이보다 높으면 다음에 능력치를 열 때 벽이 깨지는 연출을 한 번 보여 준다 */
+  seenRealm?: number;
   masterId: string | null;
   rivalIds: string[];
   legendClues: Record<string, number>; // 전설 id → 단서 수 (0~3)

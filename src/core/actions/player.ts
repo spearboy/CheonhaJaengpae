@@ -49,7 +49,7 @@ export function createPlayer(r: Rng, opts: { name: string; origin: Player['origi
     weapon: null, shield: null, sectId: null, role: 'wanderer', birthMonth: opts.month, lifespan, talent, alignment: 0, fame: 0, alive: true, wins: 0, losses: 0, agingShift,
     regionId: opts.regionId, silver: ORIGINS[o].silver, membership: null, pastSects: [], descents: 0, expulsions: [], rejoinCount: {}, tagTotals: {}, confiscated: {},
     inventory: [], items: [], titles: [], mainTitle: null, nickname: null, endings: [], origin: o, gender: 'm', constitution: c, activeQuests: [], travel: null, busyUntilDay: 0, busyLabel: '',
-    seclusion: null, trainingFocus: 'inner', masteryTarget: null, enlightenProgress: 0, breakthroughReady: false, masterId: null, rivalIds: [], legendClues: {}, legendHeard: [],
+    seclusion: null, trainingFocus: 'inner', masteryTarget: null, enlightenProgress: 0, breakthroughReady: false, seenRealm: 0, masterId: null, rivalIds: [], legendClues: {}, legendHeard: [],
     legendsSeen: [], tower: { best: 0, bestDays: null }, generation: opts.generation ?? 1, retired: false, combatsWon: 0, sectsVisited: [], ngPlus: 0, beatStrongest: [], secretFound: [],
   };
 }
