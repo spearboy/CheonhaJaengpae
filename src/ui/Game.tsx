@@ -7,6 +7,7 @@ import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, leaderTitle
 import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
 import { BattleView } from './BattleView';
+import { EncounterModal } from './EncounterModal';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
@@ -76,6 +77,7 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
         </Modal>
       )}
       {!ui.battle && !ui.modal && g.player.succession && <SuccessionModal g={g} />}
+      {!ui.battle && !ui.modal && !g.player.succession && !notice && g.player.encounter && <EncounterModal g={g} />}
       {!ui.battle && !ui.modal && !g.player.succession && notice && (
         <Modal kind={notice.kind === 'event' ? 'event' : notice.kind} onClose={() => dismiss(notice.id)}>
           <h2>{notice.title}</h2>
@@ -167,7 +169,7 @@ function SuccessionModal({ g }: { g: GameState }) {
 function dismiss(id: number) {
   act((s) => {
     s.notices = s.notices.filter((n) => n.id !== id);
-    if (!s.notices.some((n) => n.pause) && !s.player.succession && !ui.userPaused) s.settings.paused = false;
+    if (!s.notices.some((n) => n.pause) && !s.player.succession && !s.player.encounter && !ui.userPaused) s.settings.paused = false;
   });
 }
 
@@ -182,7 +184,7 @@ function useClock(g: GameState, menuOpen: boolean) {
       last.current = now;
       const s = g;
       s.playMs += dt * 1000;
-      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
+      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.player.encounter || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
       if (halted) { acc.current = 0; return; }
       acc.current += (dt * s.settings.speed) / REAL_SECONDS_PER_DAY;
       let stepped = false;

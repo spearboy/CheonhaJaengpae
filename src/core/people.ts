@@ -1,12 +1,12 @@
 // 인물 생성: NPC 무공 생성, NPC 병기, 기본 능력치
 import { FAMILY_WEAPON, type WeaponGrade, type WeaponKind } from '../data/weapons';
+import { personName, rollGender, uniqueName } from './names';
 import type { Rng } from './rng';
 import { ART, ARTS, MISC_ARTS, artsOfSect, realmIndex, statCap, tierOf, type Tier } from './rules';
 import type { ArtData, Fighter, KnownArt, Loadout, Person, Special, Stats, Talent, Weapon } from './types';
 
-const SURNAMES = '김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허유남심노하곽성차주우구민진나엄원채천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경사'.split('');
-const GIVEN = ['무진', '태현', '청운', '진명', '소하', '일휘', '백산', '현우', '설화', '무영', '운학', '천호', '자경', '도윤', '하린', '서진', '명월', '철혈', '광야', '초연', '혜원', '정란', '지혁', '태을', '연비', '승천', '유성', '검웅', '송학', '문성', '사혁', '청하', '월영', '은호', '태극', '건우', '석진', '추영', '단목', '휘연', '규원', '강호', '청산', '무열', '혁련', '모란', '영호', '독고', '호연', '설비'];
-export const randomName = (r: Rng) => r.pick(SURNAMES) + r.pick(GIVEN);
+/** 성별·문파를 따지지 않는 평범한 이름 (예전 호출부 호환) */
+export const randomName = (r: Rng, gender: 'm' | 'f' = 'm') => personName(r, { sectId: null, role: 'wanderer', gender });
 
 /** 경지별 최고 무공 등급 확률 (기획서 'NPC 무공 생성') */
 const TIER_TABLE: [number, [Tier, number][], [number, number]][] = [
@@ -115,12 +115,14 @@ export function npcSpecial(r: Rng, stage: number, age: number): Special {
 }
 
 export function makePerson(
-  r: Rng, id: string, opts: { stage: number; sectId: string | null; role: Person['role']; age: number; month: number; name?: string; alignment?: number; arts?: ArtOpts },
+  r: Rng, id: string,
+  opts: { stage: number; sectId: string | null; role: Person['role']; age: number; month: number; name?: string; alignment?: number; arts?: ArtOpts; gender?: 'm' | 'f'; regionId?: string; taken?: Set<string> },
 ): Person {
   const { arts, loadout } = npcArts(r, opts.stage, opts.sectId, opts.role, opts.arts);
+  const gender = opts.gender ?? (opts.role === 'beast' ? 'm' : rollGender(r, opts.sectId, opts.role));
   const talent: Talent = r.weighted([[1, 60], [1.2, 28], [1.5, 10], [2, 2]] as const);
   const p: Person = {
-    id, name: opts.name ?? randomName(r), stage: opts.stage, stats: npcStats(r, opts.stage), special: npcSpecial(r, opts.stage, opts.age),
+    id, name: opts.name ?? uniqueName(r, { sectId: opts.sectId, role: opts.role, gender, regionId: opts.regionId }, opts.taken), gender, stage: opts.stage, stats: npcStats(r, opts.stage), special: npcSpecial(r, opts.stage, opts.age),
     arts, loadout, weapon: null, shield: null, sectId: opts.sectId, role: opts.role,
     birthMonth: opts.month - (opts.age - 15) * 12 - r.int(0, 11), lifespan: r.int(60, 80), talent,
     alignment: opts.alignment ?? 0, fame: 0, alive: true, wins: 0, losses: 0, agingShift: 0,
