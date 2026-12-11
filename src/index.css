@@ -428,11 +428,20 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .keys td:nth-child(odd) { font-weight: 700; color: var(--seal); white-space: nowrap; }
 
 /* 전투 외침: 턴제는 인물 위 말풍선, 액션은 체력 막대 밑 */
-.say { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: min(62vw, 300px); width: max-content; padding: 6px 11px; border-radius: 12px; background: rgba(250, 245, 233, 0.96); border: 1px solid var(--line); color: var(--ink); font-size: 0.88rem; line-height: 1.35; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); pointer-events: none; z-index: 4; animation: say-in 0.18s ease-out; }
-.say::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: rgba(250, 245, 233, 0.96); }
-.say.s1 { background: rgba(255, 240, 236, 0.96); border-color: #c9827a; }
-.say.s1::after { border-top-color: rgba(255, 240, 236, 0.96); }
+/* 3D 무대는 테마와 상관없이 늘 밝은 모래빛이라, 무대 위 글자는 밝은 테마 색으로 고정한다 (어두운 테마에서 밝은 글자가 밝은 말풍선·모래에 묻히던 문제) */
+.stage .say, .stage .pop, .action .apop { --ink: #1f1a14; --ink-2: #4a4036; --ink-3: #5a4f42; --paper: #fbf6ea; --seal: #a8322a; --gold: #8a6414; --jade: #2f6b5a; }
+.stage .pop.miss, .stage .pop.info, .action .apop.miss, .action .apop.info { font-weight: 700; text-shadow: 0 0 2px #fbf6ea, 0 0 4px #fbf6ea, 0 0 8px #fbf6ea; }
+.say { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); max-width: min(64vw, 320px); width: max-content; padding: 7px 13px; border-radius: 12px; background: #fffaf0; border: 1.5px solid #8a7a5a; color: #1a140e; font-size: 0.98rem; font-weight: 700; line-height: 1.4; text-align: center; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 4; animation: say-in 0.18s ease-out; }
+.say::before, .say::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 8px solid transparent; }
+.say::before { top: 100%; border-top-color: #8a7a5a; }
+.say::after { top: calc(100% - 2px); border-top-color: #fffaf0; }
+.say.s1 { background: #fff0ea; border-color: #b0473c; color: #3a0f0a; }
+.say.s1::before { border-top-color: #b0473c; }
+.say.s1::after { border-top-color: #fff0ea; }
 .sprite.s0 .say { bottom: 92%; }
+/* 말풍선이 체력 상자 밑에 깔리지 않게 */
+.sprite.anchor:has(.say) { z-index: 5; }
+@media (max-width: 600px) { .say { font-size: 0.9rem; max-width: 70vw; } }
 @keyframes say-in { from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); } }
 .blog .say-line { font-style: italic; font-size: 0.86rem; color: var(--ink-2); padding-left: 0.6em; border-left: 2px solid var(--line); }
 .blog .say-line.foe { border-left-color: #c9827a; }
