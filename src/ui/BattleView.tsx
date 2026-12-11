@@ -13,6 +13,7 @@ import type { FxReq } from './three/fx';
 import { Icon } from './Icon';
 import { GROUP_COLOR, Bar, Hint, Modal, personRealm, sectName, weaponLabel } from './common';
 import { getGame } from './store';
+import { LoadGuard } from './LoadGuard';
 import { isMuted, setMuted, sfx } from './sfx';
 
 const Stage3D = lazy(() => import('./Stage3D'));
@@ -182,11 +183,13 @@ export function BattleView({ req }: { req: BattleRequest }) {
   return (
     <Modal kind={req.lethal ? 'bad' : 'event'} full>
       {action && !finished && (
+        <LoadGuard onFail={() => { setAction(false); setManual(true); rerender(); }}>
         <Suspense fallback={<div className="action" />}>
           <ActionBattle b={b} looks={looks} names={[me.name, foe.name]} barks={barks} lines={lines}
             onEnd={() => { seen.current = b.events.length; setAction(false); rerender(); }}
             onTurnMode={() => { seen.current = b.events.length; setAction(false); setManual(true); rerender(); }} />
         </Suspense>
+        </LoadGuard>
       )}
       <div className={`battle ${shake} ${awaiting ? 'choosing' : ''}`}>
         <div className="between">
@@ -198,10 +201,12 @@ export function BattleView({ req }: { req: BattleRequest }) {
         </div>
         <div className="stage" style={{ ['--spd' as string]: speed, backgroundImage: bg ? `url(${bg})` : undefined }}>
           {use3d && (
+            <LoadGuard onFail={() => setUse3d(false)}>
             <Suspense fallback={null}>
               <Stage3D looks={looks} anim={anim} speed={speed} anchors={anchors.current} fxQueue={fxQueue} onFail={() => setUse3d(false)}
                 ko={[finished && !cutin && b.winner !== 0, finished && !cutin && b.winner !== 1]} />
             </Suspense>
+            </LoadGuard>
           )}
           {([1, 0] as const).map((side) => {
             const p = side === 0 ? me : foe;
