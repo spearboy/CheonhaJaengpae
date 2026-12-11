@@ -1,4 +1,5 @@
 import { Battle, BATTLE_ITEMS, npcItems, type BattleResult } from '../combat';
+import { Melee } from '../melee';
 import { makePerson, tierRank, typicalFill } from '../people';
 import { ART, MISC_ARTS, SECT, SECTS, artsOfSect, masteryCap, statCap, tierOf, type Tier } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
@@ -93,6 +94,56 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
     }
   }
   return { result, enemy, won, died, text };
+}
+
+// ───────── 다대일 ─────────
+export type HordeKind = 'bandits' | 'ambush' | 'wolves' | 'siege';
+
+/**
+ * 다대일 상대: 우두머리 하나 + 졸개 (n은 모두 합친 수, 2~5).
+ * - 우두머리: 의뢰 경지 그대로 (makeEnemy가 플레이어 수련도에 맞춘다)
+ * - 졸개: 우두머리보다 2~4단계 아래, 능력치 85% (추정치)
+ * 첫째가 우두머리다.
+ */
+export function makeHorde(s: GameState, stage: number, n: number, kind: HordeKind, sectId: string | null = null, family?: ArtData['family'], names?: { leader: string; minion: string }): Person[] {
+  const beast = kind === 'wolves';
+  const role: Person['role'] = beast ? 'beast' : 'wanderer';
+  const leader = makeEnemy(s, stage, sectId, family, role);
+  const out = [leader];
+  for (let k = 1; k < n; k++) {
+    const st = Math.max(1, stage - withWorldRng(s, (r) => r.int(2, 4)));
+    const m = makeEnemy(s, st, sectId, family, role);
+    for (const key of ['con', 'str', 'agi', 'qi'] as const) m.stats[key] = Math.round(m.stats[key] * 0.85);
+    m.weapon = beast ? null : m.weapon && m.weapon.grade > 1 ? { ...m.weapon, grade: 1 } : m.weapon; // 졸개는 좋은 병기가 없다
+    out.push(m);
+  }
+  const nm = names ?? HORDE_NAMES[kind];
+  leader.name = beast ? nm.leader : `${nm.leader} ${leader.name}`;
+  out.slice(1).forEach((m, k) => { m.name = `${nm.minion} ${k + 1}`; if (beast) m.role = 'beast'; });
+  if (beast) leader.role = 'beast';
+  return out;
+}
+const HORDE_NAMES: Record<HordeKind, { leader: string; minion: string }> = {
+  bandits: { leader: '채주', minion: '산적' },
+  ambush: { leader: '복면 두목', minion: '복면인' },
+  wolves: { leader: '우두머리 이리', minion: '이리' },
+  siege: { leader: '토벌대장', minion: '토벌대원' },
+};
+
+/** 화면에서 다대일 수동·액션 전투를 시작할 때 쓰는 전투 객체 */
+export function startMelee(s: GameState, foes: Person[], hp0?: number) {
+  return withWorldRng(s, (r) => new Melee(s.player, foes, r, { items: battleItems(s.player), foeItems: foes.map((f) => npcItems(f)), hp0 }));
+}
+
+/** 플레이어 vs 적 여럿. 결과 처리는 fight()와 같고, 지면 모두에게 진 것으로 친다. enemy는 우두머리 */
+export function groupFight(s: GameState, foes: Person[], opts: { lethal?: boolean; hp0?: number } = {}): FightOutcome {
+  const p = s.player;
+  const preset = presets.shift() ?? withWorldRng(s, (r) => new Melee(p, foes, r, { items: battleItems(p), foeItems: foes.map((f) => npcItems(f)), hp0: opts.hp0 }).runAuto());
+  presets.unshift(preset);
+  const out = fight(s, foes[0], opts);
+  if (out.won) { for (const f of foes.slice(1)) f.losses++; out.text = `${foes.length}명을 홀로 상대해 모두 쓰러뜨렸다.`; }
+  else out.text = out.text.replace(`${foes[0].name}에게`, `${foes[0].name} 일당 ${foes.length}명에게`);
+  return out;
 }
 
 export function killPlayer(s: GameState, cause: string, violent: boolean) {
