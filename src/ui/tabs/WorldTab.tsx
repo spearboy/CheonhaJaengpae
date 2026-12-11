@@ -142,7 +142,7 @@ function Here({ go }: { go: (t: TabId) => void }) {
           const seed = seedOf(p.regionId) + curMonthOf(g);
           return (
             <div className="card small">
-              {([['people', '양민', reaction(p, rep, 'civilian', seed)], ['shield', '정파', reaction(p, rep, 'orthodox', seed >> 2)], ['skull', '사파', reaction(p, rep, 'evil', seed >> 4)]] as const).map(([ic, who, line]) => (
+              {([['people', '양민', reaction(p, rep, 'civilian', seed, p.regionId)], ['shield', '정파', reaction(p, rep, 'orthodox', seed >> 2)], ['skull', '사파', reaction(p, rep, 'evil', seed >> 4)]] as const).map(([ic, who, line]) => (
                 <div key={who} className="wt-say"><Chip icon={ic}>{who}</Chip><span>“{line}”</span></div>
               ))}
             </div>

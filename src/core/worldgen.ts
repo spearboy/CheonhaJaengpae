@@ -1,6 +1,7 @@
 // 세계 생성: 문파 인물, 천하십대고수, 전설 병기 배치
 import { LEGENDS } from '../data/weapons';
 import { REGIONS } from '../data/world';
+import { makeAlias, takenNames } from './names';
 import { makePerson, newUid } from './people';
 import { Rng } from './rng';
 import { SECTS, realmIndex } from './rules';
@@ -24,11 +25,14 @@ export function sectRegion(name: string): string | null {
 
 export function populateSect(w: World, r: Rng, s: SectData, month: number) {
   const [lo, hi] = leaderRange(s);
+  const taken = takenNames(w.people);
   const al = alignOfSect(s);
   const add = (role: Person['role'], stage: number, age: number) => {
     const id = `n${w.nextId++}`;
-    const p = makePerson(r, id, { stage, sectId: s.id, role, age, month, alignment: al + r.int(-15, 15) });
+    const p = makePerson(r, id, { stage, sectId: s.id, role, age, month, alignment: al + r.int(-15, 15), regionId: w.sects[s.id].regionId ?? undefined, taken });
     p.fame = Math.round(stage * stage * (role === 'leader' ? 12 : 6));
+    // 우두머리는 모두, 장로는 절반쯤 강호에 별호가 알려져 있다
+    if (role === 'leader' || (role === 'elder' && r.chance(0.5))) p.alias = makeAlias(r, p, w.people);
     w.people[id] = p;
     return p;
   };
@@ -57,10 +61,12 @@ export function createWorld(seed: number, startYear = 1350): World {
   for (const s of SECTS) populateSect(w, r, s, 0);
 
   // 떠도는 고수 몇 명 (무소속)
+  const taken = takenNames(w.people);
   for (let i = 0; i < 12; i++) {
     const id = `n${w.nextId++}`;
-    const p = makePerson(r, id, { stage: r.int(8, 19), sectId: null, role: 'wanderer', age: r.int(30, 70), month: 0, alignment: r.int(-60, 60) });
+    const p = makePerson(r, id, { stage: r.int(8, 19), sectId: null, role: 'wanderer', age: r.int(30, 70), month: 0, alignment: r.int(-60, 60), regionId: r.pick(REGIONS).id, taken });
     p.fame = p.stage * p.stage * 5;
+    if (p.stage >= 12 || r.chance(0.5)) p.alias = makeAlias(r, p, w.people);
     w.people[id] = p;
   }
 

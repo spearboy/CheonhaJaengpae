@@ -1,5 +1,6 @@
 // 기획서 '퀘스트 생성 > 무작위 월드 이벤트', '세계 사건'
 import { REGIONS } from '../data/world';
+import { takenNames } from './names';
 import { makePerson } from './people';
 import type { Rng } from './rng';
 import { DAYS_PER_MONTH, SECT, SECTS, ageOf, realmName } from './rules';
@@ -180,7 +181,7 @@ export function startEvent(s: GameState, r: Rng, def: EventDef) {
   if (def.id === 'hidden_master') {
     const stage = Math.max(4, s.player.stage + r.int(-2, 1));
     const id = `n${s.world.nextId++}`;
-    const p = makePerson(r, id, { stage, sectId: null, role: 'hidden', age: r.int(25, 60), month: m });
+    const p = makePerson(r, id, { stage, sectId: null, role: 'hidden', age: r.int(25, 60), month: m, regionId: region.id, taken: takenNames(s.world.people) });
     // 경지는 낮지만 비전 무공을 극성으로 익혔다
     p.arts.forEach((a) => (a.mastery = 100));
     p.stats = Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, Math.round(v * 1.12)])) as typeof p.stats;

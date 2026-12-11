@@ -1,6 +1,7 @@
 import { REGION } from '../../data/world';
 import { DAYS_PER_MONTH, SECT, leaderTitle, monthOf } from '../rules';
-import { chronicle, curMonth, notify } from '../state';
+import { makeAlias } from '../names';
+import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type Expulsion, type GameState } from '../types';
 import { computeTop10 } from '../worldgen';
 import { PLAYER_ID } from './player';
@@ -148,6 +149,8 @@ export function refreshTop10(s: GameState) {
   const prev = s.world.top10.indexOf(PLAYER_ID);
   const list = computeTop10(s.world, s.player.alive && !s.player.retired ? [s.player] : []);
   s.world.top10 = list;
+  // 천하십대고수에 든 인물은 강호가 별호를 붙인다
+  for (const id of list) { const x = s.world.people[id]; if (x && !x.alias) x.alias = withWorldRng(s, (r) => makeAlias(r, x, s.world.people)); }
   const now = list.indexOf(PLAYER_ID);
   if (now >= 0 && now !== prev) { notify(s, '천하십대고수 개편', `천하십대고수 ${now + 1}위에 이름이 올랐다.`, 'good'); grantTitle(s, '천하십대고수'); }
 }

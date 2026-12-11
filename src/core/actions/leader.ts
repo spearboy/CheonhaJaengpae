@@ -1,4 +1,5 @@
 import { LEGEND } from '../../data/weapons';
+import { makeAlias } from '../names';
 import { ART, SECT, leaderTitle, realmName } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type GameState, type Person, type Player, type SuccessionOffer, type Weapon } from '../types';
@@ -94,6 +95,7 @@ export function becomeLeader(s: GameState, prev?: Person | null, out?: FightOutc
 export function installLeader(s: GameState, sectId: string, heir: Person, prev: Person | null) {
   const st = s.world.sects[sectId];
   heir.role = 'leader'; st.leaderId = heir.id;
+  if (!heir.alias && heir.id !== s.player.id) heir.alias = withWorldRng(s, (r) => makeAlias(r, heir, s.world.people));
   const relic = relicOf(sectId);
   if (prev && relic && heldLegends(prev).some((x) => x.legendId === relic)) moveLegend(s, prev, relic, heir);
   const lt = leaderTitle(sectId);
