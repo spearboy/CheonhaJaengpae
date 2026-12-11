@@ -11,6 +11,7 @@ import { addFame, applyTags, block, busy, grantTitle, injuredBlock, isInjured, u
 import { learnRaw } from './sect';
 import { applyAffair } from './affairs';
 import { addItem } from './equipment';
+import type { AfterSpec } from '../aftermath';
 import { type FightOutcome, TOURNEY_HEAL, fight, groupFight, killPlayer, makeEnemy, makeHorde, nextRoundHp, recordStrongest } from './battle';
 
 // ───────── 의뢰 ─────────
@@ -68,7 +69,8 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   if (choice.fight) {
     const enemy = questEnemy(s, q);
     const horde = questHorde(s, q);
-    const out = horde ? groupFight(s, horde, { lethal }) : fight(s, enemy, { lethal, duel: q.type === 'duel' });
+    const after = questAfter(q, choice, lethal);
+    const out = horde ? groupFight(s, horde, { lethal, after }) : fight(s, enemy, { lethal, duel: q.type === 'duel', after });
     res.fight = out;
     res.success = out.won;
     res.text.push(out.text);
@@ -87,6 +89,12 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   if (choice.fight && !res.success) for (const k of Object.keys(tags) as Tag[]) if (k.startsWith('kill_')) delete tags[k];
   if (q.type === 'duel' || q.type === 'mission') tags.duel = q.type === 'duel' ? 1 : tags.duel;
   if (q.enemySectId && p.membership?.sectId === q.enemySectId) for (const k of ['kill_orthodox', 'kill_evil'] as Tag[]) if (tags[k]) { tags.kill_samesect = tags[k]; delete tags[k]; }
+  // 처분을 고르는 중이면 살생 태그는 숨통을 끊을 때까지 미룬다
+  if (p.aftermath && res.success) {
+    const kt: Partial<Record<Tag, number>> = {};
+    for (const k of Object.keys(tags) as Tag[]) if (k.startsWith('kill_')) { kt[k] = tags[k]; delete tags[k]; }
+    p.aftermath.killTags = kt;
+  }
   res.tags = tags;
 
   if (res.success) {
@@ -126,6 +134,14 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   return res;
 }
 
+/** 의뢰 싸움의 처분 정보: 우두머리 일은 그 성격대로, 나머지는 생사결·비무·일반 */
+function questAfter(q: Quest, choice: QuestChoice, lethal: boolean): AfterSpec {
+  const AFFAIR: Partial<Record<string, AfterSpec['kind']>> = { rebellion: 'usurp', challenger: 'duel', alliance: 'conquer' };
+  const kind = (q.affair && AFFAIR[q.affair]) || (lethal ? 'lethal' : q.type === 'duel' ? 'duel' : 'fight');
+  const foeKind = ({ civilian: 'civilian', orthodox: 'righteous', evil: 'evil', samesect: 'samesect' } as const)[q.enemyKind as 'civilian'];
+  return { kind, foeKind, title: q.title, fate: choice.fate };
+}
+
 export const ROUND_NAMES = ['예선', '준결승', '결승'];
 /** 무림대회 상대 셋: 한 번 정하면 의뢰에 붙여 두어 직접 싸울 때와 결과가 같다 */
 export function tournamentBracket(s: GameState, q: Quest): Person[] {
@@ -140,7 +156,7 @@ function tournamentRun(s: GameState, q: Quest): QuestResult {
   if (p.regionId !== 'henan') return { ...res, success: false, text: ['무림대회는 하남에서 열린다. 먼저 하남으로 가야 한다.'] };
   let hp0: number | undefined;
   for (const [round, e] of tournamentBracket(s, q).entries()) {
-    const out = fight(s, e, { duel: true, hp0 });
+    const out = fight(s, e, { duel: true, hp0, after: round === 2 ? { kind: 'duel', title: '무림대회 결승' } : undefined });
     res.fight = out;
     res.text.push(`${ROUND_NAMES[round]}: ${out.text}`);
     if (!out.won) { res.success = false; break; }

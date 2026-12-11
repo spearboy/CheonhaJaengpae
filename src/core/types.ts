@@ -147,6 +147,8 @@ export interface QuestChoice {
   twist?: boolean; // 반전 확인
   reward: number; // 보상 배율
   check?: 'int' | 'agi' | 'luck';
+  /** 싸우기 전에 이미 정한 처분 (이기면 창 없이 적용) */
+  fate?: import('./aftermath').Fate;
 }
 
 export type QuestType = 'subdue' | 'escort' | 'relief' | 'intel' | 'bounty' | 'duel' | 'explore' | 'mediate' | 'contract' | 'cult' | 'mission' | 'event' | 'rejoin' | 'legend' | 'affair';
@@ -265,6 +267,10 @@ export interface Player extends Person {
   succession?: SuccessionOffer | null;
   /** 이동 중 만난 조우 (고를 때까지 시간이 멈춘다) */
   encounter?: import('./encounters').PendingEncounter | null;
+  /** 이긴 뒤 상대를 어떻게 대할지 고르는 중 (고를 때까지 시간이 멈춘다) */
+  aftermath?: import('./aftermath').PendingAftermath | null;
+  /** 처분이 남긴 원한·은혜: 나중에 길에서 찾아온다 */
+  marks?: import('./aftermath').FoeMark[];
   /** 이 달까지는 살아 있는 우두머리가 다시 후계 지명을 하지 않는다 (거절한 뒤) */
   successionCooldown?: number;
   silver: number; // 은자

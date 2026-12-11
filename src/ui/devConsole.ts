@@ -1,6 +1,8 @@
 // 브라우저 콘솔 디버그 명령. window.dev 로 쓴다 (도움말: dev.help())
 import { MAX_DEBUG_AGE, debugGiveLegend, debugSetAge, debugSetRealm, legendRows, realmChoices } from '../core/debug';
 import { ENCOUNTER, ENCOUNTERS, rollEncounter } from '../core/encounters';
+import { type AfterKind, beginAftermath } from '../core/aftermath';
+import { makeEnemy } from '../core/game';
 import { SECT, ageOf, monthOf, realmName, sectByName } from '../core/rules';
 import { REGIONS } from '../data/world';
 import { act, getGame, saveNow } from './store';
@@ -15,6 +17,7 @@ const HELP = `[천하쟁패 디버그 콘솔]
                          NPC가 들고 있으면 빼앗아 온다. 소지품에 들어가니 인물 탭에서 장착
   dev.encounter('bandits') 이동 중 조우를 바로 띄운다. 이름 없이 부르면 지금 지역에서 무작위
                          종류: ${ENCOUNTERS.map((e) => `${e.id}(${e.title})`).join(', ')}
+  dev.aftermath('duel', '무당파') 이긴 뒤 처분 창을 바로 띄운다. 종류: fight(일반)·lethal(생사결)·duel(비무)·usurp(자리 다툼)·conquer(복속)
   dev.sect('화산파', 0)  문파 소속 바꾸기 (입문 조건 무시, 둘째 값은 직위 0~2). dev.sect(null)이면 무소속
   dev.go('신강')         지금 지역 바꾸기 (이름 또는 id). 세력에 따른 대우 확인용
   dev.status()           지금 경지·나이 보기
@@ -72,8 +75,15 @@ export function installDevConsole() {
     s.player.regionId = r.id; s.player.travel = null;
     return { ok: true, text: `${r.name}(으)로 옮겼다` };
   });
+  const aftermath = (kind: AfterKind = 'fight', sectName?: string) => run((s) => {
+    const sd = sectName ? sectByName(sectName) : null;
+    if (sectName && !sd) return { ok: false, text: `그런 문파는 없다: ${sectName}` };
+    const foe = makeEnemy(s, Math.max(1, s.player.stage - 1), sd?.id ?? null);
+    beginAftermath(s, foe, { kind, title: '시험 승부' });
+    return { ok: true, text: `${foe.name}에 대한 처분 창을 띄웠다` };
+  });
   const help = () => { console.info(HELP); return '위 도움말 참고'; };
-  const dev = { realm, age, legend, legends, encounter, sect, go, status, help, 문파: sect, 이동: go, 조우: encounter, 경지: realm, 나이: age, 전설: legend, 전설목록: legends, 도움말: help };
+  const dev = { realm, age, legend, legends, encounter, aftermath, sect, go, status, help, 문파: sect, 이동: go, 조우: encounter, 처분: aftermath, 경지: realm, 나이: age, 전설: legend, 전설목록: legends, 도움말: help };
   (window as unknown as { dev: typeof dev }).dev = dev;
   console.info('[천하쟁패] 디버그 콘솔: dev.help() 로 사용법을 본다.');
 }

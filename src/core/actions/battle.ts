@@ -1,5 +1,6 @@
 import { Battle, BATTLE_ITEMS, npcItems, type BattleResult } from '../combat';
 import { Melee } from '../melee';
+import { type AfterSpec, beginAftermath } from '../aftermath';
 import { makePerson, tierRank, typicalFill } from '../people';
 import { ART, MISC_ARTS, SECT, SECTS, artsOfSect, masteryCap, statCap, tierOf, type Tier } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
@@ -61,7 +62,7 @@ export function startBattle(s: GameState, enemy: Person, self?: Fighter, hp0?: n
 export const TOURNEY_HEAL = 0.1;
 export const nextRoundHp = (r: BattleResult) => Math.min(r.maxHp[0], r.hpLeft[0] + r.maxHp[0] * TOURNEY_HEAL);
 
-export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string; hp0?: number } = {}): FightOutcome {
+export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string; hp0?: number; after?: AfterSpec } = {}): FightOutcome {
   const p = s.player;
   const result = presets.shift() ?? withWorldRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p), foeItems: npcItems(enemy), hp0: opts.hp0 }).runAuto());
   for (const [id, n] of Object.entries(result.itemsUsed)) { const it = p.items.find((x) => x.id === id); if (it) it.count = Math.max(0, it.count - n); }
@@ -81,6 +82,8 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
     }
     if (p.constitution === 'battleborn' && p.stage < 27) p.enlightenProgress = Math.min(1.5, p.enlightenProgress + 0.05); // 투골: 싸울수록 깨닫는다
     text = `${enemy.name}을(를) 꺾었다.`;
+    // 승리 뒤 처분: 창을 띄우거나(시간 멈춤), 미리 정한 처분이면 바로 적용
+    if (opts.after) { const t = beginAftermath(s, enemy, opts.after); if (t) text += ` ${t}`; }
   } else {
     p.losses++; enemy.wins++;
     if (opts.lethal) {
@@ -138,12 +141,12 @@ export function startMelee(s: GameState, foes: Person[], hp0?: number) {
 }
 
 /** 플레이어 vs 적 여럿. 결과 처리는 fight()와 같고, 지면 모두에게 진 것으로 친다. enemy는 우두머리 */
-export function groupFight(s: GameState, foes: Person[], opts: { lethal?: boolean; hp0?: number } = {}): FightOutcome {
+export function groupFight(s: GameState, foes: Person[], opts: { lethal?: boolean; hp0?: number; after?: AfterSpec } = {}): FightOutcome {
   const p = s.player;
   const preset = presets.shift() ?? withWorldRng(s, (r) => new Melee(p, foes, r, { items: battleItems(p), foeItems: foes.map((f) => npcItems(f)), hp0: opts.hp0 }).runAuto());
   presets.unshift(preset);
-  const out = fight(s, foes[0], opts);
-  if (out.won) { for (const f of foes.slice(1)) f.losses++; out.text = `${foes.length}명을 홀로 상대해 모두 쓰러뜨렸다.`; }
+  const out = fight(s, foes[0], { ...opts, after: opts.after && { ...opts.after, group: foes.length } });
+  if (out.won) { for (const f of foes.slice(1)) f.losses++; out.text = out.text.replace(`${foes[0].name}을(를) 꺾었다.`, `${foes.length}명을 홀로 상대해 모두 쓰러뜨렸다.`); }
   else out.text = out.text.replace(`${foes[0].name}에게`, `${foes[0].name} 일당 ${foes.length}명에게`);
   return out;
 }

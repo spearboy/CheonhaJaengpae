@@ -70,8 +70,8 @@ function choicesFor(type: QuestType, kind: Quest['enemyKind']): QuestChoice[] {
     case 'subdue':
       if (kind === 'beast') return [ch('정면으로 맞서 퇴치한다', { chivalry: 1 }, { fight: true }), ch('기척을 죽이고 쫓아낸다', { chivalry: 1 }, { check: 'agi', reward: 0.8 })];
       return [
-        ch('모두 처단한다', { chivalry: 1, [kill]: 3 }, { fight: true, align: 1 }),
-        ch('두목만 제압하고 나머지는 관부에 넘긴다', { chivalry: 2, gov_help: 1 }, { fight: true, align: 2, reward: 1.1 }),
+        ch('모두 처단한다', { chivalry: 1, [kill]: 3 }, { fight: true, align: 1, fate: 'kill' }),
+        ch('두목만 제압하고 나머지는 관부에 넘긴다', { chivalry: 2, gov_help: 1 }, { fight: true, align: 2, reward: 1.1, fate: 'capture' }),
         ch('거래해서 통행세를 나눠 갖는다', { loot_assist: 1 }, { align: -5, reward: 0.7 }),
         ch('산적이 된 사정을 캐본다', {}, { twist: true }),
       ];
@@ -82,7 +82,7 @@ function choicesFor(type: QuestType, kind: Quest['enemyKind']): QuestChoice[] {
     case 'intel':
       return [ch('잠입해서 알아낸다', {}, { check: 'int' }), ch('알아낸 정보를 더 비싸게 팔아넘긴다', { info_sell: 1, betray: 1 }, { check: 'int', align: -2, reward: 1.8 }), ch('거짓 정보를 흘린다', { false_info: 1 }, { align: -1, reward: 0.6 })];
     case 'bounty':
-      return [ch('산 채로 잡는다', { gov_help: 1 }, { fight: true, align: 1 }), ch('그 자리에서 처단한다', { [kill]: 1, gov_help: 1 }, { fight: true, reward: 0.5 }), ch('사연을 듣고 놓아준다', { chivalry: 1, gov_inform: 0 }, { align: 1, reward: 0 })];
+      return [ch('산 채로 잡는다', { gov_help: 1 }, { fight: true, align: 1, fate: 'capture' }), ch('그 자리에서 처단한다', { [kill]: 1, gov_help: 1 }, { fight: true, reward: 0.5, fate: 'kill' }), ch('사연을 듣고 놓아준다', { chivalry: 1, gov_inform: 0 }, { align: 1, reward: 0 })];
     case 'duel':
       return [ch('정식 비무로 겨룬다', { duel: 1 }, { fight: true }), ch('정중히 거절한다', {}, { reward: 0 })];
     case 'explore':
@@ -90,7 +90,7 @@ function choicesFor(type: QuestType, kind: Quest['enemyKind']): QuestChoice[] {
     case 'mediate':
       return [ch('양쪽을 설득한다', { mediate: 1 }, { check: 'int', align: 2 }), ch('힘으로 한쪽을 누른다', { [kill]: 1 }, { fight: true }), ch('이간질해서 둘 다에게 돈을 받는다', { betray: 1, false_info: 1 }, { align: -5, reward: 2 })];
     case 'contract':
-      return [ch('청부를 수행한다', { [kill]: 1, loot: 1 }, { fight: true, align: -6, reward: 1.5 }), ch('의뢰인을 관부에 넘긴다', { gov_inform: 1, gov_help: 1 }, { align: 2, reward: 0.4 }), ch('못 들은 것으로 한다', {}, { reward: 0 })];
+      return [ch('청부를 수행한다', { [kill]: 1, loot: 1 }, { fight: true, align: -6, reward: 1.5, fate: 'kill' }), ch('의뢰인을 관부에 넘긴다', { gov_inform: 1, gov_help: 1 }, { align: 2, reward: 0.4 }), ch('못 들은 것으로 한다', {}, { reward: 0 })];
     case 'cult':
       return [ch('교의 이름으로 굴복시킨다', { cult_expand: 1, hunt_orthodox: 1 }, { fight: true, align: -3 }), ch('의식만 치르고 돌아온다', { ritual: 1 }, { align: -2, reward: 0.6 }), ch('명을 거부한다', { disobey: 1 }, { reward: 0 })];
     default:
@@ -102,7 +102,7 @@ function choicesFor(type: QuestType, kind: Quest['enemyKind']): QuestChoice[] {
 export const TWIST_CHOICES: QuestChoice[] = [
   ch('곡식을 나눠 주고 돌려보낸다', { relief: 2, chivalry: 1 }, { align: 4, reward: 0.3 }),
   ch('그래도 법대로 관부에 넘긴다', { gov_help: 1 }, { align: -1, reward: 0.8 }),
-  ch('사정은 딱하나 처단한다', { kill_civilian: 3 }, { fight: true, align: -8, reward: 1 }),
+  ch('사정은 딱하나 처단한다', { kill_civilian: 3 }, { fight: true, align: -8, reward: 1, fate: 'kill' }),
 ];
 
 export function makeQuest(w: World, r: Rng, p: Player, regionId: string, type: QuestType): Quest {
