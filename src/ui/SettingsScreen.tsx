@@ -9,8 +9,10 @@ import { hideGuide, showGuide } from '../core/guide';
 import { EVENT_DEFS } from '../core/events';
 import { exportSaveText, importSaveText, saveGame } from '../core/meta';
 import { moveStats } from '../core/moves';
-import type { EndingId, Tag } from '../core/types';
-import { ALIGN_NAMES, ARTS, FAMILY_NAMES, NATURE_NAMES, REALMS, SECTS, STAGE_MONTHS, gradeLabel, realmName, statCap, TRAITS } from './uiRules';
+import type { ArtData, ArtTrait, EndingId, Tag } from '../core/types';
+import { GRADE_FILTER_NAMES, filterArts, type ArtCategory, type GradeFilter } from '../core/artCategory';
+import { ArtCategoryBar } from './ArtCategoryBar';
+import { ALIGN_NAMES, ARTS, FAMILY_NAMES, NATURE_NAMES, REALMS, SECTS, STAGE_MONTHS, gradeLabel, realmName, statCap, TRAITS, SECT as SECT_BY_ID } from './uiRules';
 import { Emblem, Hint, Modal } from './common';
 import { Icon } from './Icon';
 import './SettingsScreen.css';
@@ -160,13 +162,39 @@ function SectsGuide() {
 
 function ArtsGuide() {
   const [q, setQ] = useState('');
+  const [cat, setCat] = useState<ArtCategory>('all');
+  const [grade, setGrade] = useState<GradeFilter>('all');
+  const [trait, setTrait] = useState<ArtTrait | 'all' | 'none'>('all');
+  const [align, setAlign] = useState<string>('all');
   const [open, setOpen] = useState<string | null>(null);
-  const list = ARTS.filter((a) => !q || a.name.includes(q) || (a.sectId && SECTS.find((s) => s.id === a.sectId)?.name.includes(q)));
+  const [more, setMore] = useState(false);
+  const sectName = (a: ArtData) => (a.sectId ? SECT_BY_ID[a.sectId]?.name ?? '' : '잡기');
+  const pool = ARTS.filter((a) => align === 'all' || (align === 'misc' ? !a.sectId : a.sectId && SECT_BY_ID[a.sectId]?.align === align));
+  const base = filterArts(pool, { cat: 'all', grade, trait, q, sectName });
+  const list = filterArts(base, { cat });
+  const LIMIT = 150;
   return (
     <>
-      <input type="text" placeholder="무공·문파 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 8 }} aria-label="무공 검색" />
+      <input type="text" placeholder="무공·문파·특성 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 8 }} aria-label="무공 검색" />
+      <ArtCategoryBar arts={base} value={cat} onChange={setCat} />
+      <div className="art-filters">
+        <select aria-label="세력" value={align} onChange={(e) => setAlign(e.target.value)}>
+          <option value="all">모든 세력</option>
+          {Object.entries(ALIGN_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <option value="misc">잡기(문파 없음)</option>
+        </select>
+        <select aria-label="등급" value={grade} onChange={(e) => setGrade(e.target.value as GradeFilter)}>
+          {(Object.keys(GRADE_FILTER_NAMES) as GradeFilter[]).map((k) => <option key={k} value={k}>{GRADE_FILTER_NAMES[k]}</option>)}
+        </select>
+        <select aria-label="특성" value={trait} onChange={(e) => setTrait(e.target.value as ArtTrait | 'all' | 'none')}>
+          <option value="all">모든 특성</option>
+          <option value="none">특성 없음</option>
+          {(Object.keys(TRAITS) as ArtTrait[]).map((k) => <option key={k} value={k}>{TRAITS[k].name}</option>)}
+        </select>
+      </div>
+      <div className="muted small" style={{ marginBottom: 6 }}>{list.length}개{list.length > LIMIT && !more ? ` 중 ${LIMIT}개 표시` : ''}</div>
       <Hint label="위력 기준">위력: 잡기 0.8 · 기본 1.0 · 핵심 1.2~1.3 · 비전 1.4 (극성 기준, 입문은 85%). 심법은 위력 대신 내공 성장 배율.</Hint>
-      {list.slice(0, 120).map((a) => (
+      {(more ? list : list.slice(0, LIMIT)).map((a) => (
         <div key={a.id} className="card click" onClick={() => setOpen(open === a.id ? null : a.id)}>
           <div className="between"><b>{a.name}</b><span className="muted small">{a.sectId ? SECTS.find((s) => s.id === a.sectId)?.name : '잡기'} · {FAMILY_NAMES[a.family]} · {gradeLabel(a)}{a.trait ? ` · ${TRAITS[a.trait].name}` : ''}</span></div>
           <div className="small">{a.desc}</div>
@@ -179,7 +207,7 @@ function ArtsGuide() {
           )}
         </div>
       ))}
-      {list.length > 120 && <p className="muted small">{list.length - 120}개 더 있다. 이름으로 찾아보자.</p>}
+      {list.length > LIMIT && !more && <button className="btn sm ghost" onClick={() => setMore(true)}>나머지 {list.length - LIMIT}개 더 보기</button>}
     </>
   );
 }

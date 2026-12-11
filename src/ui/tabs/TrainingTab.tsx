@@ -10,6 +10,8 @@ import {
   realmName, statCap, tierOf, TRAITS,
 } from '../uiRules';
 import { Bar, Hint, IconStat, Modal } from '../common';
+import { ArtCategoryBar } from '../ArtCategoryBar';
+import { filterArts, validCategory, type ArtCategory } from '../../core/artCategory';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import './TrainingTab.css';
 import { fastForward, refresh, tryAct, useGame } from '../store';
@@ -27,10 +29,18 @@ export function TrainingTab() {
   const g = useGame()!;
   const p = g.player;
   const [learn, setLearn] = useState<string | null>(null);
+  const [knownCat, setKnownCat] = useState<ArtCategory>('all');
+  const [sectCat, setSectCat] = useState<ArtCategory>('all');
   const realm = realmIndex(p.stage);
   const cap = statCap(p.stage);
   const monthsLeft = Math.max(0, Math.ceil((1 - p.enlightenProgress) * STAGE_MONTHS[realm]));
   const sectArts = p.membership ? artsOfSect(p.membership.sectId) : [];
+  const knownArts = p.arts.map((k) => ART[k.artId]).filter(Boolean);
+  const kc = validCategory(knownArts, knownCat);
+  const knownShown = new Set(filterArts(knownArts, { cat: kc }).map((a) => a.id));
+  const unlearned = sectArts.filter((a) => !p.arts.some((k) => k.artId === a.id));
+  const sc = validCategory(unlearned, sectCat);
+  const sectShown = filterArts(unlearned, { cat: sc });
   const usable = p.items.filter((i) => ['qipill', 'greatpill', 'salve'].includes(i.id) && i.count > 0);
   const secLeft = p.seclusion ? p.seclusion.untilMonth - Math.floor(g.world.day / 30) : 0;
   return (
@@ -108,9 +118,10 @@ export function TrainingTab() {
 
       <div className="section">
         <h3>익힌 무공</h3>
+        {knownArts.length > 3 && <ArtCategoryBar arts={knownArts} value={kc} onChange={setKnownCat} />}
         {p.arts.map((k) => {
           const a = ART[k.artId];
-          if (!a) return null;
+          if (!a || !knownShown.has(a.id)) return null;
           const mcap = masteryCap(a, p.stage);
           const on = p.masteryTarget === k.artId;
           return (
@@ -143,7 +154,8 @@ export function TrainingTab() {
       {p.membership && (
         <div className="section">
           <h3>{SECT[p.membership.sectId].name} <Chip icon="fame" title="문파 명성">{p.membership.sectFame}</Chip></h3>
-          {sectArts.filter((a) => !p.arts.some((k) => k.artId === a.id)).map((a) => {
+          {unlearned.length > 3 && <ArtCategoryBar arts={unlearned} value={sc} onChange={setSectCat} />}
+          {sectShown.map((a) => {
             const info = learnInfo(g, a.id);
             return (
               <div key={a.id} className={`card art-card ${info.ok ? '' : 'locked'}`}>
