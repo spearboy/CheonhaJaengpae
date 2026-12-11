@@ -171,7 +171,7 @@ export type Action =
   | { type: 'defend' }
   | { type: 'recover' }; // 운기조식 (자동 전투 조건 명령)
 
-interface Side {
+export interface Side {
   f: Fighter;
   d: Derived;
   hp: number;
@@ -250,6 +250,12 @@ export class Battle {
     const t = Math.max(0, need[i]);
     S.forEach((s) => (s.gauge += s.d.speed * t * rng.range(0.9, 1.1)));
     S[i].gauge = 0;
+    return this.beginTurn(i) ? i : null;
+  }
+
+  /** 차례 시작: 쿨다운·화상·독, 위기 시 심법·경공 비기. 다대일(Melee)도 이 함수로 차례를 연다. 쓰러졌으면 false */
+  beginTurn(i: 0 | 1): boolean {
+    const S = this.S;
     this.actions++;
     const me = S[i], foe = S[(1 - i) as 0 | 1];
     for (const k of Object.keys(me.cooldown)) if (me.cooldown[k] > 0) me.cooldown[k]--;
@@ -265,7 +271,7 @@ export class Battle {
       me.hp -= dmg;
       this.push({ side: (1 - i) as 0 | 1, art: '독', dmg, tier: 'item' });
     }
-    if (this.done) return null;
+    if (this.done) return false;
     const hpr = me.hp / me.d.hp;
     // 심법 비기: 위기에 호신강기로 다음 두 번의 피해를 줄인다
     if (me.d.mind && !me.mindUlt && me.d.mind.mastery >= 75 && hpr <= 0.4) {
@@ -277,7 +283,7 @@ export class Battle {
       me.stepUlt = true; me.sureEvade = true;
       this.push({ side: i, art: me.d.move.art.name, dmg: 0, move: movesOf(me.d.move.art).ultimate, tier: 'step' });
     }
-    return i;
+    return true;
   }
 
   /** 이 쪽이 지금 쓸 수 있는 공격 초식 (수동 전투 메뉴) */
@@ -420,6 +426,14 @@ export class Battle {
       power = slot.atk * l.power;
       this.hit(i, power, 1, slot.art.name, '연격', { move: nm.name, tier: 'move' });
     }
+  }
+
+  /** 액션 다대일에서 한 번 휘둘러 곁의 적까지 베는 몫: 초식 위력 × mult. 초식 순서·쿨다운은 건드리지 않는다 */
+  strike(i: 0 | 1, slot: 0 | 1, m: MoveInfo, mult: number): number {
+    const me = this.S[i];
+    const a = me.d.arts[slot] ?? me.d.arts[0];
+    if (this.done) return 0;
+    return this.hit(i, a.atk * m.power * mult, m.acc, a.art.name, '휩쓸기', { move: m.name, tier: m.tier });
   }
 
   /** 액션 전투에서 경공으로 치는 한 수 (천마군림보의 발걸음 등): 장착한 경공의 위력 × mult */

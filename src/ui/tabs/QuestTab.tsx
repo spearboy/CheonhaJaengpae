@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { REGION } from '../../data/world';
 import { TAG_NAMES, codeOf, judge } from '../../core/discipline';
-import { ROUND_NAMES, abandonQuest, acceptQuest, isBusy, isInjured, nextRoundHp, questEnemy, resolveQuest, tournamentBracket, withPreset, type QuestResult } from '../../core/game';
+import { ROUND_NAMES, abandonQuest, acceptQuest, isBusy, isInjured, nextRoundHp, questEnemy, questHorde, resolveQuest, tournamentBracket, withPreset, type QuestResult } from '../../core/game';
 import type { BattleResult } from '../../core/combat';
 import { DIFF_NAMES, QUEST_NAMES, TWIST_CHOICES, difficultyOf } from '../../core/quests';
 import { boardOf, eventBoard } from '../../core/sim';
@@ -67,6 +67,7 @@ function QuestCard({ q, onOpen, mine }: { q: Quest; onOpen: () => void; mine?: b
         <div className="q-chips">
           <Chip icon="coin" tone="gold">{q.silver}냥</Chip>
           <Chip icon="fame">{q.fame}</Chip>
+          {q.hordeSize && q.hordeSize > 1 && <Chip icon="people" tone="warn">다대일 {q.hordeSize}</Chip>}
           <Chip icon="clock" tone={daysLeft < 30 ? 'warn' : undefined}>{Math.ceil(daysLeft / 30)}개월</Chip>
           {mine && q.regionId !== g.player.regionId && <Chip icon="pin" tone="warn">{REGION[q.regionId]?.name}</Chip>}
         </div>
@@ -113,10 +114,11 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
     if (c.fight && isInjured(g)) { toast('부상 중이라 싸울 수 없다', 'warn'); return; }
     if (c.fight && q.eventId !== 'tournament') {
       const enemy = act((s) => questEnemy(s, q));
+      const horde = act((s) => questHorde(s, q)) ?? undefined;
       const lethal = c.lethal || difficultyOf(p.stage, q.enemyStage) === 4;
-      if (lethal && !(await ask(`지면 죽는다. ${enemy.name}(${realmName(enemy.stage)})과(와) 싸우겠는가?`, { title: '생사결', ok: '싸운다', cancel: '물러난다', danger: true, icon: 'skull' }))) return;
+      if (lethal && !(await ask(`지면 죽는다. ${enemy.name}(${realmName(enemy.stage)})${horde ? ` 일당 ${horde.length}명` : ''}과(와) 싸우겠는가?`, { title: '생사결', ok: '싸운다', cancel: '물러난다', danger: true, icon: 'skull' }))) return;
       openBattle({
-        enemy, title: q.title, lethal,
+        enemy, enemies: horde, title: q.title, lethal,
         onDone: (r) => finish(act((s) => withPreset(r, () => resolveQuest(s, q.id, idx, twist))), q.title),
       });
       return;
@@ -154,6 +156,7 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
         <Chip icon="hourglass">{q.days}일</Chip>
         <Chip icon="coin" tone="gold">{fmtMoney(q.silver)}</Chip>
         <Chip icon="swords" title="상대 경지">{realmName(q.enemyStage)} <Diff d={difficultyOf(p.stage, q.enemyStage)} /></Chip>
+        {q.hordeSize && q.hordeSize > 1 && <Chip icon="people" tone="warn" title="혼자서 여럿을 상대한다. 인원수만큼 생명력·공격력·속도를 보정받는다">다대일 {q.hordeSize}명</Chip>}
       </div>
       {!twist && q.type !== 'event' && q.type !== 'legend' && <p className="q-say"><b>{q.client}</b> “{clientLine(q.type, seedOf(q.id))}”</p>}
       <p className="q-text">{twist ? '산적들은 굶주린 농민이었다. 어떻게 하겠는가?' : q.text}</p>

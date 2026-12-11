@@ -404,6 +404,14 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .ahp-bar i { display: block; height: 100%; background: #2f6b5a; transition: width 0.2s; }
 .ahp.foe .ahp-bar i { background: #a8322a; }
 .ahp.foe { text-align: right; }
+.ahp-foes { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ahp.foe.mini { width: min(24vw, 220px); padding: 3px 10px; }
+.ahp.foe.mini b { font-size: 0.85rem; }
+.ahp.foe.mini .ahp-bar { height: 6px; margin: 2px 0; }
+.ahp.foe.tgt { outline: 2px solid #d0a040; }
+.ahp.foe.out { opacity: 0.45; }
+.ahp-tag { margin-left: 8px; color: #8a5a1a; }
+.asay.foe.low { top: auto; bottom: 120px; }
 .askill { width: 116px; background: rgba(243, 234, 216, 0.9); border: 2px solid #b5a685; border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; color: #1d1813; position: relative; }
 .askill kbd { position: absolute; top: -10px; left: 8px; background: #1d1813; color: #f3ead8; opacity: 1; border: none; }
 .askill .move-name { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -564,3 +572,10 @@ body:has(.overlay.full) .toasts, body:has(.action) .toasts { z-index: 40; }
   .card.click, .tile, .btn { transition: none; }
   .card.click:hover, .tile:not(:disabled):hover { transform: none; }
 }
+
+/* 다대일 턴제: 상대 무리 목록 (눌러서 노릴 적을 고른다) */
+.roster { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.roster-foe { flex: 1 1 120px; min-width: 110px; text-align: left; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.roster-foe b { font-size: 0.85rem; }
+.roster-foe.on { outline: 2px solid #d0a040; }
+.roster-foe.out { opacity: 0.45; cursor: default; }
