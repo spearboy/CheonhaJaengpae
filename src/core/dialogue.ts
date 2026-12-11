@@ -2,6 +2,7 @@
 import type { Rng } from './rng';
 import { SECT, realmIndex } from './rules';
 import type { Person, Player } from './types';
+import { BY_FLAVOR, FLAVOR_SECTS, type Flavor } from '../data/barks';
 
 export type Rep = 'nameless' | 'hero' | 'villain' | 'top10' | 'expelled' | 'known';
 export type Speaker = 'civilian' | 'orthodox' | 'evil' | 'demonic' | 'beast' | 'leader' | 'top10' | 'hidden' | 'guardian' | 'origin' | 'ascended' | 'imperial' | 'neutral' | 'outland';
@@ -146,13 +147,24 @@ export function battleLines(enemy: Person, p: Player, rep: Rep, top: string[], s
   const table = OPEN[sp];
   const pool = table[rep] ?? table.any ?? OPEN.evil.any!;
   const tone = p.alignment >= 30 ? 'good' : p.alignment <= -30 ? 'evil' : 'neutral';
+  // 문파 기풍(소림·무당·당가·녹림 등)이 있으면 그 말투를 섞는다
+  const f = sp === 'beast' || sp === 'guardian' ? null : flavorOf(enemy.sectId);
+  const fl = f ? BY_FLAVOR[f] : undefined;
+  const mix = (base: readonly string[], extra: readonly string[] | undefined, s: number) => pick(extra?.length ? [...extra, ...extra, ...base] : base, s);
   return {
     speaker: sp,
-    open: pick(pool, seed),
+    open: mix(pool, fl?.open, seed),
     reply: pick(REPLY[tone], seed >> 3),
-    foeLose: pick(WIN_FOE[sp] ?? WIN_FOE.any, seed >> 5),
-    foeWin: pick(LOSE_FOE[sp] ?? LOSE_FOE.any, seed >> 7),
+    foeLose: mix(WIN_FOE[sp] ?? WIN_FOE.any, fl?.defeat, seed >> 5),
+    foeWin: mix(LOSE_FOE[sp] ?? LOSE_FOE.any, fl?.victory, seed >> 7),
   };
+}
+
+/** 문파 이름으로 말투 기풍을 찾는다 (없으면 null) */
+export function flavorOf(sectId: string | null | undefined): Flavor | null {
+  const name = sectId ? SECT[sectId]?.name : undefined;
+  if (!name) return null;
+  return (Object.keys(FLAVOR_SECTS) as Flavor[]).find((k) => FLAVOR_SECTS[k].some((n) => name.includes(n))) ?? null;
 }
 
 const SHOUT = ['받아라, {m}!', '{m}!', '이것이 나의 {m}이다!', '보아라 — {m}!', '마지막이다. {m}!', '{m}… 끝을 보자!'];

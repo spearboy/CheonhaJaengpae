@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Battle, BattleEvent } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
+import type { Bark, BarkDirector } from '../core/barks';
 import { sfx } from './sfx';
 import { FxKit, Trail, flavorOf, fxColor, type FxReq } from './three/fx';
 import type { Look } from './three/figure';
@@ -34,8 +35,9 @@ function reachOf(family: FxReq['family'], big: boolean) {
   return base + (big ? 1.2 : 0);
 }
 
-export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
+export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onTurnMode }: {
   b: Battle; looks: [Look, Look]; names: [string, string]; onEnd: () => void; onTurnMode: () => void;
+  barks?: BarkDirector; lines?: { open: string; reply: string; foeLose: string; foeWin: string; speaker: string };
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [locked, setLocked] = useState(false);
@@ -43,6 +45,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
   const [hud, setHud] = useState({ hp: [b.S[0].hp, b.S[1].hp], loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string });
   // 내 경공: 대시·점프 방식
   const [qgInfo] = useState(() => qinggongOf(b.S[0].d.move?.art ?? null, b.S[0].d.move?.mastery ?? 0));
+  const [says, setSays] = useState<[{ id: number; text: string } | null, { id: number; text: string } | null]>([null, null]);
   const [pops, setPops] = useState<{ id: number; x: number; y: number; text: string; kind: string }[]>([]);
   // 스킬 1~4: 절초·비기 (없으면 두 번째 무공의 초식)
   const [skills] = useState<Skill[]>(() => {
@@ -140,6 +143,15 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
 
     let popId = 0;
+    // 외침: 체력 막대 밑에 말풍선으로 띄운다
+    const speak = (side: 0 | 1, text: string, delay = 0) => {
+      const id = ++popId;
+      const set = (v: { id: number; text: string } | null) => setSays((x) => { if (!v && x[side]?.id !== id) return x; const n: typeof x = [x[0], x[1]]; n[side] = v; return n; });
+      setTimeout(() => set({ id, text }), delay);
+      setTimeout(() => set(null), delay + 1600 + text.length * 45);
+    };
+    const voice = (bs: Bark[], delay = 0) => bs.forEach((x) => speak(x.side, x.text, x.sit === 'foeUlt' ? delay + 250 : delay));
+    let opened = false;
     const pop = (at: THREE.Vector3, text: string, kind: string) => {
       const v = at.clone().setY(at.y + 2.2).project(cam);
       const id = ++popId;
@@ -221,6 +233,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       trails[i].color.copy(fxColor(skill.natures));
       if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i]} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
       if (skill.move.tier === 'finisher') A[i].cd[skill.move.name] = 4.5;
+      if (barks && skill.move.tier !== 'move') voice(barks.shout(i, skill.move.tier, skill.move.name, skill.art));
     };
 
     /** 타격 판정: 사거리·방향이 맞으면 Battle.act로 실제 피해를 계산한다 */
@@ -233,7 +246,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       const inRange = dist <= reach && ang < (act.big ? 1.2 : 0.9) && Math.abs(A[i].pos.y - A[j].pos.y) < 1.6;
       const from = A[i].pos.clone().setY(1.4), to = A[j].pos.clone().setY(1.4);
       if (!inRange) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
-      if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); } return; }
+      if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); const x = barks?.cue(j, 'evade'); if (x) speak(x.side, x.text); } return; }
       const q: FxReq = { side: i, family: effFamily(act.skill.family, looks[i].weapon), natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
       const heavy = act.big || act.step === 2;
       if (heavy) q.tier = act.big ? 'ultimate' : 'finisher';
@@ -243,6 +256,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       b.act(i, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : i === 0 ? 1 : 0 });
       b.S[i].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
       const evs = b.events.slice(n0) as BattleEvent[];
+      if (barks) for (const e of evs) voice(barks.react(e, true));
       for (const e of evs) {
         const tgt = e.side === i ? A[j] : A[i];
         if (e.miss) { pop(tgt.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); continue; }
@@ -308,7 +322,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
             if (action.move.tier === 'move') startCombo(1);
             else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
           } else if (action.type === 'defend') autoBlock = 0.8;
-          else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } }
+          else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } if (barks) for (const x of b.events.slice(n0)) voice(barks.react(x)); }
         }
         if (me.act) { const d = toFoe(1); me.yaw = Math.atan2(d.x, d.z); }
       }
@@ -332,6 +346,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       ghostNow = ghostT <= 0; // 0.05초마다 잔상 하나
       if (ghostNow) ghostT = 0.09;
       if (!b.done && !paused) {
+        if (!opened && lines) { opened = true; speak(1, lines.open); if (lines.speaker !== 'beast') speak(0, lines.reply, 1400); }
         // ── 내 인물
         const me = A[0];
         const camF = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -364,7 +379,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         stepActor(1, move, dt, 4.6 * spd(1) * (0.8 + foeSkill * 0.3) * qgs[1].q.runMult * (qgs[1].march > 0 ? MARCH.speed : 1));
         // 둘이 겹치지 않게 (예전 식은 normalize 뒤 길이를 재서 오히려 서로 끌어당겼다)
         separate(A[0].pos, A[1].pos, ARENA - 0.5, facing(0));
-        if (b.done) { endT = now; }
+        if (b.done) { endT = now; if (lines) speak(1, b.winner === 0 ? lines.foeLose : lines.foeWin, 200); }
       }
       if (endT >= 0 && now - endT > 1.4) { endT = -2; onEnd(); }
       // ── 그리기
@@ -500,6 +515,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         ))}
       </div>
       {hud.banner && <div className="abanner">{hud.banner}</div>}
+      {([0, 1] as const).map((i) => says[i] && <div key={says[i]!.id} className={`asay ${i ? 'foe' : 'me'}`}><b>{names[i]}</b> “{says[i]!.text}”</div>)}
       <div className="crosshair" />
       {pops.map((p) => <span key={p.id} className={`apop pop ${p.kind}`} style={{ left: p.x, top: p.y }}>{p.text}</span>)}
       <div className="ahud bottom">
