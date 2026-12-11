@@ -4,6 +4,7 @@ import { BATTLE_ITEMS, type Battle, type BattleEvent, type BattleResult } from '
 import type { MoveInfo } from '../core/moves';
 import { startBattle } from '../core/game';
 import { battleLines, repOf, seedOf, ultimateShout } from '../core/dialogue';
+import { BarkDirector, playerVoice, voiceOf, type Bark } from '../core/barks';
 import { ART, SECT, monthOf } from '../core/rules';
 import type { Fighter, Person } from '../core/types';
 import { asset } from './assets';
@@ -39,6 +40,10 @@ export function BattleView({ req }: { req: BattleRequest }) {
   // 렌더 중에는 갱신 신호를 보내지 않도록 직접 만든다 (시드 난수만 소비)
   const [b] = useState<Battle>(() => startBattle(g, req.enemy, req.self, req.hp0));
   const [lines] = useState(() => battleLines(req.enemy, g.player, repOf(g.player, g.world.top10.includes('player'), monthOf(g.world.day)), g.world.top10, seedOf(req.enemy.id + g.world.day)));
+  // 전투 중 외침: 절초·비기·빈사·회피 등에서 양쪽이 한마디씩 한다
+  const [barks] = useState(() => new BarkDirector([playerVoice(g.player), voiceOf(req.enemy, g.world.top10)], [g.player.name, req.enemy.name], b.maxHp, seedOf(req.enemy.id + g.world.day + 'bark')));
+  const [barkLog] = useState(() => new Map<number, Bark[]>()); // 기록 번호 → 그때 한 말
+  const [says, setSays] = useState<[{ id: number; text: string } | null, { id: number; text: string } | null]>([null, null]);
   const [, setTick] = useState(0);
   const [manual, setManual] = useState(() => req.allowManual !== false && g.settings.battleMode !== 'auto');
   const [action, setAction] = useState(() => req.allowManual !== false && g.settings.battleMode === 'action' && canAction());
@@ -70,6 +75,12 @@ export function BattleView({ req }: { req: BattleRequest }) {
     later(delay, () => setPops((ps) => [...ps, { id, side, text, kind }]));
     later(delay + 1100, () => setPops((ps) => ps.filter((x) => x.id !== id)));
   };
+  const speak = (side: 0 | 1, text: string, delay = 0) => {
+    const id = ++popId.current;
+    const set = (v: { id: number; text: string } | null) => setSays((x) => { if (!v && x[side]?.id !== id) return x; const n: typeof x = [x[0], x[1]]; n[side] = v; return n; });
+    later(delay, () => set({ id, text }));
+    later(delay + 1500 + text.length * 40, () => set(null));
+  };
   const quake = (k: string, delay = 0) => { later(delay, () => setShake(k)); later(delay + 400, () => setShake('')); };
   // 인물 동작: 내딛기·맞기·피하기 등 (CSS 애니메이션 이름)
   const move = (side: 0 | 1, a: string, delay: number, dur: number) => {
@@ -79,8 +90,15 @@ export function BattleView({ req }: { req: BattleRequest }) {
   };
 
   // 새로 생긴 전투 기록을 연출로 바꾼다 (렌더 뒤에 실행)
-  const play = (e: BattleEvent) => {
+  const play = (e: BattleEvent, k: number) => {
     const foe = (e.side === 0 ? 1 : 0) as 0 | 1;
+    const said = barks.react(e);
+    if (said.length) barkLog.set(k, said);
+    const shout = said.find((x) => x.side === e.side && (x.sit === 'ultimate' || x.sit === 'finisher'));
+    // 외침은 바로, 맞는 쪽 반응은 맞는 순간에 (비기 앞에서 숨 고르는 반응은 외침 직후)
+    const hitAt = e.tier === 'ultimate' ? 1400 : 180;
+    for (const x of said) if (x !== shout) speak(x.side, x.text, x.sit === 'foeUlt' ? 950 : x.side === e.side && (x.sit === 'heal' || x.sit === 'mind' || x.sit === 'step') ? 0 : hitAt);
+    if (shout && shout.sit === 'finisher') speak(shout.side, shout.text, 0);
     if (e.tier === 'stance') { pop(e.side, e.art, 'info'); sfx.block(); move(e.side, e.art.startsWith('회피') ? 'ready' : 'guard', 0, 600); return; }
     if (e.dmg < 0) { pop(e.side, `+${-e.dmg}`, 'heal'); sfx.heal(); move(e.side, 'glow', 0, 700); return; }
     if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); move(e.side, 'glow', 0, 700); return; }
@@ -90,7 +108,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
     const lead = ult ? 500 : 180;
     const d = (ult ? 900 : 0) + (dot ? 0 : lead);
     busy.current = Math.max(busy.current, performance.now() + (d + (ult ? 450 : 250)) / speed);
-    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: ultimateShout(e.move, e.dmg) }); sfx.gong(); later(900, () => setCutin(null)); move(e.side, 'charge', 0, 900); }
+    if (ult && e.move) { setCutin({ side: e.side, move: e.move, art: e.art, shout: shout?.text ?? ultimateShout(e.move, e.dmg) }); sfx.gong(); later(900, () => setCutin(null)); move(e.side, 'charge', 0, 900); }
     if (!dot) move(e.side, ult ? 'lunge big' : 'lunge', d - lead, ult ? 800 : 420);
     const art = ART_BY_NAME.get(e.art);
     const family: FxReq['family'] = dot ? 'poison' : e.tier === 'item' ? 'item' : art?.family ?? 'fist';
@@ -111,7 +129,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   };
   useEffect(() => {
     if (action) seen.current = b.events.length; // 액션 전투는 스스로 연출한다
-    while (seen.current < b.events.length) play(b.events[seen.current++]);
+    while (seen.current < b.events.length) { const k = seen.current++; play(b.events[k], k); }
     if (b.done && !ended.current) { ended.current = true; later(cutin ? 1300 : 300, () => sfx.end(b.winner === 0)); }
   });
 
@@ -165,7 +183,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
     <Modal kind={req.lethal ? 'bad' : 'event'} full>
       {action && !finished && (
         <Suspense fallback={<div className="action" />}>
-          <ActionBattle b={b} looks={looks} names={[me.name, foe.name]}
+          <ActionBattle b={b} looks={looks} names={[me.name, foe.name]} barks={barks} lines={lines}
             onEnd={() => { seen.current = b.events.length; setAction(false); rerender(); }}
             onTurnMode={() => { seen.current = b.events.length; setAction(false); setManual(true); rerender(); }} />
         </Suspense>
@@ -200,6 +218,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
                   </div>}
                   {hitSide === side && <svg className="slash" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 88 Q 50 52 94 8" /></svg>}
                   {pops.filter((x) => x.side === side).map((x) => <span key={x.id} className={`pop ${x.kind}`}>{x.text}</span>)}
+                  {says[side] && <span key={says[side]!.id} className={`say s${side}`}>{says[side]!.text}</span>}
                 </div>
                 <div className={`hud h${side}`}>
                   <div className="between"><b className="name">{p.name}</b><span className="small muted">{personRealm(p)}</span></div>
@@ -226,7 +245,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
           {finished && <p className="small" style={{ color: b.winner === 0 ? 'var(--jade)' : 'var(--seal)' }}><b>{foe.name}</b>: “{b.winner === 0 ? lines.foeLose : lines.foeWin}”</p>}
         </div>
         <div className="blog" ref={logRef} aria-live="polite">
-          {b.events.map((e, k) => <LogLine key={k} e={e} name={name} />)}
+          {b.events.map((e, k) => <LogLine key={k} e={e} name={name} said={barkLog.get(k)} />)}
           {!b.events.length && <span className="muted">서로 기세를 살핀다…</span>}
         </div>
 
@@ -259,7 +278,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   );
 }
 
-function LogLine({ e, name }: { e: BattleEvent; name: (s: 0 | 1) => string }) {
+function LogLine({ e, name, said }: { e: BattleEvent; name: (s: 0 | 1) => string; said?: Bark[] }) {
   const who = name(e.side);
   const cls = `${e.side === 0 ? 'me' : 'foe'} ${e.tier === 'ultimate' ? 'ult' : e.tier === 'finisher' ? 'fin' : ''} ${e.miss ? 'miss' : ''}`;
   const mv = e.move ? <span className="move-name">「{e.move}」</span> : null;
@@ -270,8 +289,13 @@ function LogLine({ e, name }: { e: BattleEvent; name: (s: 0 | 1) => string }) {
   else if (e.dmg < 0) text = <>{who}이(가) {e.art}(으)로 생명력 {-e.dmg} 회복</>;
   else if (e.miss) text = <>{who}의 {e.art} {mv} — 빗나감{e.note ? ` (${e.note})` : ''}</>;
   else if (e.art === '독' || e.art === '주작의 불꽃') text = <>{e.art}이 {name(e.side === 0 ? 1 : 0)}을(를) 태운다: {e.dmg}</>;
-  else text = <>{e.tier === 'ultimate' && e.move ? <>{who}: “{ultimateShout(e.move, e.dmg)}” </> : null}{who}의 {e.art} {mv}{e.tier === 'ultimate' ? ' (비기)' : e.tier === 'finisher' ? ' (절초)' : ''} → {e.dmg}{e.crit ? ' 치명!' : ''}{e.note ? ` · ${e.note}` : ''}</>;
-  return <div className={cls}>{text}</div>;
+  else text = <>{e.tier === 'ultimate' && e.move && !said?.some((x) => x.sit === 'ultimate') ? <>{who}: “{ultimateShout(e.move, e.dmg)}” </> : null}{who}의 {e.art} {mv}{e.tier === 'ultimate' ? ' (비기)' : e.tier === 'finisher' ? ' (절초)' : ''} → {e.dmg}{e.crit ? ' 치명!' : ''}{e.note ? ` · ${e.note}` : ''}</>;
+  if (!said?.length) return <div className={cls}>{text}</div>;
+  // 외침은 기록 앞에, 반응은 뒤에
+  const pre = said.filter((x) => x.sit === 'ultimate' || x.sit === 'finisher' || x.sit === 'foeUlt');
+  const post = said.filter((x) => !pre.includes(x));
+  const say = (x: Bark, n: number) => <div key={n} className={`say-line ${x.side === 0 ? 'me' : 'foe'}`}>{name(x.side)}: “{x.text}”</div>;
+  return <>{pre.map(say)}<div className={cls}>{text}</div>{post.map((x, n) => say(x, n + 10))}</>;
 }
 
 /** 기세 판정: 움직이는 표식이 금빛 칸에 들어올 때 누르면 위력·명중이 오른다 */
