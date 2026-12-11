@@ -105,9 +105,12 @@ export class StepCtl {
     return { stomp };
   }
 
-  /** Shift를 눌렀다: 무엇을 할지 */
-  press(foeDist: number): 'dash' | 'blink' | 'march' | 'endMarch' | null {
-    if (this.q.march) {
+  /** 지금 경공을 쓸 수 있나 (군림 중이면 아니다) */
+  get ready() { return this.charges > 0 && this.gap <= 0 && this.march <= 0; }
+
+  /** Shift를 눌렀다: 무엇을 할지. want로 동작을 정하면(적 AI) 그대로 한다 */
+  press(foeDist: number, want?: 'dash' | 'blink' | 'march'): 'dash' | 'blink' | 'march' | 'endMarch' | null {
+    if (this.q.march && want !== 'dash') {
       if (this.march > 0) { this.endMarch(); return 'endMarch'; }
       if (this.charges <= 0) return null;
       this.use();
@@ -118,6 +121,7 @@ export class StepCtl {
     if (this.charges <= 0 || this.gap > 0) return null;
     this.use();
     this.gap = 0.14;
+    if (want) return want === 'blink' && this.q.blink ? 'blink' : 'dash';
     return this.q.blink && foeDist <= this.q.blink ? 'blink' : 'dash';
   }
 
@@ -149,3 +153,20 @@ export function behind(foe: { x: number; z: number }, foeYaw: number, dist = 1.3
 
 /** 활강 중 낙하 속도 상한 */
 export const GLIDE_FALL = -1.4;
+
+/** 적 AI가 고른 대시 종류 (AI 쪽 FoeMind의 DashKind와 같은 이름) */
+export type FoeDashKind = 'dodge' | 'back' | 'close' | 'side' | 'breakout';
+
+/**
+ * 적 AI의 대시 요청을 그 적의 경공 동작으로 바꾼다. 언제 쓸지는 AI가 정하고, 여기서는 "어떻게"만 정한다.
+ * dodge: 배후형이면 등 뒤로, 아니면 대시 / close: 군림보면 군림, 배후형이면 등 뒤로, 아니면 돌진
+ * back·side: 대시 (군림보는 물러서지 않는다) / breakout: 군림보면 군림(경직 무시로 빠져나옴), 아니면 대시
+ */
+export function foeStepFor(c: StepCtl, kind: FoeDashKind, dist: number): 'dash' | 'blink' | 'march' | null {
+  if (!c.ready) return null;
+  const q = c.q;
+  const canBlink = q.blink > 0 && dist <= q.blink;
+  if (q.march) return kind === 'close' ? (dist < 5 ? 'march' : null) : kind === 'breakout' || kind === 'dodge' ? 'march' : null;
+  if ((kind === 'dodge' || kind === 'close') && canBlink) return 'blink';
+  return 'dash';
+}

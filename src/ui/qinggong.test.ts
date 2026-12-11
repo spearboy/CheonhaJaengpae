@@ -3,7 +3,7 @@ import { Battle } from '../core/combat';
 import { Rng } from '../core/rng';
 import { ARTS } from '../core/rules';
 import { testFighter } from '../core/testkit';
-import { MARCH, QINGGONG, StepCtl, behind, qinggongOf } from './qinggong';
+import { MARCH, QINGGONG, StepCtl, behind, foeStepFor, qinggongOf } from './qinggong';
 
 const art = (id: string) => ARTS.find((a) => a.id === id)!;
 
@@ -82,5 +82,28 @@ describe('Battle.stepHit (경공 타격)', () => {
     console.log('군림보 발걸음 평균', step / 200, '기본 초식 평균', basic / 200);
     expect(step).toBeGreaterThan(0);
     expect(step).toBeLessThan(basic);
+  });
+});
+
+describe('적 AI 대시 → 경공 동작', () => {
+  const ctl = (id: string | null) => new StepCtl(qinggongOf(id ? art(id) : null, 100));
+  it('배후형: 피하거나 파고들 때 등 뒤로, 물러설 때는 대시', () => {
+    expect(foeStepFor(ctl('a185'), 'dodge', 3)).toBe('blink');
+    expect(foeStepFor(ctl('a185'), 'close', 8)).toBe('blink');
+    expect(foeStepFor(ctl('a185'), 'back', 3)).toBe('dash');
+    expect(foeStepFor(ctl('a185'), 'close', 20)).toBe('dash');
+  });
+  it('천마군림보: 붙으면 군림, 맞다가 빠져나올 때도 군림, 물러서지는 않는다', () => {
+    expect(foeStepFor(ctl('a203'), 'close', 3)).toBe('march');
+    expect(foeStepFor(ctl('a203'), 'breakout', 2)).toBe('march');
+    expect(foeStepFor(ctl('a203'), 'back', 2)).toBe(null);
+  });
+  it('연속 대시형은 충전이 남아 있는 동안 계속 쓸 수 있다', () => {
+    const c = ctl('a301');
+    for (let k = 0; k < 3; k++) { expect(foeStepFor(c, 'side', 3)).toBe('dash'); c.press(3, 'dash'); c.tick(0.2, true); }
+    expect(foeStepFor(c, 'side', 3)).toBe(null);
+  });
+  it('배후형도 want=dash면 그냥 대시한다', () => {
+    expect(ctl('a185').press(3, 'dash')).toBe('dash');
   });
 });
