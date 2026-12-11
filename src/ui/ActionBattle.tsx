@@ -1,5 +1,6 @@
 // 액션 전투 (데스크톱 전용): 내 인물을 직접 조종한다. 피해 계산은 턴제와 같은 Battle 객체를 쓴다.
 // 조작: 마우스 시점, 왼클릭 공격, 오른클릭 방어, Shift 대시, Space 점프, WASD 이동, 1~4 스킬 장전 → 왼클릭으로 발동
+// 장착한 경공에 따라 Shift·Space가 달라진다 (qinggong.ts: 연속 대시·배후 이동·다단 도약·활강·천마군림보)
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Battle, BattleEvent } from '../core/combat';
@@ -10,6 +11,7 @@ import type { Look } from './three/figure';
 import { createBody, type Body, type BodyState } from './three/avatar';
 import { createStage, type Stage } from './three/render';
 import { COMBOS, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kind, type Motion } from './three/motion';
+import { GLIDE_FALL, MARCH, StepCtl, behind, qinggongOf } from './qinggong';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
 interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
@@ -36,7 +38,9 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
   const host = useRef<HTMLDivElement>(null);
   const [locked, setLocked] = useState(false);
   const startRef = useRef<() => void>(() => {});
-  const [hud, setHud] = useState({ hp: [b.S[0].hp, b.S[1].hp], loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, banner: '' as string });
+  const [hud, setHud] = useState({ hp: [b.S[0].hp, b.S[1].hp], loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string });
+  // 내 경공: 대시·점프 방식
+  const [qgInfo] = useState(() => qinggongOf(b.S[0].d.move?.art ?? null, b.S[0].d.move?.mastery ?? 0));
   const [pops, setPops] = useState<{ id: number; x: number; y: number; text: string; kind: string }[]>([]);
   // 스킬 1~4: 절초·비기 (없으면 두 번째 무공의 초식)
   const [skills] = useState<Skill[]>(() => {
@@ -87,6 +91,8 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     const foeStage = b.S[1].f.stage;
     const foeSkill = Math.min(1, foeStage / 18 + spd(1) * 0.15); // 0~1
     const ai = { think: 0, strafe: 1, cd: 1.2, wantBlock: 0, chain: 0 }; // chain: 이어 칠 연속기 수
+    const qg = new StepCtl(qgInfo);
+    let gliding = false;
 
     // 입력
     const keys = new Set<string>();
@@ -98,8 +104,12 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       if (!down || paused) return;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0 && skills[n]) { loaded = loaded === n ? -1 : n; sfx.focus(1); }
-      if (e.code === 'Space' && A[0].pos.y <= 0.001) { A[0].vy = 6.2; e.preventDefault(); }
-      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && A[0].dashCd <= 0) { A[0].dash = 0.28; A[0].dashCd = 1.1; A[0].dodge = 0.3; kit.dust(A[0].pos.clone(), 0.8); sfx.miss(); }
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        if (A[0].pos.y <= 0.001) A[0].vy = qg.q.jumpV;
+        else if (qg.airJump()) { A[0].vy = qg.q.jumpV * 0.85; kit.ring(A[0].pos.clone(), new THREE.Color('#d8ecff'), 0.7); sfx.miss(); } // 허공을 한 번 더 딛는다
+      }
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) stepPress();
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
     const mm = (e: MouseEvent) => { if (paused) return; yaw -= e.movementX * 0.0032; pitch = Math.max(-0.2, Math.min(0.9, pitch + e.movementY * 0.0026)); };
@@ -129,6 +139,47 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
     };
     const facing = (i: 0 | 1) => new THREE.Vector3(Math.sin(A[i].yaw), 0, Math.cos(A[i].yaw));
     const toFoe = (i: 0 | 1) => A[1 - i].pos.clone().sub(A[i].pos).setY(0);
+
+    /** Shift: 장착한 경공대로 대시·배후 이동·군림보 */
+    const stepPress = () => {
+      const me = A[0], foe = A[1];
+      const r = qg.press(toFoe(0).length());
+      if (r === 'dash') { me.dash = qg.q.dashTime; me.dodge = qg.q.dodge; kit.dust(me.pos.clone(), 0.8); sfx.miss(); }
+      else if (r === 'blink') {
+        // 그림자처럼 사라져 적의 등 뒤에 나타난다
+        kit.ghost(rigs[0].root, trails[0].color.clone().lerp(new THREE.Color('#ffffff'), 0.3), 0.5);
+        kit.dust(me.pos.clone(), 0.7);
+        const p = behind(foe.pos, foe.yaw);
+        const rr = Math.hypot(p.x, p.z), lim = ARENA - 0.5;
+        me.pos.set(rr > lim ? p.x * lim / rr : p.x, me.pos.y, rr > lim ? p.z * lim / rr : p.z);
+        const d = toFoe(0); me.yaw = Math.atan2(d.x, d.z);
+        yaw = Math.atan2(me.pos.x - foe.pos.x, me.pos.z - foe.pos.z); // 카메라도 내 뒤로
+        me.dodge = Math.max(me.dodge, 0.35); me.act = null;
+        kit.dust(me.pos.clone(), 0.7); sfx.miss();
+      } else if (r === 'march') {
+        sfx.gong(); kit.pillar(me.pos.clone(), new THREE.Color('#b0201c'), 0.8);
+        setHud((h) => ({ ...h, banner: `${names[0]} · ${qg.q.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100);
+      }
+    };
+
+    /** 천마군림보 발걸음: 주변을 짓눌러 경공의 힘으로 피해를 준다 */
+    const stomp = () => {
+      const me = A[0], foe = A[1];
+      const c = new THREE.Color('#b0201c');
+      kit.ring(me.pos.clone().setY(0.05), c, MARCH.radius / 2.2, 0, 0.45); kit.dust(me.pos.clone(), 1.1); kit.shake = Math.max(kit.shake, 0.35);
+      if (toFoe(0).length() > MARCH.radius || Math.abs(foe.pos.y - me.pos.y) > 1.2) return;
+      const n0 = b.events.length;
+      b.stepHit(0, MARCH.power);
+      for (const e of b.events.slice(n0) as BattleEvent[]) {
+        if (e.miss) { pop(foe.pos, '회피', 'miss'); continue; }
+        if (e.dmg <= 0) continue;
+        pop(foe.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, e.crit ? 'crit' : 'dmg'); sfx.hit(true);
+        foe.hurt = Math.max(foe.hurt, 0.3);
+        if (foe.act && !foe.act.big) foe.act = null;
+        foe.pos.addScaledVector(toFoe(0).normalize(), 0.7);
+      }
+      setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp] }));
+    };
 
     /** 연속기 한 타: 무공 계열·병기마다 다른 1·2·3타 */
     const kinds = [0, 1].map((i) => kindOf((i === 0 ? basics[0]?.family : (b.options(1)[0]?.art.family as FxReq['family'])) ?? 'fist', looks[i].weapon)) as [Kind, Kind];
@@ -200,6 +251,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
           continue;
         }
         if (e.crit) sfx.crit(); else sfx.hit(heavy);
+        if (tgt === A[0] && qg.march > 0) { tgt.pos.addScaledVector(away, 0.15); continue; } // 군림보 중에는 흔들리지 않는다
         tgt.hurt = Math.max(tgt.hurt, heavy || e.crit ? 0.45 : 0.28);
         if (tgt.act && !tgt.act.big) tgt.act = null; // 비기 중에는 끊기지 않는다
         tgt.pos.addScaledVector(away, act.big ? 1.6 : act.step === 2 ? 1.1 : 0.4);
@@ -283,7 +335,8 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
           if (me.act.step >= 0 && me.act.step < 2 && me.act.t / me.act.dur > 0.3) me.queued = true;
           clickQ = false;
         }
-        stepActor(0, wish.lengthSq() ? wish.normalize() : wish, dt, 5.2 * spd(0));
+        if (qg.tick(dt, me.pos.y <= 0.001).stomp) stomp();
+        stepActor(0, wish.lengthSq() ? wish.normalize() : wish, dt, 5.2 * spd(0) * qg.q.runMult * (qg.march > 0 ? MARCH.speed : gliding ? 1.5 : 1));
         // ── 적
         const { move } = think(dt);
         stepActor(1, move, dt, 4.6 * spd(1) * (0.8 + foeSkill * 0.3));
@@ -308,7 +361,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       hudT -= raw;
       if (hudT <= 0) {
         hudT = 0.1;
-        setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp], loaded, dashCd: A[0].dashCd, cds: skills.map((s) => s.move.tier === 'ultimate' ? (b.S[0].ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
+        setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp], loaded, dashCd: qg.march > 0 ? 0 : qg.cooldown, charges: qg.charges, march: qg.march, cds: skills.map((s) => s.move.tier === 'ultimate' ? (b.S[0].ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
       }
     };
 
@@ -350,7 +403,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       if (a.dash > 0) {
         a.dash -= dt;
         const dir = wish.lengthSq() ? wish : facing(i);
-        a.pos.addScaledVector(dir, 14 * dt);
+        a.pos.addScaledVector(dir, (i === 0 ? qg.q.dashSpeed : 14) * dt);
       } else a.pos.addScaledVector(wish, sp * dt);
       a.moving = wish.lengthSq() > 0 ? Math.min(1, a.moving + dt * 6) : Math.max(0, a.moving - dt * 6);
       if (a.moving > 0) a.walk += dt * sp * 2.2;
@@ -360,7 +413,9 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         a.yaw += dy * Math.min(1, dt * 12);
       } else if (!a.act && i === 1) a.yaw = Math.atan2(toFoe(1).x, toFoe(1).z);
       // 중력·땅
-      a.vy -= GRAV * dt; a.pos.y = Math.max(0, a.pos.y + a.vy * dt); if (a.pos.y <= 0) a.vy = 0;
+      a.vy -= GRAV * dt;
+      if (i === 0) { gliding = qg.q.glide && keys.has('Space') && a.vy < GLIDE_FALL && a.pos.y > 0.4; if (gliding) a.vy = GLIDE_FALL; } // 활강: 천천히 내려앉는다
+      a.pos.y = Math.max(0, a.pos.y + a.vy * dt); if (a.pos.y <= 0) a.vy = 0;
       // 경기장 밖으로 못 나간다
       const r = Math.hypot(a.pos.x, a.pos.z);
       if (r > ARENA - 0.5) { a.pos.x *= (ARENA - 0.5) / r; a.pos.z *= (ARENA - 0.5) / r; }
@@ -377,7 +432,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
         st = { mode: 'attack', k, motion: a.act.motion, kind: kinds[i], step: Math.max(0, a.act.step), big: a.act.big };
       } else if (a.down > 0) st = { mode: 'ko' }; // 넘어졌다가 일어난다
       else if (a.hurt > 0) st = { mode: 'hurt', k: Math.max(0, 1 - a.hurt / 0.45), big: a.hurt > 0.3 };
-      else if (a.dash > 0) st = { mode: 'dash', k: 1 - a.dash / 0.28 };
+      else if (a.dash > 0) st = { mode: 'dash', k: 1 - a.dash / (i === 0 ? qg.q.dashTime : 0.28) };
       else if (a.block) st = { mode: 'block' };
       else if (a.pos.y > 0.05) st = { mode: 'jump' };
       else if (a.moving > 0.2) st = { mode: 'run', speed: 1 };
@@ -385,7 +440,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
       r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
       r.root.rotation.y = a.yaw + spin;
       r.set(st, frameDt, now);
-      if (r.ghostable && (a.dash > 0 || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
+      if (r.ghostable && (a.dash > 0 || (i === 0 && gliding) || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
       r.root.updateMatrixWorld(true);
       trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
       if (ghostNow) { // 무공의 기운이 흩날린다
@@ -438,7 +493,11 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
             </div>
           );
         })}
-        <div className={`askill dash ${hud.dashCd > 0 ? 'cool' : ''}`}><kbd>Shift</kbd><span className="move-name">대시</span><span className="small">{hud.dashCd > 0 ? `${hud.dashCd.toFixed(1)}초` : '준비'}</span></div>
+        <div className={`askill dash ${hud.dashCd > 0 ? 'cool' : ''}`} title={qgInfo.label}>
+          <kbd>Shift</kbd>
+          <span className="move-name">{qgInfo.march ? (hud.march > 0 ? '군림 중' : '군림보') : qgInfo.blink ? '배후 이동' : '대시'}</span>
+          <span className="small">{hud.march > 0 ? `${hud.march.toFixed(1)}초 남음` : hud.dashCd > 0 ? `${hud.dashCd.toFixed(1)}초` : qgInfo.charges > 1 ? `${hud.charges}/${qgInfo.charges}` : '준비'}</span>
+        </div>
       </div>
       {!locked && (
         <div className="apause">
@@ -450,6 +509,7 @@ export default function ActionBattle({ b, looks, names, onEnd, onTurnMode }: {
               <tr><td>왼클릭</td><td>공격</td><td>오른클릭</td><td>방어 (누르는 동안)</td></tr>
               <tr><td>Shift</td><td>대시 (무적)</td><td>Space</td><td>점프</td></tr>
               <tr><td>1~4</td><td colSpan={3}>절초·비기 장전 → 왼클릭으로 발동</td></tr>
+              <tr><td>경공</td><td colSpan={3}>{qgInfo.name ? `${qgInfo.name}: ` : ''}{qgInfo.label}</td></tr>
             </tbody></table>
             <div className="row" style={{ justifyContent: 'center', marginTop: 10 }}>
               <button className="btn seal" onClick={() => startRef.current()}>시작</button>
