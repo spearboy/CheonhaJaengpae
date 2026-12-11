@@ -234,7 +234,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
                 </div>
                 <div className={`hud h${side}`}>
                   <div className="between"><b className="name">{p.name}</b><span className="small muted">{personRealm(p)}</span></div>
-                  <div className="small muted hud-sub">{sectName(p.sectId)} · {weaponLabel(p.weapon)}</div>
+                  <div className="small muted hud-sub">{'alias' in p && p.alias ? `「${p.alias}」 · ` : ''}{sectName(p.sectId)} · {weaponLabel(p.weapon)}</div>
                   <Bar value={S[side].hp} max={b.maxHp[side]} kind={side === 1 ? 'red' : undefined} label="생명력" />
                   <div className="small hp">{Math.max(0, Math.round(S[side].hp))} / {Math.round(b.maxHp[side])}</div>
                 </div>

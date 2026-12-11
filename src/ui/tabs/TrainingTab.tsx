@@ -13,6 +13,7 @@ import { Bar, Hint, IconStat, Modal } from '../common';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import './TrainingTab.css';
 import { fastForward, refresh, tryAct, useGame } from '../store';
+import { ask } from '../dialog';
 
 const FOCUS: [Player['trainingFocus'], string, string, string][] = [
   ['inner', '내공', 'qi', '내공·지식이 빨리 오른다'],
@@ -164,7 +165,7 @@ export function TrainingTab() {
           })}
           <div className="card between tt-wrap" style={{ marginTop: 10 }}>
             <Chip icon={p.membership.learnedCore ? 'lock' : 'exit'} tone={p.membership.learnedCore ? 'warn' : undefined}>{p.membership.learnedCore ? '하산 불가 (핵심 무공)' : '하산 가능'}</Chip>
-            <button className="btn sm ghost" disabled={p.membership.learnedCore} onClick={() => { if (confirm('하산하면 문파 명성이 사라진다. 떠나겠는가?')) tryAct(descend); }}>하산</button>
+            <button className="btn sm ghost" disabled={p.membership.learnedCore} onClick={async () => { if (await ask('하산하면 문파 명성이 사라진다. 떠나겠는가?', { title: '하산', ok: '하산한다', danger: true })) tryAct(descend); }}>하산</button>
           </div>
         </div>
       )}

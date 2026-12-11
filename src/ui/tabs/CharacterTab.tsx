@@ -9,6 +9,7 @@ import {
 } from '../../core/game';
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
 import { constitutionView } from '../../core/constitution';
+import { nameWithAlias } from '../../core/names';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
   ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmName, statCap,
@@ -154,7 +155,7 @@ function SectView() {
             return (
               <div key={s.id} className="card rank-row">
                 <Emblem sectId={s.id} size={34} />
-                <div className="rank-main"><b>{s.name}</b><div className="muted small">{leader ? `${leader.name} · ${personRealm(leader)}` : '주인 없음'}</div></div>
+                <div className="rank-main"><b>{s.name}</b><div className="muted small">{leader ? `${nameWithAlias(leader)} · ${personRealm(leader)}` : '주인 없음'}</div></div>
                 {st.vassalOf === PLAYER_ID ? <span className="pill good">휘하</span> : <button className="btn sm" onClick={() => leader ? fightThen(`${s.name} 복속`, leader, () => conquer(g, s.id)) : tryAct((x) => { const r = conquer(x, s.id); return typeof r === 'string' ? r : null; })}>복속</button>}
               </div>
             );
@@ -331,7 +332,7 @@ function Top10() {
             <span className={`rank-no r${i + 1}`}>{i + 1}</span>
             <Emblem sectId={x.sectId} size={32} />
             <div className="rank-main">
-              <b>{x.name}</b>{id === PLAYER_ID && <span className="muted small"> (나)</span>}
+              <b>{x.name}</b>{(id === PLAYER_ID ? p.nickname : x.alias) && <span className="muted small"> 「{id === PLAYER_ID ? p.nickname : x.alias}」</span>}{id === PLAYER_ID && <span className="muted small"> (나)</span>}
               <div className="chips">
                 <Chip icon="fame">{personRealm(x)}</Chip>
                 <Chip icon="calendar">{a}세</Chip>

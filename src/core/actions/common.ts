@@ -101,20 +101,35 @@ export function cleanLoadout(p: Player) {
   if (p.masteryTarget && !p.arts.some((a) => a.artId === p.masteryTarget)) p.masteryTarget = null;
 }
 
+/** 플레이어 별호 후보: 성향·행적별. {s}는 성. 같은 갈래 안에서는 이름에 따라 하나로 정해진다 */
+const NICK_POOL: Record<string, string[]> = {
+  hero: ['{s}대협', '협검 {s}', '{s}신협', '의혈 {s}', '천하일협 {s}', '{s}협객'],
+  villain: ['{s}혈마', '혈수마왕', '{s}살성', '탈혼마군', '만인참 {s}', '혈해마존'],
+  duelist: ['비무광 {s}', '{s}무치', '백전 {s}', '도전광', '불패 {s}', '무쌍 {s}'],
+  saint: ['{s}활불', '자비신협', '{s}보살', '만가생불'],
+  rogue: ['{s}마두', '흑심 {s}', '{s}악귀', '무법 {s}', '야차 {s}'],
+  famed: ['{s}검', '{s}일절', '강호객 {s}', '{s}신룡', '천하행 {s}'],
+};
+
 function updateNickname(s: GameState) {
   const p = s.player;
   if (p.fame < 300) return;
   const surname = p.name.slice(0, 1);
   const kill = (p.tagTotals.kill_civilian ?? 0) * 3 + (p.tagTotals.kill_orthodox ?? 0) + (p.tagTotals.betray ?? 0) * 2;
   const good = (p.tagTotals.chivalry ?? 0) + (p.tagTotals.relief ?? 0);
-  let nick: string | null = null;
-  if (p.alignment >= 60 && good >= 30) nick = `${surname}대협`;
-  else if (p.alignment <= -60 && kill >= 20) nick = `${surname}혈마`;
-  else if ((p.tagTotals.duel ?? 0) >= 20) nick = `비무광 ${surname}`;
-  else if ((p.tagTotals.relief ?? 0) >= 30) nick = `${surname}활불`;
-  else if (p.alignment <= -30) nick = `${surname}마두`;
-  else if (p.fame >= 1000) nick = `${surname}검`;
-  if (nick && nick !== p.nickname) {
+  let cat: keyof typeof NICK_POOL | null = null;
+  if (p.alignment >= 60 && good >= 30) cat = 'hero';
+  else if (p.alignment <= -60 && kill >= 20) cat = 'villain';
+  else if ((p.tagTotals.duel ?? 0) >= 20) cat = 'duelist';
+  else if ((p.tagTotals.relief ?? 0) >= 30) cat = 'saint';
+  else if (p.alignment <= -30) cat = 'rogue';
+  else if (p.fame >= 1000) cat = 'famed';
+  if (!cat) return;
+  const pool = NICK_POOL[cat].map((x) => x.replace('{s}', surname));
+  if (p.nickname && pool.includes(p.nickname)) return; // 같은 갈래면 이미 붙은 별호를 그대로 쓴다
+  const h = [...(p.name + cat)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
+  const nick = pool[Math.abs(h) % pool.length];
+  if (nick !== p.nickname) {
     p.nickname = nick;
     notify(s, '별호', `강호가 그대를 '${nick}'(이)라 부르기 시작했다.`, 'info');
   }

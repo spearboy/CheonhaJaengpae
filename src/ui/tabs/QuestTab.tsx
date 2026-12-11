@@ -12,6 +12,7 @@ import { Chip, Icon } from '../Icon';
 import './QuestTab.css';
 import { clientLine, seedOf } from '../../core/dialogue';
 import { act, openBattle, showResult, skipBusy, toast, tryAct, useGame } from '../store';
+import { ask } from '../dialog';
 
 const DIFF_COLOR = ['', 'var(--jade)', 'var(--ink-2)', 'var(--gold)', 'var(--seal)'];
 const TYPE_ICON: Record<Quest['type'], string> = {
@@ -108,14 +109,14 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
     skipBusy();
   };
 
-  const choose = (idx: number) => {
+  const choose = async (idx: number) => {
     const c = choices[idx];
     if (c.fight && isInjured(g)) { toast('부상 중이라 싸울 수 없다', 'warn'); return; }
     if (c.fight && q.eventId !== 'tournament') {
       const enemy = act((s) => questEnemy(s, q));
       const horde = act((s) => questHorde(s, q)) ?? undefined;
       const lethal = c.lethal || difficultyOf(p.stage, q.enemyStage) === 4;
-      if (lethal && !confirm(`생사결이다. 지면 죽는다. ${enemy.name}(${realmName(enemy.stage)})${horde ? ` 일당 ${horde.length}명` : ''}과(와) 싸우겠는가?`)) return;
+      if (lethal && !(await ask(`지면 죽는다. ${enemy.name}(${realmName(enemy.stage)})${horde ? ` 일당 ${horde.length}명` : ''}과(와) 싸우겠는가?`, { title: '생사결', ok: '싸운다', cancel: '물러난다', danger: true, icon: 'skull' }))) return;
       openBattle({
         enemy, enemies: horde, title: q.title, lethal,
         onDone: (r) => finish(act((s) => withPreset(r, () => resolveQuest(s, q.id, idx, twist))), q.title),

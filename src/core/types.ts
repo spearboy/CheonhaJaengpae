@@ -98,6 +98,10 @@ export interface Person extends Fighter {
   agingShift: number; // 노화 시작 나이 보정
   peakLock?: number; // 등선 시 멈춘 나이
   peakBody?: [number, number, number]; // 노화 직전 몸 능력치
+  /** 성별 (예전 저장에는 없음: 남자로 본다) */
+  gender?: 'm' | 'f';
+  /** 강호가 부르는 별호 (이름난 인물만) */
+  alias?: string;
 }
 
 export type Tag =
@@ -249,6 +253,8 @@ export interface SuccessionOffer {
 export interface Player extends Person {
   regionId: string;
   succession?: SuccessionOffer | null;
+  /** 이동 중 만난 조우 (고를 때까지 시간이 멈춘다) */
+  encounter?: import('./encounters').PendingEncounter | null;
   /** 이 달까지는 살아 있는 우두머리가 다시 후계 지명을 하지 않는다 (거절한 뒤) */
   successionCooldown?: number;
   silver: number; // 은자

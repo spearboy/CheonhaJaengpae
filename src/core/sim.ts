@@ -3,12 +3,14 @@ import { LEGEND } from '../data/weapons';
 import { REGION, REGIONS } from '../data/world';
 import { OLD_AGE, arrivalLine, realmNarration } from './dialogue';
 import { checkEndings, grantEndings } from './endings';
+import { rollEncounter } from './encounters';
 import { endEvents, eventQuests, rollEvents } from './events';
 import {
-  PLAYER_ID, age, fight, installLeader, offerSuccession, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
+  PLAYER_ID, age, installLeader, offerSuccession, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
 } from './game';
 import { CONSTITUTION, enlightenMult, masteryMult, mindTrainMult, revealCheck } from './constitution';
 import { makeAffair } from './actions/affairs';
+import { makeAlias, takenNames } from './names';
 import { makePerson } from './people';
 import { makeBoard, makeMission } from './quests';
 import {
@@ -44,7 +46,7 @@ export function skipUntil(s: GameState, done: (s: GameState) => boolean, maxDays
   while (n < maxDays && !done(s) && s.player.alive && !s.player.retired) {
     stepDay(s);
     n++;
-    if (s.settings.paused || s.notices.some((x) => x.pause) || s.player.succession) break;
+    if (s.settings.paused || s.notices.some((x) => x.pause) || s.player.succession || s.player.encounter) break;
   }
   return n;
 }
@@ -69,7 +71,7 @@ function dayTravel(s: GameState) {
     p.regionId = t.to;
     p.travel = null;
     const r = REGION[t.to];
-    notify(s, '도착', `${r.name}에 도착했다. ${withWorldRng(s, (x) => arrivalLine(t.to, x))}`, 'info', true);
+    notify(s, '도착', `${r.name}에 도착했다. ${withWorldRng(s, (x) => arrivalLine(t.to, x, curMonth(s)))}`, 'info', true);
     return;
   }
   // 이동 중 사건: 하루마다 중원 2%, 새외 4%
@@ -82,14 +84,9 @@ function dayTravel(s: GameState) {
     notify(s, '이동 중 기연', fortune(s), 'good', true);
     return;
   }
-  if (isInjured(s)) return;
-  const beast = withWorldRng(s, (r) => r.chance(0.4));
-  const enemy = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade', beast ? 'beast' : 'wanderer');
-  enemy.name = beast ? withWorldRng(s, (r) => r.pick(['굶주린 이리', '흑곰', '호랑이', '독사 떼'])) : `${enemy.name}(산적)`;
-  const out = fight(s, enemy);
-  s.lastBattle = { out, title: '이동 중 습격' };
-  if (out.won) { p.silver += Math.round(5 * Math.pow(1.15, enemy.stage)); if (!beast) p.tagTotals.kill_evil = (p.tagTotals.kill_evil ?? 0) + 1; }
-  notify(s, '이동 중 습격', `${REGION[cur].name}을(를) 지나다 ${enemy.name}을(를) 만났다. ${out.text}`, out.won ? 'info' : 'bad', true);
+  // 그 밖에는 길 위의 조우: 산적·맹수·쓰러진 무인·상단 습격·떠도는 고수·검문·날씨 등 (src/core/encounters.ts)
+  if (p.encounter) return;
+  rollEncounter(s, cur);
 }
 
 function dayQuests(s: GameState) {
@@ -199,8 +196,9 @@ export function spawnAscended(s: GameState) {
   const chosen = withWorldRng(s, (r) => r.shuffle([...pool]).slice(0, n));
   for (const sect of chosen) {
     const id = `n${s.world.nextId++}`;
-    const person = withWorldRng(s, (r) => makePerson(r, id, { stage: r.int(25, 27), sectId: sect.id, role: 'ascended', age: r.int(90, 160), month: curMonth(s), alignment: 0 }));
+    const person = withWorldRng(s, (r) => makePerson(r, id, { stage: r.int(25, 27), sectId: sect.id, role: 'ascended', age: r.int(90, 160), month: curMonth(s), alignment: 0, taken: takenNames(s.world.people) }));
     person.fame = 9000;
+    person.alias = withWorldRng(s, (r) => makeAlias(r, person, s.world.people));
     s.world.people[id] = person;
   }
   notify(s, '등선 인물 출현', `천지의 기운이 요동친다. ${chosen.map((x) => x.name).join(', ')}에 등선의 경지에 이른 노괴들이 모습을 드러냈다.`, 'event', true);
@@ -311,7 +309,7 @@ function succession(s: GameState) {
     if (members.length < 5) {
       withWorldRng(s, (r) => {
         const id = `n${w.nextId++}`;
-        const np = makePerson(r, id, { stage: r.int(3, 9), sectId: sect.id, role: 'disciple', age: r.int(18, 28), month: curMonth(s) });
+        const np = makePerson(r, id, { stage: r.int(3, 9), sectId: sect.id, role: 'disciple', age: r.int(18, 28), month: curMonth(s), regionId: st.regionId ?? undefined, taken: takenNames(w.people) });
         w.people[id] = np;
       });
       if (members.length === 0) withWorldRng(s, (r) => populateSect(w, r, sect, curMonth(s)));

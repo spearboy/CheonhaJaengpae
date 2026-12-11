@@ -15,6 +15,7 @@ import { Emblem, Hint, Modal } from './common';
 import { Icon } from './Icon';
 import './SettingsScreen.css';
 import { refresh, saveErrorText, saveNow, saveStatus, setGame, toast, useGame } from './store';
+import { ask, askChoice } from './dialog';
 
 type Page = 'main' | 'sects' | 'arts' | 'weapons' | 'legends' | 'regions' | 'events' | 'system';
 
@@ -34,7 +35,7 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
   const importSave = async (f: File) => {
     let data;
     try { data = importSaveText(await f.text(), g.slot); } catch (e) { toast(`불러오지 못했다: ${(e as Error).message}`, 'bad'); return; }
-    if (!confirm(`'${data.player.name}'의 세이브를 지금 슬롯(${g.slot + 1}번)에 불러온다. 지금 진행은 덮어쓰인다.`)) return;
+    if (!(await ask(`'${data.player.name}'의 세이브를 지금 슬롯(${g.slot + 1}번)에 불러온다. 지금 진행은 덮어쓰인다.`, { title: '세이브 불러오기', ok: '불러온다', danger: true }))) return;
     try { await saveGame(data); } catch (e) { toast(`불러온 세이브를 저장하지 못했다: ${saveErrorText(e)}`, 'bad'); return; }
     setGame(data);
     toast('세이브 파일을 불러왔다', 'good');
@@ -93,8 +94,12 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
             </div>
           </div>
           <button className="btn seal block" onClick={async () => {
-            if (g.settings.autosave === false && !confirm('자동 저장이 꺼져 있다. 저장하고 캐릭터 선택으로 돌아가겠는가? (취소하면 저장하지 않고 돌아간다)')) { setGame(null); onExit(); return; }
-            if (!(await saveNow()) && !confirm('저장에 실패했다. 그래도 돌아가겠는가? (마지막으로 저장된 뒤의 진행은 사라진다. 먼저 파일로 내보내 두자)')) return;
+            if (g.settings.autosave === false) {
+              const r = await askChoice('자동 저장이 꺼져 있다. 저장하고 돌아가겠는가?', { title: '캐릭터 선택으로', ok: '저장하고 돌아가기', cancel: '저장하지 않고 돌아가기' });
+              if (r === null) return;
+              if (r === false) { setGame(null); onExit(); return; }
+            }
+            if (!(await saveNow()) && !(await ask('저장에 실패했다. 마지막으로 저장된 뒤의 진행은 사라진다. 먼저 파일로 내보내 두는 편이 좋다.', { title: '그래도 돌아가겠는가?', ok: '저장 없이 돌아가기', cancel: '남는다', danger: true }))) return;
             setGame(null); onExit();
           }}><Icon name="exit" size={16} /> 캐릭터 선택으로</button>
         </div>

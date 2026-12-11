@@ -1,5 +1,6 @@
 // 브라우저 콘솔 디버그 명령. window.dev 로 쓴다 (도움말: dev.help())
 import { MAX_DEBUG_AGE, debugGiveLegend, debugSetAge, debugSetRealm, legendRows, realmChoices } from '../core/debug';
+import { ENCOUNTER, ENCOUNTERS, rollEncounter } from '../core/encounters';
 import { SECT, ageOf, monthOf, realmName } from '../core/rules';
 import { act, getGame, saveNow } from './store';
 
@@ -11,6 +12,8 @@ const HELP = `[천하쟁패 디버그 콘솔]
   dev.legends()          전설 병기 목록 (번호·효과·봉인 해제 경지·지금 주인·얻는 법)
   dev.legend('천마검')   전설 병기 획득. 이름(한자 생략 가능)·번호 1~15·id
                          NPC가 들고 있으면 빼앗아 온다. 소지품에 들어가니 인물 탭에서 장착
+  dev.encounter('bandits') 이동 중 조우를 바로 띄운다. 이름 없이 부르면 지금 지역에서 무작위
+                         종류: ${ENCOUNTERS.map((e) => `${e.id}(${e.title})`).join(', ')}
   dev.status()           지금 경지·나이 보기
   dev.help()             이 도움말
   한글 별칭: dev.경지('화경 극'), dev.나이(40), dev.전설목록(), dev.전설('천마검')
@@ -43,8 +46,16 @@ export function installDevConsole() {
     console.table(legendRows(g));
     return `전설 병기 ${legendRows(g).length}종`;
   };
+  const encounter = (id?: string) => {
+    const g = getGame();
+    if (!g) { console.warn('진행 중인 게임이 없다.'); return '게임 없음'; }
+    const key = id ? ENCOUNTERS.find((e) => e.id === id || e.title.includes(id))?.id : undefined;
+    if (id && !key) { console.warn(`그런 조우는 없다: ${id}`); return '없음'; }
+    const e = act((s) => rollEncounter(s, s.player.regionId, key));
+    return e ? ENCOUNTER[e.id].title : '이 지역엔 나올 조우가 없다';
+  };
   const help = () => { console.info(HELP); return '위 도움말 참고'; };
-  const dev = { realm, age, legend, legends, status, help, 경지: realm, 나이: age, 전설: legend, 전설목록: legends, 도움말: help };
+  const dev = { realm, age, legend, legends, encounter, status, help, 조우: encounter, 경지: realm, 나이: age, 전설: legend, 전설목록: legends, 도움말: help };
   (window as unknown as { dev: typeof dev }).dev = dev;
   console.info('[천하쟁패] 디버그 콘솔: dev.help() 로 사용법을 본다.');
 }

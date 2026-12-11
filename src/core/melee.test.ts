@@ -23,7 +23,7 @@ function trained(st: number): GameState {
   return s;
 }
 
-function meleeRate(s: GameState, n: number, off = 0, trials = 12, runs = 60) {
+function meleeRate(s: GameState, n: number, off = 0, trials = 40, runs = 20) {
   let w = 0, tot = 0;
   for (let k = 0; k < trials; k++) {
     const foes = makeHorde(s, s.player.stage + off, n, 'bandits');
@@ -66,7 +66,7 @@ describe('다대일 전투', () => {
     expect(meleeBonus(9)).toEqual(meleeBonus(5));
   });
 
-  it('보정이 있어도 같은 경지 무리는 쉽지 않다 (1:1 같은 경지 ~40%)', () => {
+  it('보정이 있어도 같은 경지 무리는 쉽지 않다 (1:1 같은 경지 40~50%)', () => {
     const s = trained(15);
     const one = (() => { let w = 0; for (let k = 0; k < 10; k++) w += winRate(s.player, makeEnemy(s, 15, null), 60, k); return w / 10; })();
     const rates = [2, 3, 4, 5].map((n) => meleeRate(s, n));

@@ -10,14 +10,14 @@ import type { ArtData, Fighter } from './types';
 /**
  * 다대일 보정 (추정치, melee.test.ts에서 승률로 맞춤). 적 수(2~5)별로 생명력·공격력·속도 배율과 받는 피해 감소.
  * 여럿이 번갈아 치는 만큼 버티고, 혼자서 여럿을 상대하는 기세로 더 빨리·세게 친다.
- * 같은 경지 우두머리 + 졸개 기준 목표 승률: 둘 ~45%, 셋 ~40%, 넷 ~35%, 다섯 ~30% (1:1 같은 경지는 ~40%)
+ * 같은 경지 우두머리 + 졸개 기준 측정 승률(자동 전투): 둘 ~50%, 셋~다섯 ~35% (1:1 같은 경지는 40~50%). 무작위에 민감해 다시 잴 때는 무리를 많이 뽑아 볼 것
  */
 const BONUS: Record<number, { hp: number; atk: number; speed: number; guard: number }> = {
   1: { hp: 1, atk: 1, speed: 1, guard: 0 },
   2: { hp: 1.7, atk: 1.15, speed: 1.08, guard: 0.04 },
   3: { hp: 2.3, atk: 1.25, speed: 1.14, guard: 0.08 },
-  4: { hp: 2.8, atk: 1.36, speed: 1.2, guard: 0.12 },
-  5: { hp: 3.45, atk: 1.48, speed: 1.27, guard: 0.16 },
+  4: { hp: 2.9, atk: 1.38, speed: 1.21, guard: 0.12 },
+  5: { hp: 3.6, atk: 1.5, speed: 1.28, guard: 0.16 },
 };
 export function meleeBonus(foes: number) {
   return { ...BONUS[Math.max(1, Math.min(5, Math.round(foes)))] };
