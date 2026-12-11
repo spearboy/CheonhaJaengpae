@@ -184,6 +184,8 @@ table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .blog .miss { color: var(--ink-3); }
 .move-name { font-family: 'Song Myung', serif; }
 .actions4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.intent { padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); line-height: 1.5; }
+.intent.heavy { border-color: rgba(214, 120, 70, 0.7); background: rgba(214, 120, 70, 0.12); }
 .movelist { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
 .movebtn { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper-2); border-radius: 5px; padding: 6px 9px; cursor: pointer; font-size: 0.88rem; }
 .movebtn:disabled { opacity: 0.4; cursor: not-allowed; }
