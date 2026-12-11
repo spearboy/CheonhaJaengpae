@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleResult } from './combat';
-import { PLAYER_ID, challenge, challengeLeader, legendChoiceChance, withPreset } from './game';
+import { PLAYER_ID, challenge, challengeLeader, legendChoiceChance, resolveSuccession, successionChoices, withPreset } from './game';
 import { newGame } from './meta';
 import { SECTS, leaderTitle } from './rules';
 import { ABDICATE_AGE, stepDay } from './sim';
@@ -48,23 +48,76 @@ describe('교주 계승과 천마검', () => {
     expect(old.role).toBe('elder');
   });
 
-  it('교주가 죽으면 장로급인 플레이어가 추대되어 천마검을 물려받는다', () => {
+  it('교주가 죽으면 추대 제안이 오고, 수락하면 천마검을 물려받는다', () => {
     const s = demonElder();
     leaderOf(s, '천마신교').alive = false;
-    advanceYears(s, 1, () => s.player.membership!.rank === 3);
+    advanceYears(s, 1, () => !!s.player.succession);
+    expect(s.player.succession?.kind).toBe('heir');
+    expect(successionChoices(s).map((c) => c.id)).toEqual(['accept', 'decline']);
+    expect(s.settings.paused).toBe(true);
+    resolveSuccession(s, 'accept');
+    expect(s.player.succession).toBeNull();
     expect(s.player.membership!.rank).toBe(3);
     expect(s.world.legendOwner.heavendemon).toBe(PLAYER_ID);
   });
 
-  it('늙은 교주는 살아서 후계를 지명한다', () => {
+  it('추대를 거절하면 장로가 교주가 되고 천마검도 그에게 간다', () => {
+    const s = demonElder();
+    leaderOf(s, '천마신교').alive = false;
+    advanceYears(s, 1, () => !!s.player.succession);
+    const rivalId = s.player.succession!.rivalId!;
+    resolveSuccession(s, 'decline');
+    expect(s.player.membership!.rank).toBe(2);
+    expect(s.world.sects[sectId('천마신교')].leaderId).toBe(rivalId);
+    expect(s.world.legendOwner.heavendemon).toBe(rivalId);
+  });
+
+  it('늙은 교주의 지명: 거절하면 한동안 다시 묻지 않고, 수락하면 살아서 물러난다', () => {
     const s = demonElder();
     const old = leaderOf(s, '천마신교');
     old.birthMonth = -12 * (ABDICATE_AGE + 5); // 아주 늙게
     old.lifespan = 999;
-    advanceYears(s, 20, () => s.player.membership!.rank === 3);
+    advanceYears(s, 20, () => !!s.player.succession);
+    expect(s.player.succession?.reason).toBe('abdicate');
+    resolveSuccession(s, 'decline');
+    expect(leaderOf(s, '천마신교').id).toBe(old.id);
+    const declinedAt = s.world.day;
+    advanceYears(s, 20, () => !!s.player.succession);
+    expect(s.player.succession?.reason).toBe('abdicate');
+    expect(s.world.day - declinedAt).toBeGreaterThanOrEqual(4 * 360);
+    resolveSuccession(s, 'accept');
     expect(s.player.membership!.rank).toBe(3);
     expect(old.alive).toBe(true);
+    expect(old.role).toBe('elder');
     expect(s.world.legendOwner.heavendemon).toBe(PLAYER_ID);
+  });
+
+  it('더 강한 장로가 자리를 이으면 따르거나 힘으로 제압할 수 있다', () => {
+    const s = demonElder();
+    s.player.stage = 1; // 장로들보다 약하다
+    leaderOf(s, '천마신교').alive = false;
+    advanceYears(s, 1, () => !!s.player.succession);
+    const o = s.player.succession!;
+    expect(o.kind).toBe('rival');
+    expect(successionChoices(s).map((c) => c.id)).toEqual(['accept', 'force']);
+    const rival = s.world.people[o.rivalId!];
+    expect(rival.weapon?.legendId).toBe('heavendemon');
+    const out = withPreset(WIN, () => resolveSuccession(s, 'force'));
+    expect(typeof out).not.toBe('string');
+    expect(s.player.membership!.rank).toBe(3);
+    expect(rival.role).toBe('elder');
+    expect(s.world.legendOwner.heavendemon).toBe(PLAYER_ID);
+  });
+
+  it('힘으로 제압하다 지면 문파 명성을 잃는다', () => {
+    const s = demonElder();
+    s.player.stage = 1;
+    leaderOf(s, '천마신교').alive = false;
+    advanceYears(s, 1, () => !!s.player.succession);
+    const fame = s.player.membership!.sectFame;
+    withPreset({ ...WIN, winner: 1 }, () => resolveSuccession(s, 'force'));
+    expect(s.player.membership!.rank).toBe(2);
+    expect(s.player.membership!.sectFame).toBe(fame - 150);
   });
 
   it('NPC가 교주를 이으면 천마검도 새 교주에게 간다', () => {

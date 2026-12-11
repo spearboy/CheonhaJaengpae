@@ -12,7 +12,7 @@ import {
   ART, DAYS_PER_MONTH, MISC_ARTS, SECT, SECTS, STAGE_MONTHS, ageOf, artsOfSect, gradeLabel, leaderTitle, masteryCap, monthOf, realmIndex, realmName, statCap, tierOf,
 } from './rules';
 import { chronicle, curMonth, notify, useRng } from './state';
-import type { ArtData, Expulsion, Fighter, GameState, Person, Player, Quest, QuestChoice, Tag, Weapon } from './types';
+import type { ArtData, Expulsion, Fighter, GameState, Person, Player, Quest, QuestChoice, SuccessionOffer, Tag, Weapon } from './types';
 import { computeTop10 } from './worldgen';
 
 export const PLAYER_ID = 'player';
@@ -993,6 +993,83 @@ export function becomeLeader(s: GameState, prev?: Person | null, out?: FightOutc
     moveLegend(s, prev, relic, p);
     gainLegendNotice(s, relic, `${lt} 자리와 함께`, `${sect.name} ${lt} 자리와 함께`, out);
   }
+}
+
+/** NPC를 우두머리에 앉힌다. 전임자가 신물을 들고 있었으면 함께 넘긴다 */
+export function installLeader(s: GameState, sectId: string, heir: Person, prev: Person | null) {
+  const st = s.world.sects[sectId];
+  heir.role = 'leader'; st.leaderId = heir.id;
+  const relic = relicOf(sectId);
+  if (prev && relic && heldLegends(prev).some((x) => x.legendId === relic)) moveLegend(s, prev, relic, heir);
+  const lt = leaderTitle(sectId);
+  chronicle(s, `${SECT[sectId].name}의 새 ${lt}으로 ${heir.name}이(가) 올랐다.`);
+}
+
+/** 계승 제안을 띄운다. 답할 때까지 시간이 멈춘다 */
+export function offerSuccession(s: GameState, offer: SuccessionOffer) {
+  s.player.succession = offer;
+  s.settings.paused = true;
+}
+
+/** 계승 제안에 대한 선택지 */
+export function successionChoices(s: GameState): { id: 'accept' | 'decline' | 'force'; label: string; desc: string }[] {
+  const o = s.player.succession;
+  if (!o) return [];
+  const lt = leaderTitle(o.sectId);
+  const rival = o.rivalId ? s.world.people[o.rivalId] : null;
+  if (o.kind === 'heir') {
+    return [
+      { id: 'accept', label: '수락한다', desc: `${lt} 자리에 오른다. ${lt}은(는) 하산할 수 없다.` },
+      { id: 'decline', label: '거절한다', desc: o.reason === 'abdicate' ? '전임자가 자리를 지킨다. 몇 해 동안은 다시 묻지 않는다.' : rival ? `${rival.name}이(가) 자리를 잇는다.` : '자리는 비어 둔다.' },
+    ];
+  }
+  return [
+    { id: 'accept', label: '따른다', desc: `${rival?.name ?? '새 우두머리'}을(를) ${lt}으로 인정한다.` },
+    { id: 'force', label: '힘으로 제압한다', desc: `${rival?.name ?? '새 우두머리'}에게 결투를 걸어 자리를 빼앗는다. 지면 중상을 입고 문파 명성을 잃는다.${SECT[o.sectId].align === 'orthodox' ? ' 정파에서는 하극상으로 기록된다.' : ''}` },
+  ];
+}
+
+/** 계승 제안에 답한다. force는 결투 결과를 돌려준다 */
+export function resolveSuccession(s: GameState, choice: 'accept' | 'decline' | 'force'): FightOutcome | string {
+  const p = s.player, o = p.succession;
+  if (!o) return '받은 제안이 없다';
+  p.succession = null;
+  const m = p.membership;
+  if (!m || m.sectId !== o.sectId || !p.alive) return '이미 지난 일이다';
+  const sect = SECT[o.sectId], lt = leaderTitle(o.sectId);
+  const prev = o.prevId ? s.world.people[o.prevId] ?? null : null;
+  const rival = o.rivalId ? s.world.people[o.rivalId] ?? null : null;
+  if (o.kind === 'heir') {
+    if (choice === 'accept') {
+      if (o.reason === 'abdicate' && prev) {
+        prev.role = 'elder';
+        chronicle(s, `${sect.name}의 ${lt} ${prev.name}이(가) ${p.name}에게 자리를 물려주었다.`, true);
+      }
+      becomeLeader(s, prev);
+      return `${sect.name}의 ${lt} 자리에 올랐다.`;
+    }
+    if (o.reason === 'abdicate') {
+      p.successionCooldown = curMonth(s) + 60;
+      return `${lt}의 지명을 사양했다. ${prev?.name ?? '전임자'}이(가) 자리를 지킨다.`;
+    }
+    if (rival?.alive) { installLeader(s, o.sectId, rival, prev); return `자리를 사양했다. ${rival.name}이(가) ${lt}에 올랐다.`; }
+    return `자리를 사양했다. ${sect.name}의 ${lt} 자리는 비어 있다.`;
+  }
+  // 다른 장로가 자리를 이은 경우
+  if (choice !== 'force' || !rival?.alive) return `${rival?.name ?? '새 우두머리'}을(를) ${lt}으로 따르기로 했다.`;
+  const out = fight(s, rival, { lethal: false });
+  busy(s, 15, `${lt} 자리 다툼`);
+  if (sect.align === 'orthodox') applyTags(s, {}, -5);
+  if (out.won) {
+    rival.role = 'elder';
+    out.text += ` ${rival.name}을(를) 꺾고 ${lt} 자리를 빼앗았다.`;
+    if (sect.align === 'orthodox') { s.world.sects[o.sectId].fame = Math.max(0, s.world.sects[o.sectId].fame - 100); chronicle(s, `${sect.name}에서 하극상이 일어났다.`, true); }
+    becomeLeader(s, rival, out);
+  } else {
+    m.sectFame = Math.max(0, m.sectFame - 150);
+    out.text += ` 자리 다툼에서 밀려나 문파 명성을 잃었다.`;
+  }
+  return out;
 }
 
 // ───────── 재가입 ─────────
