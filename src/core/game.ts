@@ -115,7 +115,7 @@ export function applyTags(s: GameState, tags: Partial<Record<Tag, number>>, alig
         for (const [ft, th] of Object.entries(code.forbidden) as [Tag, (number | null)[]][]) {
           if (th[3] != null && !th[0] && !th[1] && !th[2]) continue;
           const c = p.membership.tags[ft] ?? 0;
-          if (c > 0 && Math.random() < 0.25) p.membership.tags[ft] = c - 1;
+          if (c > 0 && withWorldRng(s, (r) => r.chance(0.25))) p.membership.tags[ft] = c - 1;
         }
       }
     }

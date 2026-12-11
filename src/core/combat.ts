@@ -408,6 +408,16 @@ export class Battle {
     }
   }
 
+  /** 액션 전투에서 경공으로 치는 한 수 (천마군림보의 발걸음 등): 장착한 경공의 위력 × mult */
+  stepHit(i: 0 | 1, mult: number): number {
+    const me = this.S[i];
+    if (!me.d.move || this.done) return 0;
+    const { art, mastery } = me.d.move;
+    const s = me.f.stats;
+    const power = art.power * masteryFactor(mastery) * (s[art.main] * 0.8 + s[art.sub] * 0.2) * mult;
+    return this.hit(i, power, 0.9, art.name, undefined, { move: this.rng.pick(movesOf(art).moves), tier: 'step' });
+  }
+
   /** 자동 전투 판단: 조건 명령 → 비기·절초·초식 순 */
   auto(i: 0 | 1): { action: Action; allout: boolean } {
     const me = this.S[i], foe = this.S[(1 - i) as 0 | 1], rng = this.rng;
