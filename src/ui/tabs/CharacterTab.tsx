@@ -12,10 +12,11 @@ import { constitutionView } from '../../core/constitution';
 import { nameWithAlias } from '../../core/names';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
-  ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmName, statCap,
+  ALIGN_NAMES, ART, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmIndex, realmName,
 } from '../uiRules';
 import { Bar, Emblem, Hint, IconStat, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
 import { asset } from '../assets';
+import { StatRadar } from '../StatRadar';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import { act, openBattle, refresh, showResult, skipBusy, toast, tryAct, useGame } from '../store';
 
@@ -74,10 +75,10 @@ function Me() {
       </div>
       <div className="section">
         <h3>능력치</h3>
-        <div className="grid2">
-          {(['con', 'str', 'agi', 'int', 'qi', 'luck'] as const).map((k) => (
-            <IconStat key={k} icon={STAT_ICON[k]} label={`${STAT_NAMES[k]}${BODY.includes(k) ? ' ·노화' : ''}`} value={Math.round(p.stats[k])} max={k === 'luck' ? undefined : { v: p.stats[k], of: statCap(p.stage) }} />
-          ))}
+        <StatRadar key={realmIndex(p.stage)} p={p} />
+        <div className="grid2" style={{ marginTop: 8 }}>
+          <IconStat icon={STAT_ICON.luck} label={STAT_NAMES.luck} value={Math.round(p.stats.luck)} tone="gold" />
+          <p className="muted small" style={{ margin: 0, alignSelf: 'center' }}>행운은 경지 벽과 상관없다. 이동 중 기연·길에서 만나는 일·도박·소문·탐색에서 운이 따른다. 체력·근력·민첩은 나이가 들면 줄어든다.</p>
         </div>
         <div className="chips" style={{ marginTop: 8 }}>
           {(Object.keys(SPECIAL_NAMES) as (keyof typeof SPECIAL_NAMES)[]).map((k) => (
