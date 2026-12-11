@@ -8,6 +8,7 @@ import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type GameState } from '../types';
 import { PLAYER_ID } from './player';
 import { applyTags, block, busy, sectMainFamily } from './common';
+import { priced, shopMult } from '../power';
 
 // ───────── 문파 ─────────
 export function joinCheck(s: GameState, sectId: string) {
@@ -83,7 +84,7 @@ export function learnInfo(s: GameState, artId: string): LearnInfo {
   const a = ART[artId];
   if (p.arts.some((k) => k.artId === artId)) return { ok: false, reason: '이미 익혔다' };
   if (a.grade === 'misc') {
-    const cost = 20 + realmIndex(p.stage) * 10;
+    const cost = priced(20 + realmIndex(p.stage) * 10, shopMult(s));
     if (p.silver < cost) return { ok: false, reason: `수강료 은자 ${cost}냥이 필요하다`, cost };
     return { ok: true, cost, ...conflictOf(s, a) };
   }

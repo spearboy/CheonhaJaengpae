@@ -174,6 +174,8 @@ export interface Quest {
   affair?: string;
   /** 대사가 가리키는 인물·문파 id */
   affairTarget?: string;
+  /** 지역 패자 문파가 직접 청한 부탁 (power.ts): 이루면 그 문파와 가까워진다 */
+  patronId?: string;
   enemy?: Person; // 정해진 상대 (수동 전투용)
   bracket?: Person[]; // 무림대회 예선·준결승·결승 상대
   /** 다대일: 상대 수(2~5). 있으면 싸움이 다대일이 된다 (첫째가 우두머리 = enemy) */

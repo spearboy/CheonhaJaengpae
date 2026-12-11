@@ -100,6 +100,13 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
     addFame(s, res.fame, false);
     if (p.membership && !forbidden) { p.membership.sectFame = Math.min(1000, p.membership.sectFame + (encouraged ? res.fame * 2 : res.fame / 2)); updateRank(s); }
     if (res.silver) res.text.push(`은자 ${res.silver}냥과 강호 명성 ${res.fame}을 얻었다.`);
+    // 문파의 부탁을 들어주면 그 문파와 가까워지고, 상대 문파와는 멀어진다
+    if (q.patronId && s.world.sects[q.patronId]) {
+      const pt = s.world.sects[q.patronId];
+      pt.relation = Math.min(100, pt.relation + 12);
+      if (q.enemySectId && s.world.sects[q.enemySectId]) s.world.sects[q.enemySectId].relation = Math.max(-100, s.world.sects[q.enemySectId].relation - 8);
+      res.text.push(`${SECT[q.patronId].name}이(가) 이 일을 잊지 않겠다고 전해 왔다.`);
+    }
     // 기연 확률 = 2% + 행운÷50 (%), 탐색은 3배
     const luckChance = (0.02 + p.stats.luck / 5000) * (q.type === 'explore' ? 3 : 1);
     if (withWorldRng(s, (r) => r.chance(luckChance))) res.text.push(fortune(s));

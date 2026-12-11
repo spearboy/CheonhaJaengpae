@@ -7,6 +7,7 @@ import { addItem } from './actions/equipment';
 import { type FightOutcome, fight, makeEnemy } from './actions/battle';
 import { fortune } from './actions/quest';
 import { makeAlias } from './names';
+import { cloutOf, powerTable, regionPowers, regionTreatment, stanceOf } from './power';
 import { Rng } from './rng';
 import { SECT, SECTS, statCap } from './rules';
 import { curMonth, notify, withWorldRng } from './state';
@@ -96,6 +97,19 @@ const BEASTS: { name: string; regions: string[]; family: ArtData['family']; line
 ];
 const beastsHere = (regionId: string) => BEASTS.filter((b) => b.regions.includes(regionId));
 const sectsOf = (align: string) => SECTS.filter((x) => x.align === align);
+
+
+/** 이 지역에 본산을 둔 문파 중 그대를 가장 미워하는 곳 (태도 값이 limit 이하일 때만) */
+const grudgeHere = (s: GameState, rg: string, limit: number) => {
+  const t = powerTable(s.world, s.player);
+  return regionPowers(s.world, s.player, rg, t)
+    .filter((x) => x.sectId !== s.player.membership?.sectId)
+    .map((x) => ({ id: x.sectId, v: stanceOf(s.world, s.player, x.sectId, t).value }))
+    .filter((x) => x.v <= limit).sort((a, b) => a.v - b.v)[0] ?? null;
+};
+const mySectName = (s: GameState) => (s.player.membership ? SECT[s.player.membership.sectId].name : '떠돌이');
+const sectFameBy = (s: GameState, n: number) => { const m = s.player.membership; if (m) m.sectFame = clamp(m.sectFame + n, 0, 1000); };
+const relBy = (s: GameState, sid: string, n: number) => { const st = s.world.sects[sid]; if (st) st.relation = clamp(st.relation + n, -100, 100); };
 
 // ───────── 조우 목록 ─────────
 export const ENCOUNTERS: EncounterDef[] = [
@@ -594,6 +608,90 @@ export const ENCOUNTERS: EncounterDef[] = [
         },
       },
       { id: 'pass', label: '웃어넘긴다', desc: () => '엮이지 않는다.', resolve: () => '"글은 모르오." 웃으며 지나쳤다.' },
+    ],
+  },
+  {
+    id: 'sect_feud', title: '적대 문파의 시비', combat: true,
+    // 그대(의 문파)를 적대하는 문파의 땅에서 잦다 (power.ts 태도)
+    weight: (s, rg) => { const g = grudgeHere(s, rg, -15); return !g ? 0 : g.v <= -40 ? 12 : 4; },
+    setup: (s, r, e) => {
+      const g = grudgeHere(s, e.regionId, -15) ?? { id: r.pick(SECTS.filter((x) => !s.world.sects[x.id].destroyed && x.id !== s.player.membership?.sectId)).id, v: -20 };
+      e.data.sectId = g.id;
+      e.data.toll = pay(s, 1.2);
+      e.foe = foeOf(s, r.int(0, 1), { sectId: g.id });
+    },
+    text: (c) => {
+      const E = SECT[c.e.data.sectId as string].name;
+      return c.s.player.membership
+        ? `${c.regionName}의 객잔. ${E}의 문도 ${c.e.foe!.name}이(가) 그대의 복색을 알아보고 탁자를 걷어찬다. "${mySectName(c.s)} 놈이 감히 ${E}의 땅에서 술을 마셔? 무릎 꿇고 사죄하든지, 칼을 뽑아라."`
+        : `${c.regionName}의 객잔. ${E}의 문도 ${c.e.foe!.name}이(가) 그대 앞을 막아선다. "네가 그 소문의 낭인이로군. ${E}의 땅에서 설치지 마라."`;
+    },
+    choices: [
+      {
+        id: 'fight', label: '칼을 뽑는다', fight: true, desc: (c) => `이기면 ${mySectName(c.s)}의 체면을 세우지만 ${SECT[c.e.data.sectId as string].name}과(와)의 골이 깊어진다.`,
+        resolve: ({ s, e }, { out }) => {
+          const sid = e.data.sectId as string;
+          relBy(s, sid, -8);
+          if (!out!.won) { sectFameBy(s, -10); return `${out!.text} ${SECT[sid].name} 문도들의 비웃음을 뒤로하고 객잔을 나왔다.`; }
+          sectFameBy(s, 15); addFame(s, 12);
+          return `${out!.text} 객잔 안이 술렁였다. "${mySectName(s)}을(를) 얕보면 안 되겠군." ${s.player.membership ? '(문파 명성 +15)' : ''}`;
+        },
+      },
+      {
+        id: 'name', label: '문파의 이름으로 물러서게 한다', show: (c) => !!c.s.player.membership,
+        check: { special: 'aura' },
+        desc: (c) => { const b = cloutOf(c.s.world, c.s.player) * 0.3; return `기세 판정, 문파의 위세만큼 쉬워진다 (성공 약 ${pct(checkChance(c.s, { special: 'aura', bonus: b }))}). 실패하면 싸움이 붙는다.`; },
+        resolve: (c, { ok, r }) => {
+          const b = cloutOf(c.s.world, c.s.player) * 0.3;
+          const pass = ok || r.chance(b);
+          if (pass) { sectFameBy(c.s, 5); return `"${mySectName(c.s)}의 일에 끼어들 셈이오?" 상대가 이를 갈며 자리를 떴다. 문파의 이름이 칼보다 무거웠다.`; }
+          const out = fight(c.s, c.e.foe!);
+          relBy(c.s, c.e.data.sectId as string, -5);
+          return `"그 이름이 여기서도 통할 줄 알았나!" 싸움이 붙었다. ${out.text}`;
+        },
+      },
+      {
+        id: 'bow', label: '사죄하고 술값을 낸다', desc: (c) => `은자 ${c.e.data.toll}냥. ${c.s.player.membership ? '문파의 체면이 깎인다(문파 명성 −20). ' : ''}그 문파와의 사이는 조금 풀린다.`,
+        block: (c) => (c.s.player.silver < (c.e.data.toll as number) ? '은자가 모자라다' : null),
+        resolve: ({ s, e }) => {
+          s.player.silver -= e.data.toll as number; sectFameBy(s, -20); relBy(s, e.data.sectId as string, 8);
+          return `고개를 숙이고 술값을 치렀다. 등 뒤로 웃음소리가 따라왔다. 소문은 그대의 사문까지 흘러갈 것이다.`;
+        },
+      },
+    ],
+  },
+  {
+    id: 'sect_welcome', title: '우호 문파의 환대', combat: false,
+    weight: (s, rg) => { const t = regionTreatment(s.world, s.player, rg); return t.leaderId && t.leaderId !== s.player.membership?.sectId && t.stance.attitude === 'welcome' ? 7 : t.stance.attitude === 'friendly' && t.leaderId ? 2 : 0; },
+    setup: (s, _r, e) => { e.data.sectId = regionTreatment(s.world, s.player, e.regionId).leaderId ?? ''; e.data.gift = pay(s, 1); },
+    text: (c) => {
+      const L = SECT[c.e.data.sectId as string]?.name ?? '이 지역 문파';
+      return `${c.regionName}에 들어서자 ${L}의 제자 둘이 길가에서 포권한다. "${mySectName(c.s)}의 손님이 오신다는 기별을 받았습니다. 저희 장로께서 하룻밤 모시고 싶어 하십니다."`;
+    },
+    choices: [
+      {
+        id: 'stay', label: '하룻밤 신세를 진다', desc: () => '이틀 늦어진다. 다친 몸을 돌보고 노자를 받는다.',
+        resolve: ({ s, e }) => {
+          delay(s, 2); relBy(s, e.data.sectId as string, 5);
+          const g = e.data.gift as number; s.player.silver += g;
+          const p = s.player, m = curMonth(s);
+          let heal = '';
+          if (isInjured(s)) { p.injuryUntil = m + Math.floor(((p.injuryUntil ?? m) - m) / 2); heal = ' 문파의 의원이 상처를 돌봐 주어 회복이 빨라졌다.'; }
+          return `${SECT[e.data.sectId as string].name}의 객당에서 융숭한 대접을 받았다. 떠날 때 노자로 은자 ${g}냥을 챙겨 주었다.${heal}`;
+        },
+      },
+      {
+        id: 'spar', label: '제자들과 손속을 나눈다', check: { stat: 'agi' }, desc: (c) => `민첩 판정 (성공 약 ${pct(checkChance(c.s, { stat: 'agi' }))}). 이기면 수련 중인 무공이 늘고 명성이 오른다.`,
+        resolve: ({ s, e }, { ok }) => {
+          relBy(s, e.data.sectId as string, 3);
+          if (!ok) return '점잖은 비무였다. 상대 제자의 초식이 생각보다 매서웠다. 배운 것이 있으니 손해는 아니다.';
+          const k = s.player.arts.find((x) => x.artId === s.player.masteryTarget) ?? s.player.arts[0];
+          if (k) k.mastery = Math.min(100, k.mastery + 3);
+          addFame(s, 10);
+          return `제자 셋을 차례로 물리치자 장로가 무릎을 쳤다. "역시 ${mySectName(s)}!" (숙련 +3, 명성 +10)`;
+        },
+      },
+      { id: 'pass', label: '정중히 사양한다', desc: () => '갈 길이 바쁘다.', resolve: ({ e }) => `"마음만 받겠소." ${SECT[e.data.sectId as string]?.name ?? ''} 제자들이 아쉬운 얼굴로 길을 비켰다.` },
     ],
   },
 ];
