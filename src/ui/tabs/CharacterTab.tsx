@@ -10,7 +10,7 @@ import {
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
-  ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, realmName, statCap,
+  ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmName, statCap,
 } from '../uiRules';
 import { Bar, Emblem, Hint, IconStat, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
 import { asset } from '../assets';
@@ -124,7 +124,7 @@ function SectView() {
             <div className="hero-main">
               <div className="hero-name">{SECT[m.sectId].name} <Hint label="문파 설명">{SECT[m.sectId].desc}</Hint></div>
               <div className="chips">
-                <Chip icon="crown" tone="gold">{['제자', '핵심 제자', '장로급', '장문인'][m.rank]}</Chip>
+                <Chip icon="crown" tone="gold">{['제자', '핵심 제자', '장로급', leaderTitle(m.sectId)][m.rank]}</Chip>
                 <Chip icon="sect">{ALIGN_NAMES[SECT[m.sectId].align]}</Chip>
                 <Chip icon="scroll" title="다음 문파 임무">{Math.max(0, m.missionMonth - Math.floor(w.day / 30))}개월 뒤{m.missionRefused ? ` · 거절 ${m.missionRefused}` : ''}</Chip>
               </div>
@@ -137,7 +137,7 @@ function SectView() {
             {['unorthodox', 'demonic', 'outland'].includes(SECT[m.sectId].align) && m.rank < 3 && (() => {
               const lid = w.sects[m.sectId].leaderId;
               const leader = lid && lid !== PLAYER_ID ? w.people[lid] : null;
-              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen('장문인 도전', leader, () => challengeLeader(g))}><Icon name="crown" size={15} /> 장문인 도전 (명성 600)</button>;
+              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen(`${leaderTitle(m.sectId)} 도전`, leader, () => challengeLeader(g))}><Icon name="crown" size={15} /> {leaderTitle(m.sectId)} 도전 (명성 600)</button>;
             })()}
           </div>
         </div>
@@ -145,7 +145,7 @@ function SectView() {
 
       {m?.rank === 3 && (
         <div className="section">
-          <h3>복속 (천하통일) <Hint label="복속">다른 문파의 장문인을 꺾으면 그 문파가 휘하에 든다. 세력 확장으로 기록되고 강호의 긴장이 오른다.</Hint></h3>
+          <h3>복속 (천하통일) <Hint label="복속">다른 문파의 우두머리(장문인·교주·가주 등)를 꺾으면 그 문파가 휘하에 든다. 세력 확장으로 기록되고 강호의 긴장이 오른다.</Hint></h3>
           {SECTS.filter((s) => s.id !== m.sectId && !w.sects[s.id].destroyed).map((s) => {
             const st = w.sects[s.id];
             const leader = st.leaderId && st.leaderId !== PLAYER_ID ? w.people[st.leaderId] : strongestOf(g, s.id);
