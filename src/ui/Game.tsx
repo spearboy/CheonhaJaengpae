@@ -10,7 +10,7 @@ import { BattleView } from './BattleView';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
-import { act, closeResult, fastForward, openBattle, refresh, saveNow, saveStatus, showResult, toast, toasts, ui, useGame } from './store';
+import { act, closeResult, fastForward, openBattle, refresh, saveNow, saveStatus, showResult, toast, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { QuestTab } from './tabs/QuestTab';
@@ -65,7 +65,6 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
           </button>
         ))}
       </nav>
-      <div className="toasts">{toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}</div>
       {ui.battle && <BattleView req={ui.battle} />}
       {settings && <SettingsScreen onClose={() => setSettings(false)} onExit={onExit} />}
       {skip && <SkipMenu g={g} onClose={() => setSkip(false)} />}
