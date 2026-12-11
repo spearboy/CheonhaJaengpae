@@ -1,0 +1,40 @@
+// 브라우저 콘솔 디버그 명령. window.dev 로 쓴다 (도움말: dev.help())
+import { MAX_DEBUG_AGE, debugSetAge, debugSetRealm, realmChoices } from '../core/debug';
+import { SECT, ageOf, monthOf, realmName } from '../core/rules';
+import { act, getGame, saveNow } from './store';
+
+const HELP = `[천하쟁패 디버그 콘솔]
+  dev.realm('화경 극')   경지 설정. 이름 또는 단계 숫자 1~27
+                         예) dev.realm('절정'), dev.realm('초절정 완숙'), dev.realm('화경 3'), dev.realm(16)
+                         천마신교·혈교 이름도 됨: dev.realm('마왕 2성'), dev.realm('혈마 3환')
+  dev.age(40)            나이 설정 (15~${MAX_DEBUG_AGE})
+  dev.status()           지금 경지·나이 보기
+  dev.help()             이 도움말
+  한글 별칭: dev.경지('화경 극'), dev.나이(40)
+경지 이름: ${realmChoices()}
+※ 디버그용 기능이다. 바꾸면 바로 저장된다.`;
+
+function run(fn: (s: Parameters<typeof debugSetRealm>[0]) => { ok: boolean; text: string }): string {
+  if (!getGame()) { console.warn('진행 중인 게임이 없다. 인물을 만들거나 불러온 뒤 다시 하자.'); return '게임 없음'; }
+  const r = act(fn);
+  if (r.ok) { console.info(`✔ ${r.text}`); void saveNow(); } else console.warn(`✘ ${r.text}`);
+  return r.text;
+}
+
+function status(): string {
+  const g = getGame();
+  if (!g) return '게임 없음';
+  const p = g.player;
+  const t = `${p.name}: ${realmName(p.stage, p.sectId ? SECT[p.sectId]?.name : null)} (단계 ${p.stage}/27), ${ageOf(p, monthOf(g.world.day))}세`;
+  console.info(t);
+  return t;
+}
+
+export function installDevConsole() {
+  const realm = (v: string | number) => run((s) => debugSetRealm(s, v));
+  const age = (v: number) => run((s) => debugSetAge(s, v));
+  const help = () => { console.info(HELP); return '위 도움말 참고'; };
+  const dev = { realm, age, status, help, 경지: realm, 나이: age, 도움말: help };
+  (window as unknown as { dev: typeof dev }).dev = dev;
+  console.info('[천하쟁패] 디버그 콘솔: dev.help() 로 사용법을 본다.');
+}

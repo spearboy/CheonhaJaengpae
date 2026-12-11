@@ -185,7 +185,7 @@ function stageUp(s: GameState, realmCross: boolean) {
 }
 
 /** 플레이어가 생사경에 오르면 소속 문파를 뺀 5~10개 문파에 등선 경지 인물이 생긴다 */
-function spawnAscended(s: GameState) {
+export function spawnAscended(s: GameState) {
   s.world.ascendedSpawned = true;
   const p = s.player;
   const exclude = p.membership?.sectId ?? p.pastSects[p.pastSects.length - 1] ?? null;
@@ -204,7 +204,7 @@ function spawnAscended(s: GameState) {
 }
 
 /** 등선: 몸의 나이가 가장 강한 나이에서 멈추고, 깎였던 몸 능력치가 전성기 값으로 돌아온다 */
-function ascend(s: GameState) {
+export function ascend(s: GameState) {
   const p = s.player;
   const a = age(s);
   p.peakLock = Math.min(a, 54 + p.agingShift);
