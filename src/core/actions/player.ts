@@ -1,20 +1,13 @@
 import { zeroSpecial } from '../people';
 import { type Rng } from '../rng';
 import { type Player } from '../types';
+import { CONSTITUTIONS } from '../constitution';
+
+export { CONSTITUTIONS };
 
 export const PLAYER_ID = 'player';
 
 // ───────── 체질·출신 ─────────
-export const CONSTITUTIONS: { id: string; name: string; desc: string; weight: number }[] = [
-  { id: 'none', name: '평범한 체질', desc: '특별한 것이 없다', weight: 60 },
-  { id: 'yinyang', name: '음양조화체', desc: '상반 심법 습득 확률 +30%p (영구)', weight: 6 },
-  { id: 'heavenbone', name: '천골(天骨)', desc: '재능 최대 2.0. 수련이 매우 빠르다', weight: 4 },
-  { id: 'diamond', name: '금강체', desc: '체력 +5, 노화가 5년 늦게 온다', weight: 8 },
-  { id: 'innate', name: '선천진기', desc: '내공 +6', weight: 8 },
-  { id: 'spirit', name: '영안(靈眼)', desc: '지식 +5, 감각 +20', weight: 8 },
-  { id: 'nine_yin', name: '구음절맥', desc: '수명이 짧지만(−15년) 내공 성장 ×1.3', weight: 3 },
-  { id: 'lucky', name: '복성(福星)', desc: '행운 +8', weight: 6 },
-];
 export const ORIGINS = {
   commoner: { name: '평민', desc: '평범한 농가 출신. 능력치 8~12, 은자 20', silver: 20 },
   clan: { name: '무가 출신', desc: '이름 있는 무가의 방계. 능력치 10~15, 은자 200', silver: 200 },
@@ -50,6 +43,7 @@ export function createPlayer(r: Rng, opts: { name: string; origin: Player['origi
   if (c === 'spirit') { stats.int += 5; special.sense += 20; }
   if (c === 'nine_yin') lifespan -= 15;
   if (c === 'lucky') stats.luck += 8;
+  if (c === 'immortal_bone') { lifespan += 30; agingShift += 15; }
   return {
     id: PLAYER_ID, name: opts.name, stage: 1, stats, special, arts: [], loadout: { attack: [null, null], move: null, mind: null, conds: [{ when: 'hp30', act: 'recover' }] },
     weapon: null, shield: null, sectId: null, role: 'wanderer', birthMonth: opts.month, lifespan, talent, alignment: 0, fame: 0, alive: true, wins: 0, losses: 0, agingShift,

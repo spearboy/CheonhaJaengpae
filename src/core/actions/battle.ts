@@ -76,8 +76,9 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
     // 실전 승리로 숙련도가 조금 오른다
     for (const id of [usedArt, p.loadout.mind, p.loadout.move]) {
       const k = p.arts.find((a) => a.artId === id);
-      if (k) k.mastery = Math.min(masteryCap(ART[k.artId], p.stage), k.mastery + 0.8);
+      if (k) k.mastery = Math.min(masteryCap(ART[k.artId], p.stage), k.mastery + (p.constitution === 'battleborn' ? 2.4 : 0.8));
     }
+    if (p.constitution === 'battleborn' && p.stage < 27) p.enlightenProgress = Math.min(1.5, p.enlightenProgress + 0.05); // 투골: 싸울수록 깨닫는다
     text = `${enemy.name}을(를) 꺾었다.`;
   } else {
     p.losses++; enemy.wins++;
@@ -85,7 +86,8 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
       died = true;
       text = `${enemy.name}에게 패해 목숨을 잃었다.`;
     } else {
-      const months = withWorldRng(s, (r) => r.int(1, 6));
+      let months = withWorldRng(s, (r) => r.int(1, 6));
+      if (p.constitution === 'ironbone') months = Math.ceil(months / 2);
       p.injuryUntil = curMonth(s) + months;
       text = `${enemy.name}에게 패해 중상을 입고 기절했다. 회복에 ${months}개월이 걸린다.`;
     }
