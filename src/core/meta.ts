@@ -7,6 +7,7 @@ import { PLAYER_ID, createPlayer, rollConstitution } from './game';
 import { Rng } from './rng';
 import { ART, SECT, ageOf, artsOfSect, monthOf, realmIndex, realmName, sectByName, statCap } from './rules';
 import { agePerson } from './sim';
+import { hideGuide, initGuide } from './guide';
 import { chronicle, notify } from './state';
 import type { EndingId, GameState, Person, Player } from './types';
 import { computeTop10, createWorld } from './worldgen';
@@ -177,12 +178,14 @@ export function newGame(slot: number, opts: { name: string; origin: Player['orig
   world.rng = r.state;
   const s: GameState = { version: SAVE_VERSION, slot, player, world, notices: [], log: [], settings: { speed: 1, paused: false }, playMs: 0 };
   chronicle(s, `${player.name}이(가) 열다섯 나이로 강호에 첫발을 디뎠다.`, false, true);
+  initGuide(s);
   return s;
 }
 
 /** A. 같은 캐릭터로 이어하기: 무공 2개(핵심 1, 기본 1), 경지 절반, 능력치 30%. 명성·관계·파문 기록·성향 초기화 */
 export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[]): GameState {
   const s = newGame(slot, { name: prev.player.name, origin: prev.player.origin, constitution: prev.player.constitution ?? 'none', regionId: 'henan' });
+  hideGuide(s); // 엔딩을 본 사람에게는 첫 플레이 가이드를 띄우지 않는다
   const p = s.player, o = prev.player;
   p.gender = o.gender;
   p.stage = Math.max(1, Math.floor(o.stage / 2));
@@ -211,6 +214,7 @@ export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[])
 /** B. 후속 세계: 원본 엔딩 30년 뒤. 원본은 NPC로 등장 */
 export function newSequel(entry: HallEntry, slot: number, opts: { name: string; origin: Player['origin'] }): GameState {
   const s = newGame(slot, { name: opts.name, origin: opts.origin });
+  hideGuide(s);
   const w = s.world;
   const p = s.player;
   p.generation = 2;

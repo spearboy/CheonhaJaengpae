@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { codeOf, judge, nextThreshold } from '../core/discipline';
 import { age, isInjured } from '../core/game';
+import { guideView, hideGuide } from '../core/guide';
 import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, monthOf } from '../core/rules';
 import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
@@ -42,12 +43,15 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   const [skip, setSkip] = useState(false);
   useClock(g, settings || skip);
   const notice = g.notices.find((n) => n.pause);
+  const gv = guideView(g);
+  const guideTab = gv?.current && gv.current.tab !== 'skip' ? gv.current.tab : null;
 
   return (
     <div className="app paper-bg">
       <TopBar g={g} onSettings={() => setSettings(true)} onSkip={() => setSkip(true)} />
       {/* 넓은 화면에서 강호 탭은 지도+상세 2열로 넓게, 나머지 탭은 읽기 좋은 폭으로 가운데 */}
       <main className={`main${tab === 'world' ? ' wide' : ''}`}>
+        <GuideCard g={g} tab={tab} go={setTab} onSkip={() => setSkip(true)} />
         {tab === 'world' && <WorldTab go={setTab} />}
         {tab === 'quest' && <QuestTab />}
         {tab === 'train' && <TrainingTab />}
@@ -56,7 +60,7 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
       </main>
       <nav className="tabs" aria-label="주 메뉴">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
+          <button key={t.id} className={`${tab === t.id ? 'on' : ''} ${guideTab === t.id && tab !== t.id ? 'guide-dot' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
             <span className="glyph">{t.glyph}</span>{t.name}
           </button>
         ))}
@@ -80,6 +84,39 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** 첫 플레이 가이드: 새 게임에서 할 일을 하나씩 짚어 준다. 설정에서 다시 켤 수 있다 */
+function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: TabId) => void; onSkip: () => void }) {
+  const gv = guideView(g);
+  if (!gv) return null;
+  const close = () => { act((s) => hideGuide(s)); };
+  const cur = gv.current;
+  const here = cur && cur.tab === tab;
+  return (
+    <section className="card guide-card" aria-label="첫걸음 안내">
+      <div className="between">
+        <b className="guide-title"><Icon name="scroll" size={16} /> 첫걸음 {gv.doneCount}/{gv.steps.length}</b>
+        <button className="btn sm ghost" onClick={close} aria-label="첫걸음 안내 닫기">{cur ? '숨기기' : '닫기'}</button>
+      </div>
+      <ol className="guide-steps">
+        {gv.steps.map((st) => (
+          <li key={st.id} className={st.done ? 'done' : st.id === cur?.id ? 'cur' : ''}>
+            {st.done ? <Icon name="check" size={13} /> : <span className="guide-num" aria-hidden />}{st.title}
+          </li>
+        ))}
+      </ol>
+      {cur ? (
+        <div className="guide-now">
+          <p className="small">{cur.how}</p>
+          {cur.tab === 'skip' ? <button className="btn sm" onClick={onSkip}><Icon name="ff" size={14} /> 시간 넘기기 열기</button>
+            : !here && <button className="btn sm" onClick={() => go(cur.tab as TabId)}>{cur.tab === 'quest' ? '의뢰 탭으로' : '수련 탭으로'}</button>}
+        </div>
+      ) : (
+        <p className="small guide-now">기본은 다 익혔다. 이제 강호 탭의 지도에서 다른 지역으로 떠나거나, '문파'에서 입문할 곳을 찾아보자. 자세한 규칙은 설정 → 도감 → 시스템에 있다.</p>
+      )}
+    </section>
   );
 }
 
