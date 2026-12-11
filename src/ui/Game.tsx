@@ -46,7 +46,8 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   return (
     <div className="app paper-bg">
       <TopBar g={g} onSettings={() => setSettings(true)} onSkip={() => setSkip(true)} />
-      <main className="main">
+      {/* 넓은 화면에서 강호 탭은 지도+상세 2열로 넓게, 나머지 탭은 읽기 좋은 폭으로 가운데 */}
+      <main className={`main${tab === 'world' ? ' wide' : ''}`}>
         {tab === 'world' && <WorldTab go={setTab} />}
         {tab === 'quest' && <QuestTab />}
         {tab === 'train' && <TrainingTab />}

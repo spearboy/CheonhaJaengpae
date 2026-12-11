@@ -415,3 +415,11 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .apause-card { background: var(--paper); border-radius: 12px; padding: 20px 24px; box-shadow: var(--shadow); text-align: center; max-width: 460px; }
 .keys td { padding: 3px 8px; text-align: left; }
 .keys td:nth-child(odd) { font-weight: 700; color: var(--seal); white-space: nowrap; }
+
+/* 넓은 화면(데스크톱): 앱 폭을 넓히고, 강호 지도는 지도+상세 2열. 960px 미만(모바일·태블릿 세로)은 위 단일 열 그대로 */
+@media (min-width: 960px) {
+  .app, .tabs { max-width: 1240px; }
+  .main { padding-left: 24px; padding-right: 24px; }
+  /* 목록 위주 탭은 너무 길게 늘어지지 않게 가운데 860px */
+  .main:not(.wide) { padding-left: max(24px, calc((100% - 860px) / 2)); padding-right: max(24px, calc((100% - 860px) / 2)); }
+}
