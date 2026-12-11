@@ -9,6 +9,7 @@ import { Hint, Modal, artName, personRealm } from '../common';
 import { Chip, Icon } from '../Icon';
 import './RecordTab.css';
 import { act, openBattle, saveErrorText, saveNow, setGame, showResult, toast, tryAct, useGame } from '../store';
+import { ask } from '../dialog';
 
 type Sub = 'hall' | 'tower' | 'chron' | 'legend' | 'end' | 'sys';
 
@@ -99,7 +100,7 @@ function Hall() {
           <h3 style={{ marginTop: 10 }}>생애</h3>
           {view.history.map((t, i) => <p key={i} className="small">· {t}</p>)}
           <div className="row" style={{ marginTop: 10 }}>
-            <button className="btn ghost seal" onClick={async () => { if (!confirm('이 기록을 지우겠는가?')) return; const r = await deleteHall(view.id); if (r) toast(r, 'warn'); else { setView(null); reload(); } }}>지우기</button>
+            <button className="btn ghost seal" onClick={async () => { if (!(await ask('이 기록을 명예의 전당에서 지운다.', { title: '기록 지우기', ok: '지운다', danger: true }))) return; const r = await deleteHall(view.id); if (r) toast(r, 'warn'); else { setView(null); reload(); } }}>지우기</button>
             <button className="btn ghost" onClick={() => setView(null)}>닫기</button>
           </div>
         </Modal>
@@ -206,7 +207,7 @@ function System(_: { onExit: () => void }) {
       <h3>은거·회차<Hint>저장과 캐릭터 선택은 오른쪽 위 설정(톱니바퀴)에 있다.</Hint></h3>
       {p.alive && !p.retired && (
         <div className="card">
-          <div className="between"><span className="row" style={{ gap: 8 }}><span className="icon-badge"><Icon name="mountain" size={20} /></span><span><b>은거</b><div className="muted small">50세부터 · '은거' 엔딩</div></span></span><button className="btn sm ghost" disabled={age(g) < 50} onClick={() => { if (confirm('은거하면 이 인물의 행보가 끝난다. 떠나겠는가?')) tryAct(retire); }}>은거</button></div>
+          <div className="between"><span className="row" style={{ gap: 8 }}><span className="icon-badge"><Icon name="mountain" size={20} /></span><span><b>은거</b><div className="muted small">50세부터 · '은거' 엔딩</div></span></span><button className="btn sm ghost" disabled={age(g) < 50} onClick={async () => { if (await ask('은거하면 이 인물의 행보가 끝난다. 떠나겠는가?', { title: '은거', ok: '은거한다', danger: true, icon: 'mountain' })) tryAct(retire); }}>은거</button></div>
         </div>
       )}
       {canNg && (
@@ -218,7 +219,7 @@ function System(_: { onExit: () => void }) {
               <label className="between">핵심 무공<select value={keep[0]} onChange={(e) => setKeep([e.target.value, keep[1]])}><option value="">없음</option>{cores.map((k) => <option key={k.artId} value={k.artId}>{artName(k.artId)} ({gradeLabel(ART[k.artId])})</option>)}</select></label>
               <label className="between">기본 무공<select value={keep[1]} onChange={(e) => setKeep([keep[0], e.target.value])}><option value="">없음</option>{basics.map((k) => <option key={k.artId} value={k.artId}>{artName(k.artId)}</option>)}</select></label>
               <button className="btn seal" onClick={async () => {
-                if (!confirm('이 슬롯에서 새 삶을 시작한다. 지금 진행은 덮어쓰인다(명예의 전당에 먼저 등록해 두자).')) return;
+                if (!(await ask('이 슬롯에서 새 삶을 시작한다. 지금 진행은 덮어쓰인다. 명예의 전당에 먼저 등록해 두자.', { title: '새 회차', ok: '시작한다', danger: true }))) return;
                 const s = newGamePlus(g, g.slot, keep.filter(Boolean));
                 setGame(s); await saveNow(); showResult('새로운 삶', [`${s.player.name}이(가) 다시 열다섯의 몸으로 강호에 섰다. ${realmName(s.player.stage)}에서 시작한다.`], 'good');
               }}>새 회차 시작</button>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { EmblemSvg, SECT_MOTIF } from './emblems';
 import { GRADE_NAMES, LEGEND, WEAPON_TYPES } from '../data/weapons';
 import { ART, SECT, gradeLabel, masteryName, realmName } from '../core/rules';
 import type { Person, Weapon } from '../core/types';
@@ -30,21 +31,14 @@ export const artLine = (id: string, mastery: number) => {
 };
 export const weaponLabel = (w: Weapon | null) => (!w ? '없음' : w.legendId ? LEGEND[w.legendId].name : `${GRADE_NAMES[w.grade]} ${WEAPON_TYPES[w.kind].name}`);
 
-/** 문파 문양: 세력 색 낙관 테두리 + 문파 이름 첫 글자 (코드로 그린다) */
+/** 문파 문양: 세력마다 색과 테두리 모양이 다르고, 안에는 문파 상징 그림 (emblems.tsx) */
 export const GROUP_COLOR: Record<string, string> = {
-  ninesects: '#a17a2a', orthodox: '#2f5d8a', clan: '#2f6b5a', unorthodox: '#4a4a4a', demonic: '#a8322a', neutral: '#7a5230', outland: '#b8692a', imperial: '#b89412',
+  ninesects: '#a17a2a', orthodox: '#2f5d8a', clan: '#2f6b5a', unorthodox: '#4a4a4a', demonic: '#a8322a', neutral: '#7a5230', outland: '#b8692a', imperial: '#a2800f',
 };
 export function Emblem({ sectId, size = 44 }: { sectId: string | null; size?: number }) {
   const s = sectId ? SECT[sectId] : null;
-  const color = s ? GROUP_COLOR[s.group] : 'var(--ink-3)';
-  const ch = s ? s.name.replace(/\(.*\)/, '')[0] : '無';
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ flex: 'none' }}>
-      <circle cx="20" cy="20" r="18" fill="var(--paper)" stroke={color} strokeWidth="3" />
-      <circle cx="20" cy="20" r="14.5" fill="none" stroke={color} strokeWidth="0.8" strokeDasharray="2 1.2" />
-      <text x="20" y="27" textAnchor="middle" fontSize="19" fontFamily="'Song Myung', serif" fill={color}>{ch}</text>
-    </svg>
-  );
+  if (!s) return <EmblemSvg motif="enso" group="none" color="#857a68" size={size} title="무소속" />;
+  return <EmblemSvg motif={SECT_MOTIF[s.name] ?? 'enso'} group={s.group} color={GROUP_COLOR[s.group] ?? '#857a68'} size={size} title={s.name} />;
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {

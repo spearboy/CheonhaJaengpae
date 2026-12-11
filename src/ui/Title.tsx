@@ -14,6 +14,7 @@ import { Chip, Icon } from './Icon';
 import './Title.css';
 import { saveErrorText, saveNow, setGame, toast } from './store';
 import { ENDINGS } from '../core/endings';
+import { ask } from './dialog';
 
 const HIDDEN_START = ['천외천', '무명곡', '황실무고'];
 const ORIGIN_ICON: Record<string, string> = { commoner: 'user', clan: 'sect', orphan: 'luck', merchant: 'coin' };
@@ -84,7 +85,7 @@ export function Title({ onStart }: { onStart: () => void }) {
                 </div>
                 <div className="slot-acts">
                   <button className="btn" onClick={() => play(i)} aria-label="이어하기"><Icon name="play" size={15} /> 이어하기</button>
-                  <button className="btn sm ghost" aria-label="삭제" title="삭제" onClick={async () => { if (confirm(`${s.name}의 저장을 지우겠는가? 되돌릴 수 없다.`)) { try { await deleteSlot(i); } catch (e) { setErr(`지우지 못했다: ${saveErrorText(e)}`); } reload(); } }}><Icon name="exit" size={15} /></button>
+                  <button className="btn sm ghost" aria-label="삭제" title="삭제" onClick={async () => { if (await ask(`${s.name}의 저장을 지운다. 되돌릴 수 없다.`, { title: '저장 지우기', ok: '지운다', danger: true })) { try { await deleteSlot(i); } catch (e) { setErr(`지우지 못했다: ${saveErrorText(e)}`); } reload(); } }}><Icon name="exit" size={15} /></button>
                 </div>
               </>
             ) : (

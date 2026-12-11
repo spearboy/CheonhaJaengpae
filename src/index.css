@@ -454,3 +454,113 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .tabs button.guide-dot::after { content: ''; position: absolute; top: 6px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: guide-pulse 1.4s ease-in-out infinite; }
 @keyframes guide-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .tabs button.guide-dot::after { animation: none; } }
+
+/* ───────── 다듬기: 질감·깊이·반응·포커스 (2026-12 디자인 개선) ───────── */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.45) inset, 0 1px 2px rgba(60, 40, 10, 0.07);
+  --shadow-lg: 0 18px 48px rgba(30, 18, 6, 0.32), 0 2px 8px rgba(30, 18, 6, 0.18);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 1px 2px rgba(0, 0, 0, 0.3); --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6); }
+}
+::selection { background: var(--seal-soft); color: var(--ink); }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+/* 종이 결: 아주 옅은 잡결을 깔아 화면이 평평해 보이지 않게 */
+.paper-bg {
+  background:
+    var(--grain),
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(120, 90, 40, 0.08), transparent 50%),
+    var(--paper);
+}
+/* 키보드로 다닐 때만 또렷한 테두리 */
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button:focus:not(:focus-visible) { outline: none; }
+select:focus-visible, input:focus-visible { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 30%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* 상단 막대: 살짝 띄우고 뒤를 흐리게 */
+.topbar { background: color-mix(in srgb, var(--paper-2) 88%, transparent); backdrop-filter: blur(8px) saturate(1.1); -webkit-backdrop-filter: blur(8px) saturate(1.1); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 4px 14px -10px rgba(40, 28, 10, 0.5); }
+.avatar { box-shadow: 0 0 0 2px var(--paper-2), 0 2px 6px rgba(60, 30, 10, 0.25); }
+.speed button { transition: background 0.15s, border-color 0.15s, transform 0.1s; box-shadow: var(--shadow-sm); }
+.speed button:hover { border-color: var(--ink-3); }
+.speed button:active { transform: translateY(1px); }
+
+/* 카드·타일: 종이 한 장이 얹힌 느낌 */
+.card { box-shadow: var(--shadow-sm); }
+.card.click { transition: transform 0.15s var(--ease-out), box-shadow 0.15s, border-color 0.15s; }
+.card.click:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); box-shadow: var(--shadow-sm), 0 6px 16px -8px rgba(60, 40, 10, 0.35); }
+.card.click:active { transform: translateY(0); }
+.tile { box-shadow: var(--shadow-sm); transition: transform 0.15s var(--ease-out), border-color 0.15s, background 0.15s, box-shadow 0.15s; }
+.tile:not(:disabled):hover { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); transform: translateY(-1px); }
+.tile:not(:disabled):active { transform: translateY(0) scale(0.98); }
+.tile.on { box-shadow: inset 0 0 0 1px var(--seal), 0 4px 12px -6px color-mix(in srgb, var(--seal) 60%, transparent); }
+.istat { box-shadow: var(--shadow-sm); }
+.emblem-svg { filter: drop-shadow(0 1px 1.2px rgba(40, 24, 8, 0.28)); }
+
+/* 섹션 제목: 붓으로 그은 듯한 붉은 획 */
+.section > h3::before { width: 5px; border-radius: 1px 3px 3px 1px; background: linear-gradient(180deg, var(--seal), color-mix(in srgb, var(--seal) 60%, var(--gold))); }
+
+/* 버튼: 먹·인주 질감, 누를 때 눌리는 느낌 */
+.btn { transition: transform 0.1s, box-shadow 0.15s, filter 0.15s, background 0.15s; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15) inset, 0 2px 4px -2px rgba(30, 20, 8, 0.45); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.08)); }
+.btn:hover { opacity: 1; filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 2px -1px rgba(30, 20, 8, 0.4); }
+.btn.ghost { background-image: none; box-shadow: none; border-color: color-mix(in srgb, var(--ink) 55%, var(--line)); }
+.btn.ghost:hover { filter: none; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.btn:disabled { filter: grayscale(0.4); box-shadow: none; }
+.seg button { transition: background 0.15s, color 0.15s; }
+.seg button:not(.on):hover { background: var(--paper-2); }
+.subtabs button { transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.subtabs button:not(.on):hover { border-color: var(--ink-3); }
+
+/* 막대: 윗면에 빛 */
+.bar { box-shadow: inset 0 1px 1px rgba(40, 28, 10, 0.12); }
+.bar > i { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 60%); }
+
+/* 하단 탭: 먹빛 바탕 위 금색 선, 고른 탭은 인주 */
+.tabs { background: linear-gradient(180deg, #2a231b, #17130e); box-shadow: 0 -1px 0 color-mix(in srgb, var(--gold) 55%, transparent), 0 -8px 20px -12px rgba(0, 0, 0, 0.6); }
+.tabs button { color: #cfc2a6; transition: color 0.15s, background 0.2s; position: relative; }
+.tabs button .glyph { transition: transform 0.2s var(--ease-out); }
+.tabs button:hover:not(.on) { color: #fff8ee; }
+.tabs button.on { background: linear-gradient(180deg, #b93a30, #8e2a22); box-shadow: inset 0 2px 0 #e0b060; }
+.tabs button.on .glyph { transform: translateY(-1px) scale(1.08); }
+
+/* 모달: 어둡게 깔리며 떠오른다 */
+.overlay { background: rgba(20, 14, 6, 0.5); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: ov-in 0.18s ease-out; }
+.modal { box-shadow: var(--shadow-lg); animation: modal-in 0.24s var(--ease-out); max-height: min(90vh, 100%); background: var(--grain), var(--paper); }
+.modal.full { animation: none; }
+@keyframes ov-in { from { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+
+/* 게임 안 확인 창 (시스템 confirm 대신) */
+.ask-overlay { z-index: 70; }
+.modal.ask { max-width: 420px; padding: 18px 18px 16px; }
+.ask-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.ask-head h2 { margin: 0; }
+.ask-icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold); }
+.ask-icon.danger { background: var(--seal-soft); color: var(--seal); }
+.modal.ask p { color: var(--ink-2); margin: 6px 0 16px; }
+.ask-btns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 420px) { .ask-btns .btn { flex: 1; } }
+
+/* 토스트: 모달을 가리지 않는다.
+   평소에는 위쪽, 창이 떠 있으면 창 아래 비워 둔 띠에 최신 한 줄만. 전투(전체 화면)에서는 전투 뒤로 */
+.toasts { z-index: 45; transition: top 0.2s; }
+.toast { display: flex; align-items: center; gap: 8px; border-left: 4px solid rgba(255, 255, 255, 0.35); box-shadow: var(--shadow-lg); animation: toast-in 0.25s var(--ease-out); }
+.toast.good { border-left-color: #a6e3c8; } .toast.bad { border-left-color: #ffb3a8; } .toast.warn { border-left-color: #7a5a10; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+body:has(.overlay:not(.full)) .toasts { top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 75; }
+body:has(.overlay:not(.full)) .toast:not(:last-child) { display: none; }
+body:has(.overlay:not(.full)):has(.toast) .overlay:not(.full) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+body:has(.overlay.full) .toasts, body:has(.action) .toasts { z-index: 40; }
+
+/* 첫걸음 카드: 금박 띠 */
+.guide-card { background: linear-gradient(90deg, color-mix(in srgb, var(--gold-soft) 55%, var(--paper-2)), var(--paper-2) 55%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .modal, .toast { animation: none; }
+  .card.click, .tile, .btn { transition: none; }
+  .card.click:hover, .tile:not(:disabled):hover { transform: none; }
+}
