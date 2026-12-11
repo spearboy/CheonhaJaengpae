@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GRADE_NAMES, WEAPON_TYPES } from '../../data/weapons';
 import { REGION, REGIONS } from '../../data/world';
 import { EVENT } from '../../core/events';
@@ -20,6 +20,25 @@ type Sub = 'map' | 'here' | 'shop' | 'sects';
 export function WorldTab({ go }: { go: (t: TabId) => void }) {
   const g = useGame()!;
   const [sub, setSub] = useState<Sub>('map');
+  const events = g.world.events.length > 0 && (
+    <div className="section">
+      <h3>진행 중인 강호 대사</h3>
+      {g.world.events.map((e) => (
+        <div key={e.uid} className="card wt-item">
+          <span className="icon-badge"><Icon name="swords" /></span>
+          <div className="wt-main">
+            <div className="title">{EVENT[e.id].name}</div>
+            <div className="wt-chips">
+              {e.regionId && <Chip icon="pin">{REGION[e.regionId]?.name}</Chip>}
+              <Chip icon="clock">{Math.max(0, e.endMonth - curMonthOf(g))}개월</Chip>
+              {e.joined && <Chip icon="check" tone="good">참여</Chip>}
+            </div>
+          </div>
+        </div>
+      ))}
+      <button className="btn sm ghost" onClick={() => go('quest')}><Icon name="scroll" size={15} /> 의뢰판에서 참여</button>
+    </div>
+  );
   return (
     <>
       <div className="subtabs">
@@ -27,44 +46,29 @@ export function WorldTab({ go }: { go: (t: TabId) => void }) {
           <button key={id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
         ))}
       </div>
-      {sub === 'map' && <MapView />}
+      {sub === 'map' && <MapView aside={events} />}
       {sub === 'here' && <Here go={go} />}
       {sub === 'shop' && <Shop />}
       {sub === 'sects' && <SectList />}
-      {g.world.events.length > 0 && (
-        <div className="section">
-          <h3>진행 중인 강호 대사</h3>
-          {g.world.events.map((e) => (
-            <div key={e.uid} className="card wt-item">
-              <span className="icon-badge"><Icon name="swords" /></span>
-              <div className="wt-main">
-                <div className="title">{EVENT[e.id].name}</div>
-                <div className="wt-chips">
-                  {e.regionId && <Chip icon="pin">{REGION[e.regionId]?.name}</Chip>}
-                  <Chip icon="clock">{Math.max(0, e.endMonth - curMonthOf(g))}개월</Chip>
-                  {e.joined && <Chip icon="check" tone="good">참여</Chip>}
-                </div>
-              </div>
-            </div>
-          ))}
-          <button className="btn sm ghost" onClick={() => go('quest')}><Icon name="scroll" size={15} /> 의뢰판에서 참여</button>
-        </div>
-      )}
+      {sub !== 'map' && events}
     </>
   );
 }
 
-function MapView() {
+/** 지도 + 지역 상세. 좁은 화면은 위아래로 쌓고, 넓은 화면(960px+)은 지도 옆에 상세 열을 둔다 */
+function MapView({ aside }: { aside?: ReactNode }) {
   const g = useGame()!;
   const p = g.player;
   const [sel, setSel] = useState<string | null>(null);
+  // 아무 곳도 고르지 않았을 때 넓은 화면의 상세 열에는 현재 위치를 보여 준다 (좁은 화면에서는 숨김)
+  const shown = sel ?? p.regionId;
   const r = sel ? route(p, p.regionId, sel, curMonthOf(g)) : null;
   const path = new Set(r?.path ?? []);
   const bg = asset('map');
   const eventRegions = new Set(g.world.events.map((e) => e.regionId));
   const travelPath = p.travel ? new Set(p.travel.path) : null;
   return (
-    <div className="section">
+    <div className="section map-layout">
       <div className="worldmap" style={{ backgroundImage: bg ? `url(${bg})` : undefined }}>
         <svg viewBox="-4 -4 108 108" role="img" aria-label="세계 지도">
           {REGIONS.flatMap((a) => Object.entries(a.links).filter(([b]) => a.id < b).map(([b, d]) => {
@@ -90,30 +94,32 @@ function MapView() {
           })}
         </svg>
       </div>
-      {sel && (
-        <div className="card wt-item" style={{ marginTop: 8 }}>
+      <aside className="map-side" aria-label="지역 상세">
+        <div className={`card wt-item map-detail${sel ? '' : ' idle'}`}>
           <span className="icon-badge"><Icon name="pin" /></span>
           <div className="wt-main">
             <div className="wt-head">
-              <span className="title">{REGION[sel].name}</span>
-              {REGION[sel].outland && <Chip icon="mountain">새외</Chip>}
-              {sel === p.regionId && <Chip icon="user" tone="good">현재 위치</Chip>}
-              <Hint label="지역 설명">{REGION[sel].feature}</Hint>
+              <span className="title">{REGION[shown].name}</span>
+              {REGION[shown].outland && <Chip icon="mountain">새외</Chip>}
+              {shown === p.regionId && <Chip icon="user" tone="good">현재 위치</Chip>}
+              <Hint label="지역 설명">{REGION[shown].feature}</Hint>
             </div>
             <div className="wt-chips">
-              {REGION[sel].sects.length ? REGION[sel].sects.map((n) => <Chip key={n} icon="sect">{n}</Chip>) : <span className="muted small">문파 없음</span>}
-              {g.world.wanderingRegion === sel && <Chip icon="eye" tone="good">소요파 소문</Chip>}
+              {REGION[shown].sects.length ? REGION[shown].sects.map((n) => <Chip key={n} icon="sect">{n}</Chip>) : <span className="muted small">문파 없음</span>}
+              {g.world.wanderingRegion === shown && <Chip icon="eye" tone="good">소요파 소문</Chip>}
             </div>
+            <p className="small map-feature">{REGION[shown].feature}</p>
             {r && r.path.length > 2 && <div className="wt-path small">{r.path.map((id, i) => <span key={id}>{i > 0 && <Icon name="arrow" size={12} />}{REGION[id].name}</span>)}</div>}
-            {sel !== p.regionId && r && (
+            {sel && sel !== p.regionId && r && (
               <button className="btn seal block" style={{ marginTop: 6 }} disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
                 <Icon name="travel" size={16} /> 떠나기 · {r.days}일
               </button>
             )}
           </div>
         </div>
-      )}
-      <div className="wt-head muted small" style={{ marginTop: 4 }}>지명을 눌러 이동<Hint label="이동 규칙">선 위 숫자는 말 기준 일수. 경공이 있으면 빨라지고, 장강·대운하·바닷길은 배로 간다. 겨울에는 새외 길이 느려진다.</Hint></div>
+        {aside}
+      </aside>
+      <div className="wt-head muted small map-hint">지명을 눌러 이동<Hint label="이동 규칙">선 위 숫자는 말 기준 일수. 경공이 있으면 빨라지고, 장강·대운하·바닷길은 배로 간다. 겨울에는 새외 길이 느려진다.</Hint></div>
     </div>
   );
 }
