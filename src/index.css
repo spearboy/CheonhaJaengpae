@@ -184,6 +184,8 @@ table.stats td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .blog .miss { color: var(--ink-3); }
 .move-name { font-family: 'Song Myung', serif; }
 .actions4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.intent { padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); line-height: 1.5; }
+.intent.heavy { border-color: rgba(214, 120, 70, 0.7); background: rgba(214, 120, 70, 0.12); }
 .movelist { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
 .movebtn { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper-2); border-radius: 5px; padding: 6px 9px; cursor: pointer; font-size: 0.88rem; }
 .movebtn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -430,3 +432,25 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .asay.foe { right: 18px; text-align: right; }
 .asay b { font-family: 'Song Myung', serif; color: #e8c58a; margin-right: 4px; }
 @media (prefers-reduced-motion: reduce) { .say, .asay { animation: none; } }
+/* 넓은 화면(데스크톱): 앱 폭을 넓히고, 강호 지도는 지도+상세 2열. 960px 미만(모바일·태블릿 세로)은 위 단일 열 그대로 */
+@media (min-width: 960px) {
+  .app, .tabs { max-width: 1240px; }
+  .main { padding-left: 24px; padding-right: 24px; }
+  /* 목록 위주 탭은 너무 길게 늘어지지 않게 가운데 860px */
+  .main:not(.wide) { padding-left: max(24px, calc((100% - 860px) / 2)); padding-right: max(24px, calc((100% - 860px) / 2)); }
+}
+/* 첫걸음 안내 */
+.guide-card { border-color: var(--gold); border-left: 4px solid var(--gold); margin-bottom: 14px; }
+.guide-title { display: inline-flex; align-items: center; gap: 6px; }
+.guide-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; font-size: 0.85rem; color: var(--ink-3); }
+.guide-steps li { display: inline-flex; align-items: center; gap: 4px; }
+.guide-steps li.done { color: var(--jade); text-decoration: line-through; }
+.guide-steps li.cur { color: var(--ink); font-weight: 700; }
+.guide-num { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-block; }
+.guide-steps li.cur .guide-num { background: var(--gold); border-color: var(--gold); }
+.guide-now { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.guide-now p { margin: 0; flex: 1 1 240px; }
+.tabs button.guide-dot { position: relative; }
+.tabs button.guide-dot::after { content: ''; position: absolute; top: 6px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: guide-pulse 1.4s ease-in-out infinite; }
+@keyframes guide-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .tabs button.guide-dot::after { animation: none; } }

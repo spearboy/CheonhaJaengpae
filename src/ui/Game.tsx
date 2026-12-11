@@ -1,15 +1,16 @@
 // 게임 본 화면: 상단 막대, 시간 루프, 하단 탭, 알림·전투 모달
 import { useEffect, useRef, useState } from 'react';
 import { codeOf, judge, nextThreshold } from '../core/discipline';
-import { age, isInjured } from '../core/game';
-import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, monthOf } from '../core/rules';
+import { age, isInjured, resolveSuccession, successionChoices, withPreset } from '../core/game';
+import { guideView, hideGuide } from '../core/guide';
+import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, leaderTitle, monthOf } from '../core/rules';
 import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
 import { BattleView } from './BattleView';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
-import { act, closeResult, fastForward, refresh, saveNow, toast, toasts, ui, useGame } from './store';
+import { act, closeResult, fastForward, openBattle, refresh, saveNow, saveStatus, showResult, toast, toasts, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { QuestTab } from './tabs/QuestTab';
@@ -42,11 +43,15 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   const [skip, setSkip] = useState(false);
   useClock(g, settings || skip);
   const notice = g.notices.find((n) => n.pause);
+  const gv = guideView(g);
+  const guideTab = gv?.current && gv.current.tab !== 'skip' ? gv.current.tab : null;
 
   return (
     <div className="app paper-bg">
       <TopBar g={g} onSettings={() => setSettings(true)} onSkip={() => setSkip(true)} />
-      <main className="main">
+      {/* 넓은 화면에서 강호 탭은 지도+상세 2열로 넓게, 나머지 탭은 읽기 좋은 폭으로 가운데 */}
+      <main className={`main${tab === 'world' ? ' wide' : ''}`}>
+        <GuideCard g={g} tab={tab} go={setTab} onSkip={() => setSkip(true)} />
         {tab === 'world' && <WorldTab go={setTab} />}
         {tab === 'quest' && <QuestTab />}
         {tab === 'train' && <TrainingTab />}
@@ -55,7 +60,7 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
       </main>
       <nav className="tabs" aria-label="주 메뉴">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
+          <button key={t.id} className={`${tab === t.id ? 'on' : ''} ${guideTab === t.id && tab !== t.id ? 'guide-dot' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
             <span className="glyph">{t.glyph}</span>{t.name}
           </button>
         ))}
@@ -71,7 +76,8 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
           <button className="btn block" style={{ marginTop: 10 }} onClick={closeResult}>확인</button>
         </Modal>
       )}
-      {!ui.battle && !ui.modal && notice && (
+      {!ui.battle && !ui.modal && g.player.succession && <SuccessionModal g={g} />}
+      {!ui.battle && !ui.modal && !g.player.succession && notice && (
         <Modal kind={notice.kind === 'event' ? 'event' : notice.kind} onClose={() => dismiss(notice.id)}>
           <h2>{notice.title}</h2>
           <p>{notice.body}</p>
@@ -82,10 +88,87 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   );
 }
 
+/** 첫 플레이 가이드: 새 게임에서 할 일을 하나씩 짚어 준다. 설정에서 다시 켤 수 있다 */
+function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: TabId) => void; onSkip: () => void }) {
+  const gv = guideView(g);
+  if (!gv) return null;
+  const close = () => { act((s) => hideGuide(s)); };
+  const cur = gv.current;
+  const here = cur && cur.tab === tab;
+  return (
+    <section className="card guide-card" aria-label="첫걸음 안내">
+      <div className="between">
+        <b className="guide-title"><Icon name="scroll" size={16} /> 첫걸음 {gv.doneCount}/{gv.steps.length}</b>
+        <button className="btn sm ghost" onClick={close} aria-label="첫걸음 안내 닫기">{cur ? '숨기기' : '닫기'}</button>
+      </div>
+      <ol className="guide-steps">
+        {gv.steps.map((st) => (
+          <li key={st.id} className={st.done ? 'done' : st.id === cur?.id ? 'cur' : ''}>
+            {st.done ? <Icon name="check" size={13} /> : <span className="guide-num" aria-hidden />}{st.title}
+          </li>
+        ))}
+      </ol>
+      {cur ? (
+        <div className="guide-now">
+          <p className="small">{cur.how}</p>
+          {cur.tab === 'skip' ? <button className="btn sm" onClick={onSkip}><Icon name="ff" size={14} /> 시간 넘기기 열기</button>
+            : !here && <button className="btn sm" onClick={() => go(cur.tab as TabId)}>{cur.tab === 'quest' ? '의뢰 탭으로' : '수련 탭으로'}</button>}
+        </div>
+      ) : (
+        <p className="small guide-now">기본은 다 익혔다. 이제 강호 탭의 지도에서 다른 지역으로 떠나거나, '문파'에서 입문할 곳을 찾아보자. 자세한 규칙은 설정 → 도감 → 시스템에 있다.</p>
+      )}
+    </section>
+  );
+}
+
+/** 우두머리 계승 제안: 수락·거절 또는 따름·힘으로 제압. 고를 때까지 닫을 수 없다 */
+function SuccessionModal({ g }: { g: GameState }) {
+  const o = g.player.succession!;
+  const sect = SECT[o.sectId], lt = leaderTitle(o.sectId);
+  const prev = o.prevId ? g.world.people[o.prevId] : null;
+  const rival = o.rivalId ? g.world.people[o.rivalId] : null;
+  const lead = o.kind === 'heir'
+    ? o.reason === 'abdicate'
+      ? `늙은 ${lt} ${prev?.name ?? ''}이(가) 그대를 불러 자리를 물려주겠다고 한다.`
+      : `${lt}${prev ? ` ${prev.name}` : ''}이(가) 세상을 떠났다. 장로들이 그대를 후계로 추대했다.`
+    : `${lt}${prev ? ` ${prev.name}` : ''}이(가) 세상을 떠나고, ${rival?.name ?? '다른 장로'}(${rival ? personRealm(rival) : '?'})이(가) 자리를 이었다.`;
+  const choose = (id: 'accept' | 'decline' | 'force') => {
+    if (id === 'force' && rival) {
+      openBattle({
+        enemy: rival, title: `${lt} 자리 다툼`,
+        onDone: (r) => {
+          const out = act((s) => withPreset(r, () => resolveSuccession(s, 'force')));
+          if (typeof out === 'string') toast(out, 'warn');
+          else showResult(`${lt} 자리 다툼`, [out.text], out.won ? 'good' : 'bad');
+          resume();
+        },
+      });
+      return;
+    }
+    const out = act((s) => resolveSuccession(s, id));
+    if (typeof out === 'string') showResult(`${sect.name} ${lt} 계승`, [out], 'event');
+    resume();
+  };
+  const resume = () => act((s) => { if (!s.notices.some((n) => n.pause) && !ui.userPaused) s.settings.paused = false; });
+  return (
+    <Modal kind="event">
+      <div className="row" style={{ gap: 10, alignItems: 'center' }}><Emblem sectId={o.sectId} size={40} /><h2 style={{ margin: 0 }}>{sect.name} {lt} 계승</h2></div>
+      <p>{lead}</p>
+      <div className="stack" style={{ marginTop: 8 }}>
+        {successionChoices(g).map((c) => (
+          <button key={c.id} className={`btn ${c.id === 'force' ? 'seal' : c.id === 'accept' ? '' : 'ghost'}`} style={{ textAlign: 'left', whiteSpace: 'normal' }} onClick={() => choose(c.id)}>
+            <div>{c.label}</div><div className="small" style={{ opacity: 0.8 }}>{c.desc}</div>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 function dismiss(id: number) {
   act((s) => {
     s.notices = s.notices.filter((n) => n.id !== id);
-    if (!s.notices.some((n) => n.pause) && !ui.userPaused) s.settings.paused = false;
+    if (!s.notices.some((n) => n.pause) && !s.player.succession && !ui.userPaused) s.settings.paused = false;
   });
 }
 
@@ -100,7 +183,7 @@ function useClock(g: GameState, menuOpen: boolean) {
       last.current = now;
       const s = g;
       s.playMs += dt * 1000;
-      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
+      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
       if (halted) { acc.current = 0; return; }
       acc.current += (dt * s.settings.speed) / REAL_SECONDS_PER_DAY;
       let stepped = false;
@@ -110,7 +193,7 @@ function useClock(g: GameState, menuOpen: boolean) {
       if (quiet.length) { s.notices = s.notices.filter((n) => n.pause); quiet.slice(-3).forEach((n) => toast(`${n.title}: ${n.body}`, n.kind === 'bad' ? 'bad' : n.kind === 'warn' ? 'warn' : n.kind === 'good' ? 'good' : 'info')); }
       if (stepped || quiet.length) refresh();
       // 자동 저장 (기본 켜짐): 게임 시간 매달
-      if (stepped && s.settings.autosave !== false && s.world.day % DAYS_PER_MONTH === 0) saveNow().catch(() => {});
+      if (stepped && s.settings.autosave !== false && s.world.day % DAYS_PER_MONTH === 0) void saveNow();
     }, 200);
     return () => clearInterval(id);
   }, [g, menuOpen]);
@@ -148,13 +231,14 @@ function TopBar({ g, onSettings, onSkip }: { g: GameState; onSettings: () => voi
         <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label={paused ? '시간 흐르게' : '일시정지'} title={paused ? '재생' : '일시정지'}><Icon name={paused ? 'play' : 'pause'} size={16} /></button>
         <button onClick={cycle} title="시간 배율 (누를 때마다 바뀐다)" aria-label={`시간 배율 ${g.settings.speed}배`} className="spd">{g.settings.speed}×</button>
         <button onClick={onSkip} title="시간 넘기기" aria-label="시간 넘기기"><Icon name="ff" size={16} /></button>
-        <button onClick={() => saveNow().then(() => toast('저장했다', 'good'))} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
+        <button onClick={() => void saveNow(true)} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
         <button onClick={onSettings} title="설정·도감" aria-label="설정"><Icon name="gear" size={16} /></button>
       </div>
       <div className="status-row">
         <Chip icon="calendar">{fmtDate(g.world.day, g.world.startYear)}</Chip>
         <Chip icon="coin" tone="gold" title="재산">{fmtMoney(p.silver)}</Chip>
         <Chip icon="fame" title="강호 명성">{p.fame}</Chip>
+        {saveStatus.failed && <Chip icon="save" tone="warn" title={`저장 실패: ${saveStatus.message}`}>저장 실패</Chip>}
         {warn && <Chip icon="skull" tone="warn">{warn}</Chip>}
         {isInjured(g) && <Chip icon="injury" tone="warn" title="부상">~{fmtDate((p.injuryUntil ?? 0) * DAYS_PER_MONTH, g.world.startYear).split(' ').slice(0, 2).join(' ')}</Chip>}
         {p.travel && <Chip icon="travel" tone="gold">이동 중</Chip>}

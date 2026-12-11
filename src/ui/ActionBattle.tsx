@@ -11,9 +11,11 @@ import type { Look } from './three/figure';
 import { createBody, type Body, type BodyState } from './three/avatar';
 import { createStage, type Stage } from './three/render';
 import { COMBOS, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kind, type Motion } from './three/motion';
+import { BODY, clampArena, separate } from './action/bodies';
+import { FoeMind, type DashKind, type FoeView } from './action/mind';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
-interface Act { kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
+interface Act { id: number; kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
 interface Actor {
   pos: THREE.Vector3; vy: number; yaw: number; act: Act | null;
   dash: number; dashCd: number; hurt: number; dodge: number; block: boolean; walk: number; moving: number;
@@ -89,7 +91,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
     const spd = (i: 0 | 1) => Math.min(1.5, Math.max(0.75, b.S[i].d.speed / Math.max(1, b.S[0].d.speed)));
     const foeStage = b.S[1].f.stage;
     const foeSkill = Math.min(1, foeStage / 18 + spd(1) * 0.15); // 0~1
-    const ai = { think: 0, strafe: 1, cd: 1.2, wantBlock: 0, chain: 0 }; // chain: 이어 칠 연속기 수
+    // 적 AI: 간보기·허초·압박·반격·막기·피하기·물러서기 (src/ui/action/mind.ts)
+    const mind = new FoeMind({ skill: foeSkill, agility: Math.min(1, b.S[1].d.evade / 30), aggression: 0.35 + Math.random() * 0.4 });
+    let actSeq = 0, autoBlock = 0; // autoBlock: 자동 판단이 '방어'를 골랐을 때 막는 시간
 
     // 입력
     const keys = new Set<string>();
@@ -153,7 +157,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       const skill = list[step % list.length];
       const motion = looks[i].beast ? MOTIONS.punch[0] : COMBOS[kinds[i]][step];
       const dur = [0.36, 0.4, 0.58][step] / spd(i) * (kinds[i] === 'blade' || kinds[i] === 'staff' ? 1.15 : 1);
-      a.act = { kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big: false, step };
+      a.act = { id: ++actSeq, kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big: false, step };
       a.next = (step + 1) % 3;
       a.queued = false;
       trails[i].color.copy(fxColor(skill.natures));
@@ -167,7 +171,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       const motion = looks[i].beast ? MOTIONS.punch[0] : motionOf(q, looks[i].weapon);
       const base = big ? 0.8 : 0.42;
       const dur = base / (big ? 1 : spd(i) * (i === 0 ? 1.05 : 1));
-      A[i].act = { kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big, step: -1 };
+      A[i].act = { id: ++actSeq, kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big, step: -1 };
       A[i].comboWin = 0;
       trails[i].color.copy(fxColor(skill.natures));
       if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i]} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
@@ -223,37 +227,47 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp] }));
     };
 
-    /** 적의 생각: 다가가기·돌기·물러서기·공격·막기·피하기 */
+    /** 적의 이동기: AI가 뜻(kind)과 방향만 정하고, 실제 움직임은 여기서 한다. 경공별 이동기는 이 함수에서 갈라진다 */
+    const foeDash = (_dir: { x: number; z: number }, _kind: DashKind) => {
+      const me = A[1];
+      me.dash = 0.25; me.dodge = 0.27; me.dashCd = 1 - foeSkill * 0.45; kit.dust(me.pos.clone(), 0.6); sfx.miss();
+    };
+
+    /** 적의 생각: 상황을 FoeMind에 넘기고, 돌려받은 명령(이동·막기·대시·공격)을 실행한다 */
     const think = (dt: number) => {
       const me = A[1], you = A[0];
-      ai.think -= dt; ai.cd -= dt;
-      const d = toFoe(1), dist = d.length();
-      const want = reachOf(effFamily(basicsFoe()[0]?.family ?? 'fist', looks[1].weapon), false) * 0.85;
-      // 플레이어가 공격을 시작하면 경지·회피만큼 피하거나 막는다
-      if (you.act && you.act.t < 0.05 && dist < 4 && !me.act) {
-        const r = Math.random();
-        if (r < b.S[1].d.evade / 100 * 1.4 * (0.5 + foeSkill)) { me.dash = 0.25; me.dodge = 0.3; me.yaw = Math.atan2(-d.z, -d.x) + (Math.random() - 0.5) * 2; }
-        else if (r < 0.15 + foeSkill * 0.35) ai.wantBlock = 0.5;
+      const ya = you.act;
+      const view: FoeView = {
+        self: me.pos, foe: you.pos, arena: ARENA - 0.5,
+        myReach: reachOf(effFamily(basicsFoe()[0]?.family ?? 'fist', looks[1].weapon), false),
+        foeReach: reachOf(effFamily(basics[0]?.family ?? 'fist', looks[0].weapon), false),
+        hp: b.S[1].hp / b.maxHp[1], foeHp: b.S[0].hp / b.maxHp[0],
+        busy: !!me.act || me.hurt > 0 || me.down > 0, hurt: me.hurt > 0,
+        comboStep: me.act ? me.act.step : -1, actProg: me.act ? me.act.t / me.act.dur : 0,
+        foeAct: ya ? { id: ya.id, untilHit: (ya.motion.hits[0] ?? 0.5) * ya.dur - ya.t, spent: ya.hitIdx >= ya.motion.hits.length, big: ya.big } : null,
+        foeDown: you.down > 0, foeBlocking: you.block, foeDodging: you.dodge > 0,
+        blocked: me.blockHit > 0, dashReady: me.dashCd <= 0 && me.dash <= 0,
+      };
+      const c = mind.update(view, dt);
+      autoBlock -= dt;
+      me.block = (c.block || autoBlock > 0) && !me.act;
+      if (c.queue && me.act) me.queued = true;
+      if (c.breakout && view.dashReady && !me.act?.big) { me.hurt = 0; me.down = 0; me.act = null; pop(me.pos, '몸을 빼냄', 'info'); }
+      if (c.dash && c.dashKind && view.dashReady && !me.act && me.hurt <= 0) foeDash(c.dash, c.dashKind);
+      if (c.attack && !view.busy) {
+        if (c.attack === 'combo') { if (foeBasics().length) startCombo(1); }
+        else {
+          const { action } = b.auto(1);
+          if (action.type === 'attack') {
+            const o = b.options(1).find((x) => x.slot === action.slot) ?? b.options(1)[0];
+            if (action.move.tier === 'move') startCombo(1);
+            else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
+          } else if (action.type === 'defend') autoBlock = 0.8;
+          else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } if (barks) for (const x of b.events.slice(n0)) voice(barks.react(x)); }
+        }
+        if (me.act) { const d = toFoe(1); me.yaw = Math.atan2(d.x, d.z); }
       }
-      me.block = ai.wantBlock > 0; ai.wantBlock -= dt;
-      if (me.act && me.act.step >= 0 && ai.chain > 0 && me.act.t / me.act.dur > 0.4) { me.queued = true; }
-      if (me.act || me.hurt > 0) return { move: new THREE.Vector3() };
-      if (ai.think <= 0) { ai.think = 0.6 + Math.random() * 0.8 - foeSkill * 0.3; ai.strafe = Math.random() < 0.5 ? -1 : 1; }
-      const dirN = d.clone().normalize();
-      const side = new THREE.Vector3(dirN.z, 0, -dirN.x).multiplyScalar(ai.strafe);
-      if (dist > want) return { move: dirN.add(side.multiplyScalar(0.3)).normalize() };
-      if (ai.cd <= 0) {
-        ai.cd = (1.5 - foeSkill * 0.9) / spd(1) + Math.random() * 0.4;
-        const { action } = b.auto(1);
-        if (action.type === 'attack') {
-          const o = b.options(1).find((x) => x.slot === action.slot) ?? b.options(1)[0];
-          if (action.move.tier === 'move') { startCombo(1); ai.chain = Math.random() < 0.35 + foeSkill * 0.55 ? (Math.random() < foeSkill ? 2 : 1) : 0; }
-          else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
-        } else if (action.type === 'defend') ai.wantBlock = 0.8;
-        else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } if (barks) for (const x of b.events.slice(n0)) voice(barks.react(x)); }
-        return { move: new THREE.Vector3() };
-      }
-      return { move: side.add(dirN.multiplyScalar(dist < want * 0.6 ? -0.6 : 0)).normalize().multiplyScalar(0.6) };
+      return { move: new THREE.Vector3(c.move.x, 0, c.move.z) };
     };
     const basicsFoe = () => (b.options(1)[0]?.moves ?? []).map(() => ({ family: (b.options(1)[0]?.art.family ?? 'fist') as FxReq['family'] }));
 
@@ -302,9 +316,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         // ── 적
         const { move } = think(dt);
         stepActor(1, move, dt, 4.6 * spd(1) * (0.8 + foeSkill * 0.3));
-        // 둘이 겹치지 않게
-        const sep = A[1].pos.clone().sub(A[0].pos).setY(0);
-        if (sep.length() < 0.9) { const push = sep.normalize().multiplyScalar((0.9 - sep.length() || 0.05) / 2); A[1].pos.add(push); A[0].pos.sub(push); }
+        // 둘이 겹치지 않게 (예전 식은 normalize 뒤 길이를 재서 오히려 서로 끌어당겼다)
+        separate(A[0].pos, A[1].pos, ARENA - 0.5, facing(0));
         if (b.done) { endT = now; if (lines) speak(1, b.winner === 0 ? lines.foeLose : lines.foeWin, 200); }
       }
       if (endT >= 0 && now - endT > 1.4) { endT = -2; onEnd(); }
@@ -342,7 +355,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         const df = sample(act.motion, k1).f - sample(act.motion, k0).f;
         const fwd = facing(i);
         const d = toFoe(i);
-        const room = Math.max(0, d.length() - 0.95);
+        const room = Math.max(0, d.length() - BODY - 0.05);
         a.pos.addScaledVector(fwd, Math.max(-1, Math.min(room, df * 0.75)));
         const hits = act.motion.hits;
         while (act.hitIdx < hits.length && k1 >= hits[act.hitIdx]) { resolve(i, act, act.hitIdx === hits.length - 1); act.hitIdx++; }
@@ -352,7 +365,6 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
           if (wasStep >= 0 && wasStep < 2) {
             a.comboWin = 0.45;
             if (a.queued) {
-              if (i === 1) ai.chain--;
               const d = toFoe(i); if (d.length() < 6) a.yaw = Math.atan2(d.x, d.z);
               startCombo(i);
             }
@@ -377,8 +389,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       // 중력·땅
       a.vy -= GRAV * dt; a.pos.y = Math.max(0, a.pos.y + a.vy * dt); if (a.pos.y <= 0) a.vy = 0;
       // 경기장 밖으로 못 나간다
-      const r = Math.hypot(a.pos.x, a.pos.z);
-      if (r > ARENA - 0.5) { a.pos.x *= (ARENA - 0.5) / r; a.pos.z *= (ARENA - 0.5) / r; }
+      clampArena(a.pos, ARENA - 0.5);
     }
 
     function drawActor(r: Body, i: 0 | 1) {

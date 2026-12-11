@@ -23,7 +23,7 @@ function tierRow(stage: number) {
 }
 
 const isAttack = (a: ArtData) => a.family !== 'mind' && a.family !== 'movement';
-const tierRank: Record<Tier, number> = { misc: 0, basic: 1, core: 2, coreUp: 3, secret: 4 };
+export const tierRank: Record<Tier, number> = { misc: 0, basic: 1, core: 2, coreUp: 3, secret: 4 };
 
 /** 문파에서 그 등급(없으면 가장 가까운 아래 등급) 무공을 고른다 */
 function pickArt(r: Rng, pool: ArtData[], want: Tier, filter: (a: ArtData) => boolean): ArtData | null {
@@ -36,16 +36,22 @@ function pickArt(r: Rng, pool: ArtData[], want: Tier, filter: (a: ArtData) => bo
   return any.length ? r.pick(any) : null;
 }
 
-export function npcArts(r: Rng, stage: number, sectId: string | null, role: Person['role']): { arts: KnownArt[]; loadout: Loadout } {
+/** 무공 생성 옵션 (의뢰 상대용): 최소 등급, 문파 대신 쓸 무공 풀, 바라는 계열 */
+export interface ArtOpts { minTier?: Tier; pool?: ArtData[]; family?: ArtData['family'] }
+
+export function npcArts(r: Rng, stage: number, sectId: string | null, role: Person['role'], o: ArtOpts = {}): { arts: KnownArt[]; loadout: Loadout } {
   const row = tierRow(stage);
   let tier: Tier = r.weighted(row[1]);
   let [mMin, mMax] = row[2];
   if (role === 'leader') { tier = r.chance(0.4) ? 'secret' : 'coreUp'; mMin = Math.max(mMin, 90); }
   if (role === 'ascended') { tier = r.chance(0.7) ? 'secret' : 'coreUp'; mMin = mMax = 100; }
-  const pool = sectId ? [...artsOfSect(sectId), ...MISC_ARTS] : MISC_ARTS;
-  const atk = pickArt(r, pool, tier, isAttack) ?? MISC_ARTS[0];
+  if (o.minTier && tierRank[tier] < tierRank[o.minTier]) { tier = o.minTier; mMin = Math.max(mMin, 70); }
+  const pool = o.pool ?? (sectId ? [...artsOfSect(sectId), ...MISC_ARTS] : MISC_ARTS);
+  // 바라는 계열에 그 등급 무공이 없으면 계열을 포기하고 등급을 맞춘다
+  const byFamily = o.family ? pickArt(r, pool, tier, (a) => isAttack(a) && a.family === o.family) : null;
+  const atk = (byFamily && tierRank[tierOf(byFamily)] >= tierRank[tier] - 1 ? byFamily : pickArt(r, pool, tier, isAttack)) ?? MISC_ARTS[0];
   const mind = pickArt(r, pool, tier, (a) => a.family === 'mind') ?? MISC_ARTS.find((a) => a.family === 'mind')!;
-  const move = sectId && r.chance(0.5) ? pickArt(r, pool, tier, (a) => a.family === 'movement') : null;
+  const move = (sectId || o.pool) && r.chance(0.5) ? pickArt(r, pool, tier, (a) => a.family === 'movement') : null;
   const atk2 = r.chance(0.5) ? pickArt(r, pool, 'basic', (a) => isAttack(a) && a.id !== atk.id) : null;
   const m = () => Math.min(100, r.int(mMin, mMax));
   const arts: KnownArt[] = [{ artId: atk.id, mastery: m() }, { artId: mind.id, mastery: m() }];
@@ -85,16 +91,20 @@ export function npcWeapons(r: Rng, f: Fighter, role: Person['role']): { weapon: 
 
 export const zeroSpecial = (): Special => ({ sense: 0, intuition: 0, aura: 0, alert: 0, bone: 0 });
 
-/** 그 단계에 막 오른 수련자의 능력치 비율: 삼류 초입은 갓 입문한 수준(상한의 약 12%), 10단계부터 상한의 약 80% */
-export const typicalFill = (stage: number) => Math.min(0.8, 0.04 + 0.076 * stage);
+/**
+ * 그 단계 NPC의 평균 능력치 비율(상한 대비). 삼류 초입은 갓 입문한 수준(약 12%), 8단계(일류 완숙)부터 약 85%.
+ * 예전 곡선은 10단계에야 ~75%여서, 한 단계 안에서 상한의 95%까지 수련하는 플레이어보다 같은 경지 적이
+ * 20~35% 약했다 (balance.test.ts 참고). 의뢰 상대는 여기에 더해 game.ts makeEnemy가 플레이어 수련도에 맞춘다.
+ */
+export const typicalFill = (stage: number) => Math.min(0.86, 0.015 + 0.105 * stage);
 
-/** 경지에 맞는 NPC 능력치 */
+/** 경지에 맞는 NPC 능력치. 같은 경지 안에서도 수련 정도가 ±12%쯤 갈린다 */
 export function npcStats(r: Rng, stage: number, focus: 'outer' | 'inner' = r.chance(0.5) ? 'outer' : 'inner'): Stats {
-  const cap = statCap(stage) * (typicalFill(stage) / 0.75);
+  const cap = statCap(stage) * typicalFill(stage);
   const v = (lo: number, hi: number) => Math.round(Math.min(statCap(stage), cap * r.range(lo, hi)));
   return focus === 'outer'
-    ? { con: v(0.65, 0.85), str: v(0.65, 0.85), agi: v(0.6, 0.8), int: v(0.45, 0.7), qi: v(0.55, 0.75), luck: r.int(5, 20) }
-    : { con: v(0.6, 0.75), str: v(0.55, 0.75), agi: v(0.6, 0.8), int: v(0.6, 0.8), qi: v(0.7, 0.9), luck: r.int(5, 20) };
+    ? { con: v(0.92, 1.1), str: v(0.92, 1.1), agi: v(0.88, 1.06), int: v(0.7, 0.95), qi: v(0.82, 1.0), luck: r.int(5, 20) }
+    : { con: v(0.86, 1.02), str: v(0.82, 1.0), agi: v(0.88, 1.06), int: v(0.88, 1.06), qi: v(0.95, 1.1), luck: r.int(5, 20) };
 }
 
 export function npcSpecial(r: Rng, stage: number, age: number): Special {
@@ -105,9 +115,9 @@ export function npcSpecial(r: Rng, stage: number, age: number): Special {
 }
 
 export function makePerson(
-  r: Rng, id: string, opts: { stage: number; sectId: string | null; role: Person['role']; age: number; month: number; name?: string; alignment?: number },
+  r: Rng, id: string, opts: { stage: number; sectId: string | null; role: Person['role']; age: number; month: number; name?: string; alignment?: number; arts?: ArtOpts },
 ): Person {
-  const { arts, loadout } = npcArts(r, opts.stage, opts.sectId, opts.role);
+  const { arts, loadout } = npcArts(r, opts.stage, opts.sectId, opts.role, opts.arts);
   const talent: Talent = r.weighted([[1, 60], [1.2, 28], [1.5, 10], [2, 2]] as const);
   const p: Person = {
     id, name: opts.name ?? randomName(r), stage: opts.stage, stats: npcStats(r, opts.stage), special: npcSpecial(r, opts.stage, opts.age),
