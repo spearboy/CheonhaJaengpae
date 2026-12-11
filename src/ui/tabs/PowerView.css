@@ -1,0 +1,36 @@
+/* 강호 세력도 */
+.pw-blocs { display: flex; flex-direction: column; gap: 8px; }
+.pw-stack { display: flex; height: 18px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); box-shadow: inset 0 1px 1px rgba(40, 28, 10, 0.12); }
+.pw-stack > i { display: block; height: 100%; transition: width 0.4s; }
+.pw-stack > i + i { border-left: 1px solid var(--paper); }
+.pw-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; }
+.pw-key { display: inline-flex; align-items: center; gap: 5px; }
+.pw-key > i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+
+.pw-mine { display: flex; gap: 12px; align-items: center; }
+
+.pw-rank { list-style: none; margin: 0; padding: 0; }
+.pw-row { display: flex; gap: 10px; align-items: center; }
+.pw-row.mine { border-color: var(--jade); box-shadow: 0 0 0 1px var(--jade) inset; }
+.pw-row.fallen { opacity: 0.55; }
+.pw-no { flex: none; width: 24px; text-align: center; font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pw-no.top { color: var(--gold); }
+.pw-tier { font-size: 0.72rem; padding: 0 6px; border-radius: 3px; border: 1px solid var(--line); color: var(--ink-2); }
+.pw-tier.hegemon { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); font-weight: 700; }
+.pw-tier.great { border-color: var(--ink-3); color: var(--ink); }
+.pw-tier.fallen { border-color: var(--seal); color: var(--seal); }
+.pw-meter { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.pw-meter > div { flex: 1; }
+.pw-meter > span { flex: none; width: 40px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pw-att { flex: none; align-self: flex-start; }
+
+/* 지역 상세의 세력 목록 */
+.pw-region { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.pw-region-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; font-size: 0.85rem; }
+.pw-region-row .bar { height: 5px; margin-top: 2px; }
+.pw-treat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
+
+/* 지도 세력도 */
+.worldmap .pw-halo { pointer-events: none; }
+.worldmap .pw-label { font-size: 2.5px; paint-order: stroke; stroke: var(--paper); stroke-width: 0.6px; fill: var(--ink-2); text-anchor: middle; pointer-events: none; }
+.map-toggle { display: inline-flex; align-items: center; gap: 4px; }

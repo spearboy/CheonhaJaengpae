@@ -3,11 +3,13 @@ import { GRADE_NAMES, WEAPON_TYPES } from '../../data/weapons';
 import { REGION, REGIONS } from '../../data/world';
 import { EVENT } from '../../core/events';
 import {
-  ITEMS, buyItem, buyWeapon, healAtDoctor, isInjured, joinCheck, joinSect, learnArt, learnInfo, rejoinStatus, route, shopStock, travel, weaponPrice,
+  ITEMS, buyItem, buyWeapon, doctorCost, healAtDoctor, isInjured, itemCost, joinCheck, joinSect, learnArt, learnInfo, rejoinStatus, route, shopStock, travel, weaponCost,
 } from '../../core/game';
+import { ATTITUDE_NAME, TIER_NAME, powerTable, regionPowers, regionTreatment, stanceOf, talkKindOf, type RegionTreatment } from '../../core/power';
+import { AttitudeChip, BLOC_COLOR, PowerView } from './PowerView';
 import { ALIGN_NAMES, MISC_ARTS, SECT, SECTS, curMonthOf, fmtMoney, gradeLabel } from '../uiRules';
 import { asset } from '../assets';
-import { reaction, repOf, seedOf } from '../../core/dialogue';
+import { reaction, repOf, sectTalk, seedOf } from '../../core/dialogue';
 import { Emblem, Hint } from '../common';
 import { Chip, FAMILY_ICON, Icon } from '../Icon';
 import './WorldTab.css';
@@ -15,7 +17,7 @@ import { act, fastForward, showResult, skipBusy, toast, tryAct, useGame } from '
 import { LEISURE, leisure, leisurePenalty, type LeisureId } from '../../core/leisure';
 import type { TabId } from '../Game';
 
-type Sub = 'map' | 'here' | 'shop' | 'sects';
+type Sub = 'map' | 'power' | 'here' | 'shop' | 'sects';
 
 export function WorldTab({ go }: { go: (t: TabId) => void }) {
   const g = useGame()!;
@@ -42,11 +44,12 @@ export function WorldTab({ go }: { go: (t: TabId) => void }) {
   return (
     <>
       <div className="subtabs">
-        {([['map', '지도', 'map'], ['here', '이 지역', 'pin'], ['shop', '저잣거리', 'shop'], ['sects', '문파', 'sect']] as [Sub, string, string][]).map(([id, n, ic]) => (
+        {([['map', '지도', 'map'], ['power', '세력', 'crown'], ['here', '이 지역', 'pin'], ['shop', '저잣거리', 'shop'], ['sects', '문파', 'sect']] as [Sub, string, string][]).map(([id, n, ic]) => (
           <button key={id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
         ))}
       </div>
       {sub === 'map' && <MapView aside={events} />}
+      {sub === 'power' && <PowerView />}
       {sub === 'here' && <Here go={go} />}
       {sub === 'shop' && <Shop />}
       {sub === 'sects' && <SectList />}
@@ -60,6 +63,8 @@ function MapView({ aside }: { aside?: ReactNode }) {
   const g = useGame()!;
   const p = g.player;
   const [sel, setSel] = useState<string | null>(null);
+  const [overlay, setOverlay] = useState(true);
+  const table = powerTable(g.world, p);
   // 아무 곳도 고르지 않았을 때 넓은 화면의 상세 열에는 현재 위치를 보여 준다 (좁은 화면에서는 숨김)
   const shown = sel ?? p.regionId;
   const r = sel ? route(p, p.regionId, sel, curMonthOf(g)) : null;
@@ -84,11 +89,15 @@ function MapView({ aside }: { aside?: ReactNode }) {
           }))}
           {REGIONS.map((x) => {
             const here = x.id === p.regionId;
+            const lead = overlay ? regionPowers(g.world, p, x.id, table)[0] : undefined;
+            const leadSect = lead ? SECT[lead.sectId] : null;
             return (
-              <g key={x.id} className="region-dot" onClick={() => setSel(x.id)} role="button" aria-label={x.name}>
+              <g key={x.id} className="region-dot" onClick={() => setSel(x.id)} role="button" aria-label={leadSect ? `${x.name}, ${leadSect.name}의 땅` : x.name}>
+                {leadSect && <circle className="pw-halo" cx={x.x} cy={x.y} r={3 + Math.min(4, lead!.share * 90)} fill={BLOC_COLOR[leadSect.align]} opacity={0.32} />}
                 <circle cx={x.x} cy={x.y} r={here ? 2.6 : 1.8} fill={here ? 'var(--seal)' : sel === x.id ? 'var(--gold)' : x.outland ? 'var(--paper-3)' : 'var(--paper)'} stroke="var(--ink)" strokeWidth="0.4" />
                 {eventRegions.has(x.id) && <circle cx={x.x} cy={x.y} r={3.6} fill="none" stroke="var(--seal)" strokeWidth="0.4" strokeDasharray="0.8 0.6" />}
                 <text x={x.x} y={x.y - 3}>{x.name}</text>
+                {leadSect && <text className="pw-label" x={x.x} y={x.y + 4.6}>{leadSect.name.replace(/\(.*\)/, '')}</text>}
               </g>
             );
           })}
@@ -109,6 +118,7 @@ function MapView({ aside }: { aside?: ReactNode }) {
               {g.world.wanderingRegion === shown && <Chip icon="eye" tone="good">소요파 소문</Chip>}
             </div>
             <p className="small map-feature">{REGION[shown].feature}</p>
+            <RegionPowers regionId={shown} table={table} />
             {r && r.path.length > 2 && <div className="wt-path small">{r.path.map((id, i) => <span key={id}>{i > 0 && <Icon name="arrow" size={12} />}{REGION[id].name}</span>)}</div>}
             {sel && sel !== p.regionId && r && (
               <button className="btn seal block" style={{ marginTop: 6 }} disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
@@ -119,7 +129,45 @@ function MapView({ aside }: { aside?: ReactNode }) {
         </div>
         {aside}
       </aside>
-      <div className="wt-head muted small map-hint">지명을 눌러 이동<Hint label="이동 규칙">선 위 숫자는 말 기준 일수. 경공이 있으면 빨라지고, 장강·대운하·바닷길은 배로 간다. 겨울에는 새외 길이 느려진다.</Hint></div>
+      <div className="wt-head muted small map-hint">지명을 눌러 이동<Hint label="이동 규칙">선 위 숫자는 말 기준 일수. 경공이 있으면 빨라지고, 장강·대운하·바닷길은 배로 간다. 겨울에는 새외 길이 느려진다. 세력도를 켜면 지명 아래에 그 땅을 쥔 문파가, 둘레에 진영 색(정파 청·사파 흑·마교 적·관부 황·새외 주황·중립 갈)이 보인다. 원이 클수록 그 문파의 천하 영향력이 크다.</Hint>
+        <button className={`btn sm ${overlay ? '' : 'ghost'} map-toggle`} aria-pressed={overlay} onClick={() => setOverlay(!overlay)}><Icon name="crown" size={14} /> 세력도 {overlay ? '끄기' : '켜기'}</button>
+      </div>
+    </div>
+  );
+}
+
+/** 지역 상세: 이 땅의 문파 세력과 그대가 받을 대우 */
+function RegionPowers({ regionId, table }: { regionId: string; table: ReturnType<typeof powerTable> }) {
+  const g = useGame()!;
+  const rows = regionPowers(g.world, g.player, regionId, table);
+  if (!rows.length) return null;
+  const top = rows[0].power;
+  const t = regionTreatment(g.world, g.player, regionId, table);
+  return (
+    <div className="pw-region">
+      {rows.map((x, i) => (
+        <div key={x.sectId} className="pw-region-row">
+          <Emblem sectId={x.sectId} size={22} />
+          <div>
+            <span>{SECT[x.sectId].name}</span> <span className="muted small">{i === 0 ? '패자 · ' : ''}천하 {x.rank}위</span>
+            <div className="bar"><i style={{ width: `${(x.power / top) * 100}%`, background: BLOC_COLOR[SECT[x.sectId].align] }} /></div>
+          </div>
+          {g.player.membership?.sectId === x.sectId ? <Chip icon="check" tone="good">내 문파</Chip> : <AttitudeChip stance={stanceOf(g.world, g.player, x.sectId, table)} />}
+        </div>
+      ))}
+      <TreatLine t={t} />
+    </div>
+  );
+}
+
+function TreatLine({ t }: { t: RegionTreatment }) {
+  const d = Math.round((t.priceMult - 1) * 100);
+  return (
+    <div className="pw-treat small">
+      <span className="muted">이 땅의 대우</span>
+      <AttitudeChip stance={t.stance} />
+      <Chip icon="coin" tone={d < 0 ? 'good' : d > 0 ? 'warn' : undefined}>값 {d === 0 ? '제값' : `${d > 0 ? '+' : ''}${d}%`}</Chip>
+      {t.home && <Chip icon="sect" tone="good">본거지</Chip>}
     </div>
   );
 }
@@ -135,14 +183,19 @@ function Here({ go }: { go: (t: TabId) => void }) {
       <div className="section">
         <h3><Icon name="pin" /> {reg.name}<Hint label="지역 설명">{reg.feature}</Hint></h3>
       </div>
+      <TreatmentCard />
       <div className="section">
         <h3>길에서 들리는 말</h3>
         {(() => {
           const rep = repOf(p, g.world.top10.includes('player'), curMonthOf(g));
           const seed = seedOf(p.regionId) + curMonthOf(g);
+          const t = regionTreatment(g.world, p, p.regionId);
+          const lead = t.leaderId ? SECT[t.leaderId] : null;
+          const lines: [string, string, string][] = [['people', '양민', reaction(p, rep, 'civilian', seed, p.regionId)], ['shield', '정파', reaction(p, rep, 'orthodox', seed >> 2)], ['skull', '사파', reaction(p, rep, 'evil', seed >> 4)]];
+          if (lead) lines.unshift(['sect', `${lead.name} 문도`, sectTalk(talkKindOf(g.world, p, lead.id), lead.name, p.membership ? SECT[p.membership.sectId].name : null, seed >> 1)]);
           return (
             <div className="card small">
-              {([['people', '양민', reaction(p, rep, 'civilian', seed, p.regionId)], ['shield', '정파', reaction(p, rep, 'orthodox', seed >> 2)], ['skull', '사파', reaction(p, rep, 'evil', seed >> 4)]] as const).map(([ic, who, line]) => (
+              {lines.map(([ic, who, line]) => (
                 <div key={who} className="wt-say"><Chip icon={ic}>{who}</Chip><span>“{line}”</span></div>
               ))}
             </div>
@@ -198,6 +251,34 @@ function Here({ go }: { go: (t: TabId) => void }) {
   );
 }
 
+/** 이 지역에서 그대가 받는 대우: 그 땅을 쥔 문파의 태도를 따른다 */
+function TreatmentCard() {
+  const g = useGame()!;
+  const p = g.player;
+  const t = regionTreatment(g.world, p, p.regionId);
+  if (!t.leaderId) return null;
+  const L = SECT[t.leaderId];
+  const att = t.stance.attitude;
+  const effect = att === 'hostile' ? '장사치는 값을 크게 올려 부르고, 호위·정보·중재처럼 믿고 맡기는 의뢰는 들어오지 않는다. 문도들이 시비를 걸어 오기 쉽다.'
+    : att === 'cold' ? '값을 올려 부르고, 믿고 맡기는 의뢰가 줄어든다. 가끔 문도들이 시비를 건다.'
+    : att === 'welcome' ? `값을 깎아 주고 의뢰 보수가 오른다. ${L.name}이(가) 직접 부탁을 맡기고, 길에서 환대를 받기도 한다.`
+    : att === 'friendly' ? `값을 조금 깎아 준다. ${L.name}이(가) 가끔 부탁을 맡긴다.` : '제값을 받는다.';
+  return (
+    <div className="section">
+      <h3><Icon name="crown" /> 이 땅의 주인<Hint label="대우 설명">지역마다 세력이 가장 큰 문파가 그 땅을 쥔다. 장사치와 의뢰인은 그 문파가 그대(와 그대의 문파)를 보는 눈을 따른다. 세력도는 '세력' 탭에서 볼 수 있다.</Hint></h3>
+      <div className="card wt-item" style={{ alignItems: 'flex-start' }}>
+        <Emblem sectId={L.id} size={40} />
+        <div className="wt-main">
+          <div className="wt-head"><b>{L.name}</b>{t.home && <Chip icon="sect" tone="good">내 문파의 본거지</Chip>}</div>
+          <TreatLine t={t} />
+          <p className="small" style={{ margin: '6px 0 0' }}>{effect}</p>
+          <div className="muted small" style={{ marginTop: 4 }}>{ATTITUDE_NAME[att]}인 까닭: {t.stance.reasons.join(' · ') || '특별한 사연 없음'}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SectCard({ sectId, go }: { sectId: string; go?: (t: TabId) => void }) {
   const g = useGame()!;
   const s = SECT[sectId];
@@ -217,6 +298,7 @@ export function SectCard({ sectId, go }: { sectId: string; go?: (t: TabId) => vo
             <Chip icon="crown">{st.leaderId === 'player' ? '그대' : leader ? leader.name : '공석'}</Chip>
             {s.title && <Chip icon="fame" tone="gold">{s.title}</Chip>}
             {st.destroyed && <Chip icon="lock" tone="warn">봉문</Chip>}
+            {!member && !st.destroyed && <AttitudeChip stance={stanceOf(g.world, g.player, sectId)} />}
           </div>
         </div>
       </div>
@@ -236,17 +318,21 @@ function Shop() {
   const g = useGame()!;
   const p = g.player;
   const stock = shopStock(g, p.regionId);
+  const treat = regionTreatment(g.world, p, p.regionId);
   const [kind, setKind] = useState<string>('all');
   const myFamilies = new Set(p.arts.map((k) => k.artId));
   void myFamilies;
   return (
     <>
       <div className="section">
+        <TreatLine t={treat} />
+      </div>
+      <div className="section">
         <h3>의원</h3>
         <div className="card wt-item">
           <span className="icon-badge"><Icon name="heal" /></span>
           <div className="wt-main">{isInjured(g) ? <Chip icon="injury" tone="warn">부상 {(p.injuryUntil ?? 0) - curMonthOf(g)}개월</Chip> : <Chip icon="check" tone="good">멀쩡함</Chip>}</div>
-          <button className="btn sm" disabled={!isInjured(g)} onClick={() => tryAct(healAtDoctor, '치료를 받았다')}>치료 <Icon name="coin" size={14} /> 월 15냥</button>
+          <button className="btn sm" disabled={!isInjured(g)} onClick={() => tryAct(healAtDoctor, '치료를 받았다')}>치료 <Icon name="coin" size={14} /> 월 {doctorCost(g)}냥</button>
         </div>
       </div>
       <div className="section">
@@ -255,7 +341,7 @@ function Shop() {
           <div key={id} className="card wt-item">
             <span className="icon-badge"><Icon name="bag" /></span>
             <div className="wt-main"><div className="wt-head"><b>{it.name}</b><Hint label="효과">{it.desc}</Hint></div></div>
-            <button className="btn sm" disabled={p.silver < it.price} onClick={() => tryAct((s) => buyItem(s, id), `${it.name}을(를) 샀다`)}><Icon name="coin" size={14} /> {fmtMoney(it.price)}</button>
+            <button className="btn sm" disabled={p.silver < itemCost(g, id)} onClick={() => tryAct((s) => buyItem(s, id), `${it.name}을(를) 샀다`)}><Icon name="coin" size={14} /> {fmtMoney(itemCost(g, id))}</button>
           </div>
         ))}
       </div>
@@ -270,7 +356,7 @@ function Shop() {
         </div>
         {stock.filter((w) => kind === 'all' || w.kind === kind).map((w, i) => {
           const t = WEAPON_TYPES[w.kind];
-          const price = weaponPrice(w);
+          const price = weaponCost(g, w);
           return (
             <div key={i} className="card wt-item">
               <span className="icon-badge"><Icon name={FAMILY_ICON[t.fits[0]] ?? 'shield'} /></span>
@@ -292,6 +378,7 @@ function Shop() {
 
 function SectList() {
   const g = useGame()!;
+  const table = powerTable(g.world, g.player);
   const [f, setF] = useState<string>('all');
   const groups = ['all', 'orthodox', 'unorthodox', 'demonic', 'neutral', 'outland', 'imperial'];
   return (
@@ -308,7 +395,9 @@ function SectList() {
               <div className="wt-head"><b>{s.name}</b><Hint label="문파 소개">{s.desc}</Hint></div>
               <div className="wt-chips">
                 <Chip icon="pin">{st.regionId ? REGION[st.regionId].name : '위치 불명'}</Chip>
+                {(() => { const row = table.find((x) => x.sectId === s.id); return row && !st.destroyed ? <Chip icon="trophy">천하 {row.rank}위 · {TIER_NAME[row.tier]}</Chip> : null; })()}
                 {st.destroyed && <Chip icon="lock" tone="warn">봉문</Chip>}
+                {!st.destroyed && g.player.membership?.sectId !== s.id && <AttitudeChip stance={stanceOf(g.world, g.player, s.id, table)} />}
               </div>
             </div>
           </div>

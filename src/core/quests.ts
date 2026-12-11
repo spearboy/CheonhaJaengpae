@@ -1,6 +1,7 @@
 // 기획서 '퀘스트 생성' 탭
 import { REGION } from '../data/world';
 import { codeOf } from './discipline';
+import { regionTreatment, sectAffinity } from './power';
 import type { Rng } from './rng';
 import { DAYS_PER_MONTH, SECT, SECTS, realmIndex } from './rules';
 import type { Family, Player, Quest, QuestChoice, QuestType, Tag, World } from './types';
@@ -158,6 +159,10 @@ export function makeQuest(w: World, r: Rng, p: Player, regionId: string, type: Q
 /** 그 지역 의뢰판: 3~6개, 매달 갱신 */
 export function makeBoard(w: World, r: Rng, p: Player, regionId: string): Quest[] {
   const region = REGION[regionId];
+  // 그 땅을 쥔 문파가 그대를 어떻게 보느냐 (power.ts): 적대하면 믿고 맡기는 의뢰(호위·정보·중재)가 끊기고 판이 얇아진다
+  const treat = regionTreatment(w, p, regionId);
+  const att = treat.stance.attitude;
+  const TRUST: QuestType[] = ['escort', 'intel', 'mediate'];
   const code = p.membership ? codeOf(SECT[p.membership.sectId]) : null;
   const types: [QuestType, number][] = (['subdue', 'escort', 'relief', 'intel', 'bounty', 'duel', 'explore', 'mediate'] as QuestType[]).map((t) => {
     let wgt = 10;
@@ -167,17 +172,42 @@ export function makeBoard(w: World, r: Rng, p: Player, regionId: string): Quest[
     if (t === 'escort' && /상업|교통|항구|운하/.test(region.feature)) wgt *= 2;
     if (t === 'subdue' && /산채|험한|변방/.test(region.feature)) wgt *= 2;
     if (t === 'intel' && BIG_CITY.has(regionId)) wgt *= 1.5;
+    if (TRUST.includes(t)) wgt *= att === 'hostile' ? 0 : att === 'cold' ? 0.4 : att === 'welcome' ? 1.5 : 1;
     return [t, wgt];
   });
   if (p.alignment <= -30 || r.chance(0.1)) types.push(['contract', p.alignment <= -30 ? 15 : 5]);
   if (p.membership && SECT[p.membership.sectId].align === 'demonic') types.push(['cult', 15]);
   // 천재지변 등 진행 중인 이벤트가 있으면 구휼·퇴치 증가
   if (w.events.some((e) => e.id === 'disaster' && e.regionId === regionId)) types.push(['relief', 30], ['subdue', 15]);
-  const n = r.int(3, 6);
+  const n = Math.max(2, r.int(3, 6) + (att === 'hostile' ? -2 : att === 'cold' ? -1 : att === 'welcome' ? 1 : 0));
   const out: Quest[] = [];
   for (let i = 0; i < n; i++) out.push(makeQuest(w, r, p, regionId, r.weighted(types)));
+  // 우호적인 패자 문파는 남에게 맡기지 않는 부탁(숙적과의 비무)을 직접 청한다
+  const L = treat.leaderId ? SECT[treat.leaderId] : null;
+  if (L && L.id !== p.membership?.sectId && (att === 'welcome' || (att === 'friendly' && r.chance(0.5)))) {
+    const foes = SECTS.filter((x) => x.id !== L.id && x.id !== p.membership?.sectId && !w.sects[x.id].destroyed && !REGION_HIDDEN.has(x.name) && sectAffinity(w, L.id, x.id) <= -20);
+    if (foes.length) {
+      const E = r.pick(foes);
+      const q = makeQuest(w, r, p, regionId, 'duel');
+      q.enemySectId = E.id;
+      q.enemyKind = E.align === 'orthodox' ? 'orthodox' : 'evil';
+      q.enemyStage += 1;
+      q.title = `${L.name}의 부탁: ${E.name}`;
+      q.target = `${E.name}의 고수`;
+      q.client = `${L.name} 장로`;
+      q.text = `${L.name}에서 사람을 보내 은밀히 청했다. "${E.name}의 고수가 우리 땅을 넘보고 있소. 문파의 이름으로 나서기엔 일이 커지니, 귀하가 꺾어 주시오." 보수는 넉넉하다.`;
+      q.silver = Math.round(q.silver * 1.4);
+      q.fame = Math.round(q.fame * 1.3);
+      q.choices = choicesFor('duel', q.enemyKind);
+      q.patronId = L.id;
+      out.push(q);
+    }
+  }
+  // 보수: 환대받는 땅에선 의뢰인이 웃돈을 얹고, 적대하는 땅에선 깎는다
+  for (const q of out) q.silver = Math.round(q.silver * treat.rewardMult);
   return out;
 }
+const REGION_HIDDEN = new Set(['천외천', '무명곡', '소요파']);
 
 /** 문파 임무: 순찰, 후배 지도, 타 문파 사절, 토벌, 문파 보물 호위 */
 export function makeMission(w: World, r: Rng, p: Player): Quest {

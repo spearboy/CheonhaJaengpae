@@ -4,6 +4,7 @@ import { curMonth, notify } from '../state';
 import { type GameState, type Player, type Weapon } from '../types';
 import { ITEMS } from './player';
 import { isInjured } from './common';
+import { priced, shopMult } from '../power';
 
 // ───────── 장비 ─────────
 export function equip(s: GameState, uid: string | null, slot: 'weapon' | 'shield'): string | null {
@@ -25,6 +26,12 @@ export function equip(s: GameState, uid: string | null, slot: 'weapon' | 'shield
 export const weaponName = (w: Weapon) => w.legendId ? LEGEND[w.legendId].name : `${GRADE_NAMES[w.grade]} ${WEAPON_TYPES[w.kind].name}`;
 export const weaponPrice = (w: { grade: WeaponGrade; kind: WeaponKind }) => Math.round(GRADE_PRICE[w.grade] * (WEAPON_TYPES[w.kind].twoHanded ? 1.2 : 1));
 
+/** 지금 있는 지역에서 치르는 값: 그 땅을 쥔 문파가 그대(와 그대의 문파)를 어떻게 보느냐에 따라 오르내린다 (power.ts) */
+export const weaponCost = (s: GameState, w: { grade: WeaponGrade; kind: WeaponKind }) => priced(weaponPrice(w), shopMult(s));
+export const itemCost = (s: GameState, id: string) => priced(ITEMS[id].price, shopMult(s));
+export const DOCTOR_MONTHLY = 15;
+export const doctorCost = (s: GameState) => priced(DOCTOR_MONTHLY, shopMult(s));
+
 export function shopStock(s: GameState, regionId: string): { kind: WeaponKind; grade: WeaponGrade }[] {
   const big = ['henan', 'hebei', 'jiangnan', 'hubei', 'shaanxi', 'sichuan'].includes(regionId);
   const kinds = Object.keys(WEAPON_TYPES) as WeaponKind[];
@@ -40,7 +47,7 @@ export function shopStock(s: GameState, regionId: string): { kind: WeaponKind; g
 }
 
 export function buyWeapon(s: GameState, kind: WeaponKind, grade: WeaponGrade): string | null {
-  const price = weaponPrice({ kind, grade });
+  const price = weaponCost(s, { kind, grade });
   if (s.player.silver < price) return '은자가 모자라다';
   s.player.silver -= price;
   s.player.inventory.push({ uid: `w${s.world.nextId++}`, kind, grade });
@@ -61,8 +68,9 @@ export function sellWeapon(s: GameState, uid: string): string | null {
 export function buyItem(s: GameState, id: string): string | null {
   const it = ITEMS[id];
   if (!it.price) return '팔지 않는 물건이다';
-  if (s.player.silver < it.price) return '은자가 모자라다';
-  s.player.silver -= it.price;
+  const price = itemCost(s, id);
+  if (s.player.silver < price) return '은자가 모자라다';
+  s.player.silver -= price;
   addItem(s.player, id);
   return null;
 }
@@ -95,7 +103,7 @@ export function healAtDoctor(s: GameState): string | null {
   if (!isInjured(s)) return '다친 데가 없다';
   const m = curMonth(s);
   const months = p.injuryUntil! - m;
-  const cost = months * 15;
+  const cost = months * doctorCost(s);
   if (p.silver < cost) return `의원비 은자 ${cost}냥이 필요하다`;
   p.silver -= cost;
   p.injuryUntil = m + Math.floor(months / 3);
