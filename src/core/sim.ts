@@ -46,7 +46,7 @@ export function skipUntil(s: GameState, done: (s: GameState) => boolean, maxDays
   while (n < maxDays && !done(s) && s.player.alive && !s.player.retired) {
     stepDay(s);
     n++;
-    if (s.settings.paused || s.notices.some((x) => x.pause) || s.player.succession || s.player.encounter) break;
+    if (s.settings.paused || s.notices.some((x) => x.pause) || s.player.succession || s.player.encounter || s.player.aftermath) break;
   }
   return n;
 }
@@ -85,7 +85,7 @@ function dayTravel(s: GameState) {
     return;
   }
   // 그 밖에는 길 위의 조우: 산적·맹수·쓰러진 무인·상단 습격·떠도는 고수·검문·날씨 등 (src/core/encounters.ts)
-  if (p.encounter) return;
+  if (p.encounter || p.aftermath) return;
   rollEncounter(s, cur);
 }
 

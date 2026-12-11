@@ -585,3 +585,7 @@ body:has(.overlay.full) .toasts, body:has(.action) .toasts { z-index: 40; }
 .art-cats .cnt { font-size: 0.72rem; opacity: 0.65; }
 .art-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .art-filters select, .art-filters input { flex: 1 1 140px; }
+
+/* 승리 뒤 처분 창: 모진 선택지는 붉은 띠만 둘러 무겁지 않게 */
+.aftermath-choices .btn.harsh { border-left: 4px solid var(--seal); color: var(--ink); }
+.aftermath-choices .btn.harsh:hover { background: color-mix(in srgb, var(--seal) 10%, transparent); }

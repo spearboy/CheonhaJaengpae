@@ -9,7 +9,7 @@ import { act, openBattle, showResult, toast, ui } from './store';
 export function EncounterModal({ g }: { g: GameState }) {
   const v = encounterView(g);
   if (!v) return null;
-  const resume = () => act((s) => { if (!s.notices.some((n) => n.pause) && !s.player.succession && !s.player.encounter && !ui.userPaused) s.settings.paused = false; });
+  const resume = () => act((s) => { if (!s.notices.some((n) => n.pause) && !s.player.succession && !s.player.encounter && !s.player.aftermath && !ui.userPaused) s.settings.paused = false; });
   const finish = (out: ReturnType<typeof resolveEncounter>) => {
     if (typeof out === 'string') toast(out, 'warn');
     else showResult(out.title, [out.text], out.won === undefined ? 'event' : out.won ? 'good' : 'bad');

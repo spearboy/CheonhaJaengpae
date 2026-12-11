@@ -8,6 +8,7 @@ import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
 import { BattleView } from './BattleView';
 import { EncounterModal } from './EncounterModal';
+import { AftermathModal } from './AftermathModal';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
@@ -79,9 +80,10 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
           <button className="btn block" style={{ marginTop: 10 }} onClick={closeResult}>확인</button>
         </Modal>
       )}
-      {!ui.battle && !ui.modal && g.player.succession && <SuccessionModal g={g} />}
-      {!ui.battle && !ui.modal && !g.player.succession && !notice && g.player.encounter && <EncounterModal g={g} />}
-      {!ui.battle && !ui.modal && !g.player.succession && notice && (
+      {!ui.battle && !ui.modal && g.player.aftermath && <AftermathModal g={g} />}
+      {!ui.battle && !ui.modal && !g.player.aftermath && g.player.succession && <SuccessionModal g={g} />}
+      {!ui.battle && !ui.modal && !g.player.aftermath && !g.player.succession && !notice && g.player.encounter && <EncounterModal g={g} />}
+      {!ui.battle && !ui.modal && !g.player.aftermath && !g.player.succession && notice && (
         <Modal kind={notice.kind === 'event' ? 'event' : notice.kind} onClose={() => dismiss(notice.id)}>
           <h2>{notice.title}</h2>
           <p>{notice.body}</p>
@@ -153,7 +155,7 @@ function SuccessionModal({ g }: { g: GameState }) {
     if (typeof out === 'string') showResult(`${sect.name} ${lt} 계승`, [out], 'event');
     resume();
   };
-  const resume = () => act((s) => { if (!s.notices.some((n) => n.pause) && !ui.userPaused) s.settings.paused = false; });
+  const resume = () => act((s) => { if (!s.notices.some((n) => n.pause) && !s.player.aftermath && !ui.userPaused) s.settings.paused = false; });
   return (
     <Modal kind="event">
       <div className="row" style={{ gap: 10, alignItems: 'center' }}><Emblem sectId={o.sectId} size={40} /><h2 style={{ margin: 0 }}>{sect.name} {lt} 계승</h2></div>
@@ -172,7 +174,7 @@ function SuccessionModal({ g }: { g: GameState }) {
 function dismiss(id: number) {
   act((s) => {
     s.notices = s.notices.filter((n) => n.id !== id);
-    if (!s.notices.some((n) => n.pause) && !s.player.succession && !s.player.encounter && !ui.userPaused) s.settings.paused = false;
+    if (!s.notices.some((n) => n.pause) && !s.player.succession && !s.player.encounter && !s.player.aftermath && !ui.userPaused) s.settings.paused = false;
   });
 }
 
@@ -187,7 +189,7 @@ function useClock(g: GameState, menuOpen: boolean) {
       last.current = now;
       const s = g;
       s.playMs += dt * 1000;
-      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.player.encounter || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
+      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.player.encounter || s.player.aftermath || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
       if (halted) { acc.current = 0; return; }
       acc.current += (dt * s.settings.speed) / REAL_SECONDS_PER_DAY;
       let stepped = false;

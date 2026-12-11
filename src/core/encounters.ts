@@ -5,6 +5,7 @@ import { LEGENDS } from '../data/weapons';
 import { addFame, applyTags, isInjured } from './actions/common';
 import { addItem } from './actions/equipment';
 import { type FightOutcome, fight, makeEnemy } from './actions/battle';
+import { type AfterSpec, autoResolveAftermath, dueMarks, dropMark, type FoeMark } from './aftermath';
 import { fortune } from './actions/quest';
 import { makeAlias } from './names';
 import { cloutOf, powerTable, regionPowers, regionTreatment, stanceOf } from './power';
@@ -34,6 +35,8 @@ interface Choice {
   block?: (c: Ctx) => string | null;
   /** 싸움이 붙는 선택지: 화면이 전투를 띄운다 */
   fight?: boolean;
+  /** 이긴 뒤 처분 (aftermath.ts). 없으면 일반 싸움으로 창을 띄운다, false면 띄우지 않는다 */
+  after?: Partial<AfterSpec> | false;
   /** 성공 판정 */
   check?: Check;
   resolve: (c: Ctx, o: { out?: FightOutcome; ok?: boolean; r: Rng }) => string;
@@ -96,6 +99,8 @@ const BEASTS: { name: string; regions: string[]; family: ArtData['family']; line
   { name: '미쳐 날뛰는 멧돼지', regions: ['henan', 'shandong', 'anhui', 'jiangnan', 'shaanxi', 'hunan'], family: 'fist', line: '덤불을 부수며 무언가 돌진해 온다.' },
 ];
 const beastsHere = (regionId: string) => BEASTS.filter((b) => b.regions.includes(regionId));
+const markKey = (m: FoeMark) => `${m.kind}:${m.month}:${m.foe.id}`;
+const dropKey = (s: GameState, key: string) => { const m = (s.player.marks ?? []).find((x) => markKey(x) === key); if (m) dropMark(s, m); };
 const sectsOf = (align: string) => SECTS.filter((x) => x.align === align);
 
 
@@ -125,9 +130,9 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `${c.regionName}의 좁은 고갯길. 나무 위에서 화살이 발치에 꽂힌다. "${c.e.data.band}의 땅이다! 통행세 은자 ${c.e.data.toll}냥, 아니면 목을 두고 가라!"`,
     choices: [
       {
-        id: 'fight', label: '두목을 벤다', fight: true, desc: () => '이기면 산채의 재물을 빼앗고, 지면 중상을 입고 가진 은자 일부를 털린다.',
+        id: 'fight', label: '두목과 맞선다', fight: true, after: { foeKind: 'evil' }, desc: () => '이기면 산채의 재물을 빼앗고 두목의 처분을 정한다. 지면 중상을 입고 가진 은자 일부를 털린다.',
         resolve: ({ s, e }, { out }) => {
-          if (out!.won) { const g = pay(s, 2); s.player.silver += g; applyTags(s, { kill_evil: 1, chivalry: 1 }, 1); addFame(s, 10); return `${out!.text} 두목이 쓰러지자 졸개들이 흩어졌다. 산채 궤짝에서 은자 ${g}냥을 챙겼다.`; }
+          if (out!.won) { const g = pay(s, 2); s.player.silver += g; applyTags(s, { chivalry: 1 }, 1); addFame(s, 10); return `${out!.text} 두목이 쓰러지자 졸개들이 흩어졌다. 산채 궤짝에서 은자 ${g}냥을 챙겼다.`; }
           const lost = loseSilver(s, Math.round(s.player.silver * 0.3)); return `${out!.text} 정신을 차려 보니 전대에서 은자 ${lost}냥이 사라졌다. (${e.data.band})`;
         },
       },
@@ -141,8 +146,8 @@ export const ENCOUNTERS: EncounterDef[] = [
         resolve: (c, { ok }) => {
           if (ok) return '나뭇가지를 박차고 산적들의 머리 위로 뛰어넘었다. 등 뒤로 욕설만 멀어진다.';
           const foe = c.e.foe!; foe.stats.agi = Math.round(foe.stats.agi * 1.1);
-          const out = fight(c.s, foe);
-          if (out.won) { applyTags(c.s, { kill_evil: 1 }); return `따돌리지 못하고 포위당했다. ${out.text}`; }
+          const out = fight(c.s, foe, { after: { kind: 'fight', foeKind: 'evil', title: '산적의 매복' } });
+          if (out.won) return `따돌리지 못하고 포위당했다. ${out.text}`;
           const lost = loseSilver(c.s, Math.round(c.s.player.silver * 0.3));
           return `따돌리지 못하고 포위당했다. ${out.text} 은자 ${lost}냥을 빼앗겼다.`;
         },
@@ -236,10 +241,10 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `비명과 말 울음. 상단의 수레가 뒤집히고 ${c.e.data.sectId ? SECT[c.e.data.sectId as string].name : '흑도'} 무리가 짐을 끌어내리고 있다. 표사들은 이미 반쯤 쓰러졌다.`,
     choices: [
       {
-        id: 'defend', label: '상단을 지킨다', fight: true, desc: (c) => `이기면 상단주가 은자 ${c.e.data.reward}냥을 사례하고 명성이 오른다.`,
+        id: 'defend', label: '상단을 지킨다', fight: true, after: { foeKind: 'evil' }, desc: (c) => `이기면 상단주가 은자 ${c.e.data.reward}냥을 사례하고 명성이 오른다.`,
         resolve: ({ s, e }, { out }) => {
           if (!out!.won) return `${out!.text} 상단은 결국 털렸다.`;
-          s.player.silver += e.data.reward as number; addFame(s, 25); applyTags(s, { chivalry: 2, kill_evil: 1 }, 2);
+          s.player.silver += e.data.reward as number; addFame(s, 25); applyTags(s, { chivalry: 2 }, 2);
           if (e.data.sectId) s.world.sects[e.data.sectId as string].relation = Math.max(-100, s.world.sects[e.data.sectId as string].relation - 10);
           return `${out!.text} 상단주가 연신 절을 하며 은자 ${e.data.reward}냥을 내밀었다. "이 은혜를 어찌 갚겠습니까!"`;
         },
@@ -262,7 +267,7 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `주막 평상에 앉아 있던 사내가 술잔을 내려놓는다. 강호에서 「${c.e.foe!.alias}」라 불리는 ${c.e.foe!.name}이다. "자네, 걸음걸이가 범상치 않군. 한 수 나눠 보겠나?"`,
     choices: [
       {
-        id: 'duel', label: '비무에 응한다', fight: true, desc: () => '정식 비무. 이기면 명성과 깨달음을 얻는다. 지면 다친다.',
+        id: 'duel', label: '비무에 응한다', fight: true, after: { kind: 'duel' }, desc: () => '정식 비무. 이기면 명성과 깨달음을 얻는다. 지면 다친다.',
         resolve: ({ s, e }, { out }) => {
           applyTags(s, { duel: 1 });
           if (!out!.won) return `${out!.text} "좋은 승부였네. 몇 해 뒤에 다시 보세." ${e.foe!.name}은(는) 술값까지 치르고 떠났다.`;
@@ -294,11 +299,11 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `상복을 입은 젊은이가 길 한가운데 섰다. "${c.e.foe!.name}이라 한다. 네가 죽인 우리 ${c.e.data.kin}의 원수를 갚으러 왔다!" 손이 떨리지만 눈빛은 흔들리지 않는다.`,
     choices: [
       {
-        id: 'fight', label: '상대해 준다', fight: true, desc: () => '이기면 목숨은 살려 보낸다. 원한은 남는다.',
+        id: 'fight', label: '상대해 준다', fight: true, after: { foeKind: 'civilian' }, desc: () => '이기면 어떻게 할지 그 자리에서 정한다. 원한은 쉽게 풀리지 않는다.',
         resolve: ({ s, e }, { out }) => {
           if (!out!.won) return `${out!.text} "…오늘은 여기까지다. 다음엔 반드시." ${e.foe!.name}은(는) 떠났다.`;
           applyTags(s, { duel: 1 });
-          return `${out!.text} 칼을 거두었다. "더 강해져서 다시 와라." ${e.foe!.name}이(가) 이를 악물고 물러났다.`;
+          return `${out!.text} 상복 자락이 흙바닥에 끌렸다.`;
         },
       },
       {
@@ -307,11 +312,11 @@ export const ENCOUNTERS: EncounterDef[] = [
         resolve: ({ s, e }) => { s.player.silver -= pay(s, 2); applyTags(s, {}, 4); return `무릎을 꿇고 은자를 내밀었다. ${e.foe!.name}은(는) 한참을 떨다가 돈주머니를 땅에 내던지고, 끝내 주워 들고 떠났다.`; },
       },
       {
-        id: 'kill', label: '후환을 없앤다', fight: true, desc: () => '이기면 목숨을 거둔다. 악행으로 기록된다.',
-        resolve: ({ s, e }, { out }) => {
+        id: 'kill', label: '후환을 없앤다', fight: true, after: { fate: 'kill', foeKind: 'civilian' }, desc: () => '이기면 목숨을 거둔다. 악행으로 기록된다.',
+        resolve: ({ s }, { out }) => {
           if (!out!.won) return `${out!.text} 원한이 원한을 부른다.`;
           applyTags(s, {}, -6);
-          return `${out!.text} ${e.foe!.name}의 숨이 끊어졌다. 이제 원수를 갚으러 올 사람이 하나 줄었다. 아니, 늘었을지도 모른다.`;
+          return `${out!.text} 이제 원수를 갚으러 올 사람이 하나 줄었다. 아니, 늘었을지도 모른다.`;
         },
       },
     ],
@@ -328,20 +333,20 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `${SECT[c.e.data.sectId as string].name} 순찰대가 관도를 막고 행인을 살피고 있다. 대주 ${c.e.foe!.name}의 눈이 그대에게서 멈춘다. "거기, 얼굴 좀 봅시다."`,
     choices: [
       {
-        id: 'break', label: '정면으로 돌파한다', fight: true, desc: () => '대주를 꺾고 지나간다. 그 문파와 척을 진다.',
+        id: 'break', label: '정면으로 돌파한다', fight: true, after: { foeKind: 'righteous' }, desc: () => '대주를 꺾고 지나간다. 그 문파와 척을 진다.',
         resolve: ({ s, e }, { out }) => {
           const sid = e.data.sectId as string;
           s.world.sects[sid].relation = Math.max(-100, s.world.sects[sid].relation - 15);
           if (!out!.won) return `${out!.text} 순찰대가 그대를 길가에 내던졌다.`;
-          applyTags(s, { kill_orthodox: 1 }); addFame(s, 15);
-          return `${out!.text} 순찰대가 대주를 부축해 물러났다. ${SECT[sid].name}의 수배 명단에 이름이 올랐다.`;
+          addFame(s, 15);
+          return `${out!.text} ${SECT[sid].name}의 수배 명단에 이름이 올랐다.`;
         },
       },
       {
         id: 'disguise', label: '삿갓을 눌러쓰고 둘러댄다', check: { stat: 'int' }, desc: (c) => `지력 판정 (성공 약 ${pct(checkChance(c.s, { stat: 'int' }))}). 실패하면 싸움이 붙는다.`,
         resolve: (c, { ok }) => {
           if (ok) return '"약초꾼이올시다." 순찰대가 고개를 갸웃하더니 길을 내주었다.';
-          const out = fight(c.s, c.e.foe!);
+          const out = fight(c.s, c.e.foe!, { after: { kind: 'fight', foeKind: 'righteous', title: '정파 순찰대' } });
           return `"그 칼자루, 약초꾼 손이 아니군!" 정체가 드러났다. ${out.text}`;
         },
       },
@@ -377,10 +382,10 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `저 멀리 연기가 솟는다. ${SECT[c.e.data.sectId as string].name} 무리가 마을 곡식 창고에 불을 지르고 있다. 아이들 울음소리가 들린다.`,
     choices: [
       {
-        id: 'save', label: '마을을 구한다', fight: true, desc: () => '이기면 협객으로 이름이 나고 성향이 정 쪽으로 기운다.',
+        id: 'save', label: '마을을 구한다', fight: true, after: { foeKind: 'evil' }, desc: () => '이기면 협객으로 이름이 나고 성향이 정 쪽으로 기운다.',
         resolve: ({ s, e }, { out }) => {
           if (!out!.won) return `${out!.text} 마을은 잿더미가 되었다.`;
-          addFame(s, 30); applyTags(s, { chivalry: 2, relief: 1, kill_evil: 1 }, 3);
+          addFame(s, 30); applyTags(s, { chivalry: 2, relief: 1 }, 3);
           s.world.sects[e.data.sectId as string].relation = Math.max(-100, s.world.sects[e.data.sectId as string].relation - 10);
           return `${out!.text} 남은 무리가 달아났다. 마을 사람들이 그대의 이름을 물으며 우는 아이를 안겨 준다. (명성 +30)`;
         },
@@ -544,7 +549,7 @@ export const ENCOUNTERS: EncounterDef[] = [
         id: 'talk', label: '중재한다', check: { stat: 'int' }, desc: (c) => `지력 판정 (성공 약 ${pct(checkChance(c.s, { stat: 'int' }))}). 실패하면 싸움에 휘말린다.`,
         resolve: (c, { ok }) => {
           if (ok) { applyTags(c.s, { mediate: 1 }, 1); if (c.s.player.membership) c.s.player.membership.sectFame += 15; return '"사제의 무례는 내가 대신 사과하겠소." 상대가 칼을 거두었다. 피 한 방울 더 흘리지 않고 끝냈다.'; }
-          const out = fight(c.s, c.e.foe!);
+          const out = fight(c.s, c.e.foe!, { after: { kind: 'fight', title: '곤경에 처한 동문' } });
           return `"사과로 끝날 일이 아니다!" 말이 통하지 않았다. ${out.text}`;
         },
       },
@@ -568,10 +573,10 @@ export const ENCOUNTERS: EncounterDef[] = [
     text: (c) => `객잔 이층, 찻잔에 비친 천장 그림자가 미세하게 움직였다. 누군가 그대의 목에 값을 매겼다.${c.e.data.sectId ? ` ${SECT[c.e.data.sectId as string].name}의 솜씨다.` : ''}`,
     choices: [
       {
-        id: 'fight', label: '먼저 덮친다', fight: true, desc: () => '선수를 친다. 이기면 살수의 품에서 청부 증표와 은자를 얻는다.',
+        id: 'fight', label: '먼저 덮친다', fight: true, after: { foeKind: 'evil' }, desc: () => '선수를 친다. 이기면 살수의 품에서 청부 증표와 은자를 얻는다.',
         resolve: ({ s }, { out }) => {
           if (!out!.won) return `${out!.text} 살수는 그대가 죽은 줄 알고 떠났다. 운이 좋았다.`;
-          const g = pay(s, 2.5); s.player.silver += g; applyTags(s, { kill_evil: 1 }); addFame(s, 15);
+          const g = pay(s, 2.5); s.player.silver += g; addFame(s, 15);
           return `${out!.text} 살수의 품에서 은자 ${g}냥과 청부 증표가 나왔다. 의뢰인의 이름은 지워져 있다.`;
         },
       },
@@ -580,7 +585,7 @@ export const ENCOUNTERS: EncounterDef[] = [
         resolve: (c, { ok }) => {
           if (ok) return '찻값을 남기고 창밖으로 몸을 날렸다. 빈 방에 비수 세 자루가 꽂히는 소리가 났다.';
           const foe = c.e.foe!; foe.stats.agi = Math.round(foe.stats.agi * 1.15);
-          const out = fight(c.s, foe);
+          const out = fight(c.s, foe, { after: { kind: 'fight', foeKind: 'evil', title: '살수의 기척' } });
           return `움직이는 순간 비수가 날아들었다. 기습을 허용했다. ${out.text}`;
         },
       },
@@ -645,7 +650,7 @@ export const ENCOUNTERS: EncounterDef[] = [
           const b = cloutOf(c.s.world, c.s.player) * 0.3;
           const pass = ok || r.chance(b);
           if (pass) { sectFameBy(c.s, 5); return `"${mySectName(c.s)}의 일에 끼어들 셈이오?" 상대가 이를 갈며 자리를 떴다. 문파의 이름이 칼보다 무거웠다.`; }
-          const out = fight(c.s, c.e.foe!);
+          const out = fight(c.s, c.e.foe!, { after: { kind: 'fight', title: '적대 문파의 시비' } });
           relBy(c.s, c.e.data.sectId as string, -5);
           return `"그 이름이 여기서도 통할 줄 알았나!" 싸움이 붙었다. ${out.text}`;
         },
@@ -692,6 +697,127 @@ export const ENCOUNTERS: EncounterDef[] = [
         },
       },
       { id: 'pass', label: '정중히 사양한다', desc: () => '갈 길이 바쁘다.', resolve: ({ e }) => `"마음만 받겠소." ${SECT[e.data.sectId as string]?.name ?? ''} 제자들이 아쉬운 얼굴로 길을 비켰다.` },
+    ],
+  },
+  // ───────── 처분이 남긴 원한·은혜 (aftermath.ts) ─────────
+  {
+    id: 'vendetta', title: '돌아온 원한', combat: true,
+    weight: (s) => Math.min(12, dueMarks(s, 'grudge').length * 6),
+    setup: (s, r, e) => {
+      const mk = dueMarks(s, 'grudge')[0];
+      const p = s.player;
+      e.data.fate = mk?.fate ?? 'humiliate';
+      e.data.who = mk?.who ?? 'self';
+      e.data.orig = mk?.foe.name ?? '이름 모를 무인';
+      e.data.key = mk ? markKey(mk) : '';
+      const sectId = mk?.foe.sectId ?? null;
+      if (e.data.who === 'self') {
+        const live = mk?.worldId ? s.world.people[mk.worldId] : null;
+        if (live?.alive) e.foe = live; // 세상 인물은 그 사람 그대로 (그동안 자랐을 수도 있다)
+        else {
+          // 와신상담: 그날보다 두 단계 이상 강해져서 돌아온다 (추정치)
+          const stage = Math.min(27, Math.max((mk?.foe.stage ?? p.stage) + 2, p.stage));
+          e.foe = makeEnemy(s, stage, sectId);
+          e.foe.name = e.data.orig as string;
+          if (mk?.foe.alias) e.foe.alias = mk.foe.alias;
+          if (mk?.foe.gender) e.foe.gender = mk.foe.gender;
+        }
+      } else {
+        e.foe = foeOf(s, r.int(0, 1), { sectId });
+        e.data.kin = r.pick(['아들', '딸', '제자', '사제', '아우', '수제자']);
+      }
+    },
+    text: (c) => {
+      const d = c.e.data, n = c.e.foe!.name;
+      if (d.who === 'kin') {
+        const what = ({ kill: '목숨을 앗아 간', cripple: '무공을 폐한', sever: '근맥을 끊어 놓은', capture: '볼모로 끌고 간', humiliate: '욕보인', exile: '쫓아낸' } as Record<string, string>)[d.fate as string] ?? '해친';
+        return `${c.regionName}의 길목에서 누군가 앞을 막았다. "${d.orig}의 ${d.kin} ${n}이다. 네가 ${what} 그 일, 오늘 갚으러 왔다!"`;
+      }
+      const line = ({
+        humiliate: `"그날 무릎 꿇었던 ${n}이다. 하루도 잊은 적이 없다." 눈빛이 예전과 다르다. 그동안 이를 갈며 수련한 티가 난다.`,
+        spare: `"살려 준 덕에 이렇게 다시 보는군." ${n}이(가) 비릿하게 웃었다. 그날의 자비를 잊은 모양이다.`,
+        exile: `"문파에서 쫓겨난 뒤로 오늘만 기다렸다." ${n}의 옷차림은 초라하지만 기세는 날이 서 있다.`,
+        sever: `"끊긴 근맥을 다시 잇는 데 몇 해가 걸렸지." ${n}이(가) 천천히 병기를 뽑았다.`,
+        capture: `"관아 옥에서 나온 날부터 네 얼굴만 떠올렸다." ${n}이(가) 길을 막았다.`,
+      } as Record<string, string>)[d.fate as string] ?? `"${n}이다. 그날의 빚을 받으러 왔다."`;
+      return `${c.regionName}의 길목. ${line}`;
+    },
+    choices: [
+      {
+        id: 'fight', label: '맞선다', fight: true, desc: () => '이기면 다시 처분을 정한다. 지면 중상을 입는다.',
+        resolve: ({ s, e }, { out }) => {
+          dropKey(s, e.data.key as string);
+          if (!out!.won) return `${out!.text} "이것으로 그날의 일은 갚았다." ${e.foe!.name}이(가) 등을 돌렸다.`;
+          addFame(s, 10);
+          return `${out!.text} 원한의 고리를 끊을지 이을지는 그대에게 달렸다.`;
+        },
+      },
+      {
+        id: 'apologize', label: '그날의 일을 사죄한다', check: { stat: 'int' }, show: (c) => c.e.data.fate !== 'kill',
+        desc: (c) => `지력 판정 (성공 약 ${pct(checkChance(c.s, { stat: 'int' }))}). 성공하면 원한이 풀리고 성향이 정 쪽으로 기운다. 실패하면 싸움이 붙는다.`,
+        resolve: (c, { ok }) => {
+          dropKey(c.s, c.e.data.key as string);
+          if (ok) { applyTags(c.s, {}, 3); return `머리를 숙였다. ${c.e.foe!.name}은(는) 한참을 말없이 서 있다가 병기를 거두었다. "…이것으로 끝이다." (성향 +3)`; }
+          const out = fight(c.s, c.e.foe!, { after: { kind: 'fight', title: '돌아온 원한' } });
+          return `"말로 끝날 일이 아니다!" ${out.text}`;
+        },
+      },
+      {
+        id: 'evade', label: '경공으로 피한다', check: { stat: 'agi' },
+        desc: (c) => `민첩 판정 (성공 약 ${pct(checkChance(c.s, { stat: 'agi' }))}). 피해도 원한은 남아 다시 찾아온다. 실패하면 싸움이 붙는다.`,
+        resolve: (c, { ok }) => {
+          delay(c.s, 1);
+          if (ok) { const mk = (c.s.player.marks ?? []).find((x) => markKey(x) === c.e.data.key); if (mk) mk.month = curMonth(c.s); return '몸을 날려 숲으로 사라졌다. 등 뒤에서 이름을 부르는 소리가 오래 따라왔다.'; }
+          dropKey(c.s, c.e.data.key as string);
+          const out = fight(c.s, c.e.foe!, { after: { kind: 'fight', title: '돌아온 원한' } });
+          return `따돌리지 못했다. ${out.text}`;
+        },
+      },
+    ],
+  },
+  {
+    id: 'reunion', title: '갚으러 온 은혜', combat: false,
+    weight: (s) => Math.min(8, dueMarks(s, 'debt').length * 4),
+    setup: (s, r, e) => {
+      const mk = dueMarks(s, 'debt')[0];
+      const live = mk?.worldId ? s.world.people[mk.worldId] : null;
+      e.foe = live?.alive ? live : mk ? JSON.parse(JSON.stringify(mk.foe)) : foeOf(s, 0, {});
+      e.data.fate = mk?.fate ?? 'respect';
+      e.data.key = mk ? markKey(mk) : '';
+      e.data.gift = r.pick(['silver', 'pill', 'insight']);
+      e.data.silver = pay(s, 3);
+    },
+    text: (c) => {
+      const n = c.e.foe!.name, f = c.e.data.fate;
+      const evil = c.e.foe!.sectId ? ['unorthodox', 'demonic'].includes(SECT[c.e.foe!.sectId].align) : false;
+      const line = f === 'spare' && evil
+        ? `"그날 목숨을 살려 주신 ${n}이올시다. 그 뒤로 손을 씻었습지요." 사내가 넙죽 절을 올렸다.`
+        : f === 'spare' ? `"그날 내 목숨을 거두지 않은 것, 하루도 잊지 않았소." ${n}이(가) 포권했다.`
+          : `"그날의 예우, 강호에서 보기 드문 일이었소." ${n}이(가) 반갑게 다가왔다.`;
+      const gift = c.e.data.gift === 'silver' ? `은자 ${c.e.data.silver}냥이 든 전대` : c.e.data.gift === 'pill' ? '귀한 금창약 꾸러미' : '자신이 평생 깨달은 싸움의 요령';
+      return `${c.regionName}의 객잔. ${line} 그가 ${gift}을(를) 내밀었다.`;
+    },
+    choices: [
+      {
+        id: 'accept', label: '고맙게 받는다', desc: () => '선물을 받는다.',
+        resolve: ({ s, e }) => {
+          dropKey(s, e.data.key as string);
+          const sid = e.foe!.sectId; if (sid) relBy(s, sid, 5);
+          if (e.data.gift === 'silver') { s.player.silver += e.data.silver as number; return `전대를 받았다. (은자 +${e.data.silver})`; }
+          if (e.data.gift === 'pill') { addItem(s.player, 'salve', 2); return '금창약 두 병을 받았다. (금창약 +2)'; }
+          s.player.special.intuition = Math.min(300, s.player.special.intuition + 4);
+          return `밤새 이야기를 나눴다. ${e.foe!.name}의 경험에서 싸움을 읽는 눈 한 자락을 얻었다. (직감 +4)`;
+        },
+      },
+      {
+        id: 'decline', label: '마음만 받는다', desc: () => '선물을 사양한다. 성향과 명성이 조금 오른다.',
+        resolve: ({ s, e }) => {
+          dropKey(s, e.data.key as string);
+          const sid = e.foe!.sectId; if (sid) relBy(s, sid, 10);
+          applyTags(s, {}, 1); addFame(s, 10);
+          return `"갚을 것이 없었소." 술 한 잔만 나누고 헤어졌다. ${e.foe!.name}이(가) 강호에 그대의 이야기를 하고 다닌다. (성향 +1, 명성 +10)`;
+        },
+      },
     ],
   },
 ];
@@ -755,7 +881,7 @@ export function resolveEncounter(s: GameState, choiceId: string): { title: strin
   if (blocked) return blocked;
   s.player.encounter = null;
   let out: FightOutcome | undefined;
-  if (ch.fight && c.e.foe) out = fight(s, c.e.foe);
+  if (ch.fight && c.e.foe) out = fight(s, c.e.foe, { after: ch.after === false ? undefined : { kind: 'fight', title: def.title, ...ch.after } });
   const r = new WorldRng(s);
   const ok = ch.check ? r.chance(checkChance(s, ch.check)) : undefined;
   const text = ch.resolve(c, { out, ok, r });
@@ -770,5 +896,6 @@ export function autoResolveEncounter(s: GameState) {
   const pick = v.choices.find((x) => !x.blocked && !x.fight) ?? v.choices.find((x) => !x.blocked)!;
   const res = resolveEncounter(s, pick.id);
   if (typeof res !== 'string') notify(s, res.title, res.text, 'info');
+  autoResolveAftermath(s);
 }
 

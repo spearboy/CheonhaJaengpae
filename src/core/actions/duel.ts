@@ -22,7 +22,7 @@ export function challenge(s: GameState, targetId: string): FightOutcome | string
   const rank = s.world.top10.indexOf(targetId);
   if (rank >= 0 && p.fame < duelNeedFame(rank)) return `강호 명성 ${duelNeedFame(rank)} 이상이어야 비무첩을 받아준다`;
   if (rank < 0 && p.fame < 200) return '강호 명성 200 이상이어야 비무첩을 받아준다';
-  const out = fight(s, t, { duel: true });
+  const out = fight(s, t, { duel: true, after: { kind: 'duel', title: '비무' } });
   busy(s, 10, '비무');
   applyTags(s, { duel: 1 });
   if (out.won) {
@@ -58,7 +58,7 @@ export function conquer(s: GameState, sectId: string): FightOutcome | string {
   if (st.destroyed) return '이미 봉문한 문파다';
   const leader = st.leaderId ? s.world.people[st.leaderId] : strongestOf(s, sectId);
   if (!leader) { st.vassalOf = PLAYER_ID; return '주인 없는 문파를 거두었다'; }
-  const out = fight(s, leader, {});
+  const out = fight(s, leader, { after: { kind: 'conquer', title: `${SECT[sectId].name} 복속` } });
   busy(s, 30, '복속 원정');
   applyTags(s, { expand_power: 1, kill_orthodox: SECT[sectId].align === 'orthodox' ? 1 : 0, kill_evil: SECT[sectId].align !== 'orthodox' ? 1 : 0 }, -2);
   s.world.tension = Math.min(100, s.world.tension + 3);
@@ -83,10 +83,10 @@ export function challengeLeader(s: GameState): FightOutcome | string {
   if (m.sectFame < 600) return '문파 명성 600 이상이어야 도전할 자격이 있다';
   const leader = s.world.sects[m.sectId].leaderId ? s.world.people[s.world.sects[m.sectId].leaderId!] : null;
   if (!leader) { becomeLeader(s); return '빈자리에 올랐다'; }
-  const out = fight(s, leader, { lethal: false });
+  const out = fight(s, leader, { lethal: false, after: { kind: 'usurp', title: `${title} 도전` } });
   busy(s, 15, `${title} 도전`);
   if (out.won) {
-    leader.role = 'elder';
+    if (leader.role === 'leader') leader.role = 'elder';
     out.text += ` ${sect.name}의 ${title} 자리를 빼앗았다.`;
     becomeLeader(s, leader, out);
   }

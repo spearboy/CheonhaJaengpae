@@ -154,11 +154,11 @@ export function resolveSuccession(s: GameState, choice: 'accept' | 'decline' | '
   }
   // 다른 장로가 자리를 이은 경우
   if (choice !== 'force' || !rival?.alive) return `${rival?.name ?? '새 우두머리'}을(를) ${lt}으로 따르기로 했다.`;
-  const out = fight(s, rival, { lethal: false });
+  const out = fight(s, rival, { lethal: false, after: { kind: 'usurp', title: `${lt} 자리 다툼` } });
   busy(s, 15, `${lt} 자리 다툼`);
   if (sect.align === 'orthodox') applyTags(s, {}, -5);
   if (out.won) {
-    rival.role = 'elder';
+    if (rival.role === 'leader') rival.role = 'elder';
     out.text += ` ${rival.name}을(를) 꺾고 ${lt} 자리를 빼앗았다.`;
     if (sect.align === 'orthodox') { s.world.sects[o.sectId].fame = Math.max(0, s.world.sects[o.sectId].fame - 100); chronicle(s, `${sect.name}에서 하극상이 일어났다.`, true); }
     becomeLeader(s, rival, out);
