@@ -4,10 +4,11 @@ import { WEAPON_TYPES, LEGEND } from '../../data/weapons';
 import { STAGE_NAMES, TAG_NAMES, codeOf, nextThreshold } from '../../core/discipline';
 import { ENDINGS } from '../../core/endings';
 import {
-  CONSTITUTIONS, ORIGINS, PLAYER_ID, age, challenge, challengeLeader, conquer, duelNeedFame, equip, rejoinStatus, sellWeapon, startRejoin, strongestOf, withPreset,
+  ORIGINS, PLAYER_ID, age, challenge, challengeLeader, conquer, duelNeedFame, equip, rejoinStatus, sellWeapon, startRejoin, strongestOf, withPreset,
   type FightOutcome,
 } from '../../core/game';
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
+import { constitutionView } from '../../core/constitution';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
   ALIGN_NAMES, ART, BODY, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmName, statCap,
@@ -44,7 +45,7 @@ function Me() {
   const life = effectiveLifespan(p);
   const start = 55 + p.agingShift;
   const rate = a >= start && !p.peakLock ? (0.01 + 0.001 * (a - start)) * agingCoef(p.stage) : 0;
-  const con = CONSTITUTIONS.find((c) => c.id === p.constitution);
+  const con = constitutionView(p);
   return (
     <>
       <div className="section">
@@ -62,10 +63,11 @@ function Me() {
           <Chip icon="hourglass" title="수명">{life === Infinity ? '∞' : `~${life}세`}</Chip>
           <Chip icon="fame" tone="gold" title="재능">재능 {p.talent}</Chip>
           <Chip icon="user" title="출신·성별">{ORIGINS[p.origin].name} · {GENDER_NAMES[p.gender]}</Chip>
-          {con && <Chip icon="qi" title={con.desc}>{con.name}</Chip>}
+          {con && <Chip icon="qi" tone={con.revealedHidden ? 'gold' : undefined} title={con.revealedHidden ? `히든 체질 · ${con.desc}` : con.desc}>{con.name}</Chip>}
           <Chip icon="swords" tone={p.alignment >= 0 ? 'good' : 'warn'} title="정(+)/사(−)">정사 {Math.round(p.alignment)}</Chip>
           <Chip icon="fame" title="강호 명성">{p.fame}</Chip>
           <Chip icon="trophy" title="전적">{p.wins}승 {p.losses}패</Chip>
+          {con && con.id !== 'none' && <Hint label="체질">{con.revealedHidden ? '히든 체질. ' : ''}{con.desc}</Hint>}
           <Hint label="노화">{p.peakLock ? '등선하여 늙지 않는다.' : a < start ? `${start}세부터 몸 능력치(체력·근력·민첩)가 줄기 시작한다.` : `해마다 체력·근력·민첩 −${(rate * 100).toFixed(2)}% (경지 계수 ${agingCoef(p.stage)})`}</Hint>
         </div>
       </div>

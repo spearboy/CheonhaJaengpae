@@ -1,7 +1,8 @@
 // 타이틀: 슬롯 선택, 새 인물 만들기, 후속 세계
 import { useEffect, useRef, useState } from 'react';
 import { REGION } from '../data/world';
-import { CONSTITUTIONS, ORIGINS, joinSect, rollConstitution } from '../core/game';
+import { constitutionView } from '../core/constitution';
+import { ORIGINS, joinSect, rollConstitution } from '../core/game';
 import { deleteSlot, hallList, importSaveText, loadGame, newGame, newSequel, saveGame, slotList, type HallEntry, type SlotMeta } from '../core/meta';
 import { Rng } from '../core/rng';
 import type { GameState, Player } from '../core/types';
@@ -126,16 +127,15 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
   const [con, setCon] = useState(() => rollConstitution(new Rng(seed)));
   const [sectId, setSectId] = useState<string | null>(null);
   const [filter, setFilter] = useState('orthodox');
-  const c = CONSTITUTIONS.find((x) => x.id === con)!;
+  const c = constitutionView({ constitution: con })!; // 히든 체질은 평범한 체질로 보인다
 
   const start = async () => {
     const nm = name.trim();
     if (!nm) { toast('이름을 지어 주자', 'warn'); return; }
     let g: GameState;
     const region = sectId ? sectRegion(SECTS.find((s) => s.id === sectId)!.name) ?? 'henan' : 'henan';
-    if (sequel) g = newSequel(sequel, slot, { name: nm, origin });
+    if (sequel) g = newSequel(sequel, slot, { name: nm, origin, constitution: con });
     else g = newGame(slot, { name: nm, origin, constitution: con, seed, regionId: region });
-    g.player.constitution = con;
     g.player.gender = gender;
     if (sectId) {
       const sect = SECTS.find((s) => s.id === sectId)!;
@@ -176,7 +176,7 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
           <p className="muted small origin-desc">{ORIGINS[origin].desc}</p>
         </div>
         <div className="section">
-          <h3>타고난 체질</h3>
+          <h3>타고난 체질<Hint>드물게 겉으로는 평범해 보이는 숨은 체질을 타고나기도 한다. 때가 되면 드러난다.</Hint></h3>
           <div className="card con-card">
             <span className="icon-badge gold-badge"><Icon name="qi" size={22} /></span>
             <div className="con-body"><b>{c.name}</b><div className="muted small">{c.desc}</div></div>

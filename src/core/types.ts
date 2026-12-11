@@ -75,6 +75,8 @@ export interface Fighter {
   loadout: Loadout;
   weapon: Weapon | null;
   shield: Weapon | null;
+  /** 체질 (플레이어만. src/core/constitution.ts) */
+  constitution?: string | null;
 }
 
 export type Talent = 1 | 1.2 | 1.5 | 2;
@@ -258,6 +260,8 @@ export interface Player extends Person {
   origin: 'commoner' | 'clan' | 'orphan' | 'merchant';
   gender: 'm' | 'f'; // 남자는 양(陽), 여자는 음(陰) 성질 무공과 잘 맞는다
   constitution: string | null;
+  /** 히든 체질이 드러났는지 (없으면 아직) */
+  constitutionRevealed?: boolean;
   activeQuests: Quest[];
   travel: { to: string; arriveDay: number; path: string[]; fromDay: number } | null;
   busyUntilDay: number; // 수련·회복 등으로 묶인 날

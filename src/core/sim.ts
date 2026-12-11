@@ -7,6 +7,7 @@ import { endEvents, eventQuests, rollEvents } from './events';
 import {
   PLAYER_ID, age, fight, installLeader, offerSuccession, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
 } from './game';
+import { CONSTITUTION, enlightenMult, masteryMult, mindTrainMult, revealCheck } from './constitution';
 import { makePerson } from './people';
 import { makeBoard, makeMission } from './quests';
 import {
@@ -111,6 +112,8 @@ function stepMonth(s: GameState) {
     else if (p.injuryUntil === m) notify(s, '회복', '부상에서 회복했다.', 'good');
     if (p.seclusion && m >= p.seclusion.untilMonth) { p.seclusion = null; notify(s, '출관', '폐관수련을 마치고 세상으로 나왔다.', 'good', true); }
     if ((m - p.birthMonth) % 12 === 0) birthday(s);
+    const revealed = revealCheck(p, age(s), (id) => ART[id]);
+    if (revealed) { notify(s, '히든 체질', revealed, 'event', true); chronicle(s, `${p.name}의 숨은 체질 ${CONSTITUTION[p.constitution!].name}이(가) 드러났다.`, false, true); }
     if (p.membership && m >= p.membership.missionMonth) {
       p.membership.missionMonth = m + 3;
       const q = withWorldRng(s, (r) => makeMission(s.world, r, p));
@@ -131,7 +134,7 @@ export function trainMonth(s: GameState, factor: number) {
   const mind = p.loadout.mind ? p.arts.find((a) => a.artId === p.loadout.mind) : null;
   const mindArt = mind ? ART[mind.artId] : null;
   let mindMult = mindArt ? mindArt.power * masteryFactor(mind!.mastery, true) : 0.6;
-  if (p.constitution === 'nine_yin') mindMult *= 1.3;
+  mindMult *= mindTrainMult(p, mindArt);
   if (mindArt) mindMult *= affinity(p.gender, mindArt);
   const realm = realmIndex(p.stage);
   if (p.stage < 27) {
@@ -141,7 +144,7 @@ export function trainMonth(s: GameState, factor: number) {
       if (!crossing) stageUp(s, false);
       else {
         if (!p.breakthroughReady) { p.breakthroughReady = true; notify(s, '벽', `${realmName(p.stage + 1)}의 문턱에 닿았다. 깨달음이 오면 경지가 오른다.`, 'info'); }
-        if (withWorldRng(s, (r) => r.chance(enlightenChance(p.stats.int, p.stage)))) stageUp(s, true);
+        if (withWorldRng(s, (r) => r.chance(Math.min(1, enlightenChance(p.stats.int, p.stage) * enlightenMult(p))))) stageUp(s, true);
         else p.enlightenProgress = Math.min(p.enlightenProgress, 1.5);
       }
     }
@@ -162,7 +165,7 @@ export function trainMonth(s: GameState, factor: number) {
     if (!a) continue;
     const target = k.artId === p.masteryTarget;
     const mult = target ? (p.trainingFocus === 'mastery' ? 1.6 : 1) : equipped.has(k.artId) ? 0.5 : 0.15;
-    k.mastery = Math.min(masteryCap(a, p.stage), k.mastery + (100 / MASTERY_MONTHS[tierOf(a)]) * speed * mult * affinity(p.gender, a));
+    k.mastery = Math.min(masteryCap(a, p.stage), k.mastery + (100 / MASTERY_MONTHS[tierOf(a)]) * speed * mult * affinity(p.gender, a) * masteryMult(p, a));
   }
   if (p.membership && factor >= 1 && p.membership.warnings < 2) p.membership.sectFame = Math.min(1000, p.membership.sectFame + 2);
 }

@@ -4,6 +4,7 @@ import { Rng } from './rng';
 import { moveStats, movesOf, type MoveInfo } from './moves';
 import { ART, MIND_LIFE, masteryFactor, realmIndex, statCap, tierOf } from './rules';
 import type { ArtData, Condition, Fighter, KnownArt, Nature } from './types';
+import { poisonImmune } from './constitution';
 
 /** 피해 배율. 한 단계 위 33%, 한 경지 위 10%, 두 경지 위 1% 미만이 나오도록 combat.test.ts로 맞춤 (빗나감이 있어 전투는 양쪽 합계 약 20수) */
 export const DMG_SCALE = 0.55;
@@ -99,6 +100,13 @@ export function derive(f: Fighter, foe?: Fighter): Derived {
       if (mind?.art.natures.includes('demonic')) arts.forEach((a) => (a.atk *= 1.08));
     }
   }
+
+  // 체질
+  const con = f.constitution;
+  if (con === 'ironbone') dmgTaken += 0.08;
+  if (con === 'wind') { speed *= 1.04; evade += 2; }
+  if (con === 'sword_heart') { arts.forEach((a) => { if (a.art.family === 'sword') a.atk *= 1.12; }); if (arts[0].art.family === 'sword') crit += 8; }
+  if (con === 'heavenly_demon' && mind?.art.natures.includes('demonic')) arts.forEach((a) => (a.atk *= 1.15));
 
   const dr = Math.min(0.75, (s.con * 0.3 + s.qi * 0.7) / (s.con * 0.3 + s.qi * 0.7 + 500));
   return {
@@ -250,6 +258,7 @@ export class Battle {
       me.hp -= dmg;
       this.push({ side: (1 - i) as 0 | 1, art: '주작의 불꽃', dmg });
     }
+    if (me.poison > 0 && poisonImmune(me.f)) me.poison = 0;
     if (me.poison > 0) {
       me.poison--;
       const dmg = Math.round(me.d.hp * 0.06);
@@ -325,6 +334,7 @@ export class Battle {
     if (legend?.type === 'ruyi' && rng.chance(0.22)) { dmg *= 1.5; extra = '거대화'; }
     if (legend?.type === 'execute' && foe.hp / foe.d.hp <= 0.3) dmg *= legend.mult;
     if (legend?.type === 'demonsword' && foe.hp / foe.d.hp <= 0.3) dmg *= 1.2;
+    if (me.f.constitution === 'berserk' && me.hp / me.d.hp <= 0.35) { dmg *= 1.2; extra = extra ?? '광혈'; }
     if (foe.stance === 'defend') {
       dmg *= 1 - this.stanceValue((1 - i) as 0 | 1, 'defend') / 100;
       // 예고된 절초·비기를 받아내면 피해를 절반 더 줄이고, 흐트러진 상대보다 먼저 움직인다
@@ -343,12 +353,15 @@ export class Battle {
     }
     if (legend?.type === 'paralyze' && rng.chance(legend.chance)) { foe.gauge = 0; extra = '마비'; }
     if (legend?.type === 'burn') foe.burn = Math.min(3, foe.burn + 1);
+    if (me.f.constitution === 'myriad_poison' && !poisonImmune(foe.f) && foe.poison < 2 && rng.chance(0.15)) { foe.poison = 2; extra = extra ?? '독기 침투'; }
     this.push({ side: i, art: artName, dmg, crit, note: extra, ...mv });
     return dmg;
   }
 
   /** 행동 실행. 끝나면 다음 초식을 미리 정해 둔다 (예고) */
   act(i: 0 | 1, a: Action, allout = false) {
+    const me = this.S[i];
+    if (me.f.constitution === 'nine_yang' && me.hp > 0 && me.hp < me.d.hp) me.hp = Math.min(me.d.hp, me.hp + Math.round(me.d.hp * 0.015)); // 구양신체: 내 차례마다 1.5% 회복
     this.S[i].stance = null; // 다른 행동을 하면 자세가 풀린다
     this.doAct(i, a, allout);
     this.S[(1 - i) as 0 | 1].stance = null; // 상대의 자세는 내 행동 하나를 받아내면 끝난다
@@ -367,7 +380,7 @@ export class Battle {
     }
     if (a.type === 'recover') {
       me.recovers++;
-      const heal = Math.round(me.d.hp * 0.12);
+      const heal = Math.round(me.d.hp * 0.12 * (me.f.constitution === 'antidote' ? 1.5 : me.f.constitution === 'berserk' ? 0.5 : 1));
       me.hp = Math.min(me.d.hp, me.hp + heal);
       this.push({ side: i, art: '운기조식', dmg: -heal, note: 'heal' });
       return;
@@ -385,7 +398,8 @@ export class Battle {
       } else if (a.id === 'dart') {
         this.hit(i, me.f.stats.agi * 0.9, 0.9, name, undefined, { move: '비표 투척', tier: 'item' });
       } else if (a.id === 'poison') {
-        if (this.rng.chance(0.85 * (1 - foe.d.evade / 100))) { foe.poison = 3; this.push({ side: i, art: name, dmg: 0, tier: 'item', note: '독이 퍼졌다' }); }
+        if (poisonImmune(foe.f)) this.push({ side: i, art: name, dmg: 0, miss: true, tier: 'item', note: '독이 통하지 않는다' });
+        else if (this.rng.chance(0.85 * (1 - foe.d.evade / 100))) { foe.poison = 3; this.push({ side: i, art: name, dmg: 0, tier: 'item', note: '독이 퍼졌다' }); }
         else this.push({ side: i, art: name, dmg: 0, miss: true, tier: 'item' });
       }
       return;

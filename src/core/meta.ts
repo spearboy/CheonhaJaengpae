@@ -189,6 +189,7 @@ export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[])
   hideGuide(s); // 엔딩을 본 사람에게는 첫 플레이 가이드를 띄우지 않는다
   const p = s.player, o = prev.player;
   p.gender = o.gender;
+  p.constitutionRevealed = o.constitutionRevealed; // 같은 사람이니 이미 아는 체질은 그대로 안다
   p.stage = Math.max(1, Math.floor(o.stage / 2));
   for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) p.stats[k] = Math.max(p.stats[k], Math.round(o.stats[k] * 0.3));
   p.stats.luck = o.stats.luck;
@@ -213,8 +214,8 @@ export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[])
 }
 
 /** B. 후속 세계: 원본 엔딩 30년 뒤. 원본은 NPC로 등장 */
-export function newSequel(entry: HallEntry, slot: number, opts: { name: string; origin: Player['origin'] }): GameState {
-  const s = newGame(slot, { name: opts.name, origin: opts.origin });
+export function newSequel(entry: HallEntry, slot: number, opts: { name: string; origin: Player['origin']; constitution?: string }): GameState {
+  const s = newGame(slot, { name: opts.name, origin: opts.origin, constitution: opts.constitution });
   hideGuide(s);
   const w = s.world;
   const p = s.player;
