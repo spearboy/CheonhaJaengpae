@@ -1,11 +1,12 @@
 // 저장, 명예의 전당, 회차·후속 세계, 무한의 탑 (기획서 '회차 플레이와 후속 세계', '캐릭터 슬롯과 명예의 전당', '무한의 탑')
 import { del, get, set } from 'idb-keyval';
+import { LEGEND } from '../data/weapons';
 import { REGIONS } from '../data/world';
 import { battle } from './combat';
 import { ENDINGS } from './endings';
 import { PLAYER_ID, createPlayer, rollConstitution } from './game';
 import { Rng } from './rng';
-import { ART, SECT, ageOf, artsOfSect, monthOf, realmIndex, realmName, sectByName, statCap } from './rules';
+import { ART, SECT, ageOf, artsOfSect, leaderTitle, monthOf, realmIndex, realmName, sectByName, statCap } from './rules';
 import { agePerson } from './sim';
 import { hideGuide, initGuide } from './guide';
 import { chronicle, notify } from './state';
@@ -240,6 +241,32 @@ export function newSequel(entry: HallEntry, slot: number, opts: { name: string; 
     const prevOwner = w.legendOwner[lid];
     if (prevOwner && w.people[prevOwner]) w.people[prevOwner].weapon = null;
     w.legendOwner[lid] = o.id;
+    // 가방에만 있던 전설 병기도 손에 들려 준다 (스냅숏은 가방을 비운다)
+    const l = LEGEND[lid];
+    if (l && o.weapon?.legendId !== lid && o.shield?.legendId !== lid) {
+      const wpn = { uid: `w${w.nextId++}`, kind: l.kind, grade: 4 as const, legendId: lid, name: l.name };
+      if (l.kind === 'shield') { if (!o.shield?.legendId) o.shield = wpn; }
+      else if (!o.weapon?.legendId) o.weapon = wpn;
+    }
+  }
+  // 원본이 문파의 우두머리였다면 살아 있는 한 그 자리를 지킨다
+  const wasLeader = (entry.person as Partial<Player>).membership?.rank === 3;
+  if (o.sectId && wasLeader && o.alive) {
+    const st = w.sects[o.sectId];
+    const prev = st.leaderId ? w.people[st.leaderId] : null;
+    if (prev && prev.id !== o.id) {
+      prev.role = 'elder';
+      // 원래 우두머리가 신물(천마검 등)을 들고 있었다면 원본에게 넘어간다
+      for (const slot of ['weapon', 'shield'] as const) {
+        const wpn = prev[slot];
+        if (!wpn?.legendId || w.legendOwner[wpn.legendId] === o.id) continue;
+        if (slot === 'weapon' ? o.weapon?.legendId : o.shield?.legendId) continue;
+        o[slot] = wpn; prev[slot] = slot === 'weapon' ? { uid: `w${w.nextId++}`, kind: wpn.kind, grade: 3 } : null;
+        w.legendOwner[wpn.legendId] = o.id;
+      }
+    }
+    st.leaderId = o.id;
+    o.title = `${SECT[o.sectId].name} ${leaderTitle(o.sectId)}`;
   }
   if (ends.includes('villain')) w.tension = Math.min(100, w.tension + 30);
   if (ends.includes('peace')) w.tension = 0;
