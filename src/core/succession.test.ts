@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleResult } from './combat';
 import { PLAYER_ID, challenge, challengeLeader, legendChoiceChance, resolveSuccession, successionChoices, withPreset } from './game';
-import { newGame } from './meta';
+import { newGame, newSequel, snapshot } from './meta';
 import { SECTS, leaderTitle } from './rules';
 import { ABDICATE_AGE, stepDay } from './sim';
 import type { GameState } from './types';
@@ -14,6 +14,7 @@ function demonElder(seed = 7): GameState {
   const s = newGame(0, { name: 't', origin: 'commoner', seed });
   const id = sectId('천마신교');
   s.player.membership = { sectId: id, joinedMonth: 0, sectFame: 700, learnedCore: true, tags: {}, warnings: 0, missionMonth: 9999, missionRefused: 0, rank: 2 };
+  s.player.sectId = id;
   s.player.stage = 24;
   return s;
 }
@@ -169,5 +170,48 @@ describe('병기의 선택', () => {
     const out = withPreset(WIN, () => challenge(s, old.id));
     expect(typeof out === 'string' ? out : out.text).toContain('외면');
     expect(s.world.legendOwner.heavendemon).toBe(old.id);
+  });
+});
+
+describe('후속 세계', () => {
+  it('원본이 교주였다면 30년 뒤에도 교주이고 천마검을 든다', () => {
+    const s = demonElder();
+    withPreset(WIN, () => challengeLeader(s));
+    expect(s.player.membership!.rank).toBe(3);
+    const entry = { id: 'h1', ...snapshot(s) };
+    const g = newSequel(entry, 1, { name: '후손', origin: 'commoner' });
+    const w = g.world, o = w.people[w.origin!.personId];
+    const st = w.sects[sectId('천마신교')];
+    expect(st.leaderId).toBe(o.id);
+    expect(o.weapon?.legendId).toBe('heavendemon');
+    expect(w.legendOwner.heavendemon).toBe(o.id);
+    expect(o.title).toBe('천마신교 교주');
+    expect(Object.values(w.people).filter((x) => x.weapon?.legendId === 'heavendemon')).toHaveLength(1);
+  });
+
+  it('신물이 없던 우두머리도 자리는 지키고, 전임자의 신물을 넘겨받는다', () => {
+    const s = demonElder();
+    s.player.membership!.rank = 3; // 천마검 없이 교주가 된 경우
+    const entry = { id: 'h2', ...snapshot(s) };
+    expect(entry.legends).toEqual([]);
+    const g = newSequel(entry, 1, { name: '후손', origin: 'commoner' });
+    const w = g.world, o = w.people[w.origin!.personId];
+    expect(w.sects[sectId('천마신교')].leaderId).toBe(o.id);
+    expect(w.legendOwner.heavendemon).toBe(o.id);
+  });
+
+  it('원본이 죽었으면 자리를 잇지 않는다', () => {
+    const s = demonElder();
+    withPreset(WIN, () => challengeLeader(s));
+    const entry = { id: 'h3', ...snapshot(s), alive: false };
+    const g = newSequel(entry, 1, { name: '후손', origin: 'commoner' });
+    const w = g.world;
+    expect(w.sects[sectId('천마신교')].leaderId).not.toBe(w.origin!.personId);
+  });
+
+  it('장로급이었던 원본은 우두머리가 되지 않는다', () => {
+    const s = demonElder();
+    const g = newSequel({ id: 'h4', ...snapshot(s) }, 1, { name: '후손', origin: 'commoner' });
+    expect(g.world.sects[sectId('천마신교')].leaderId).not.toBe(g.world.origin!.personId);
   });
 });
