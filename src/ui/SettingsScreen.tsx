@@ -5,6 +5,7 @@ import { GRADE_MULT, GRADE_NAMES, GRADE_PRICE, LEGENDS, WEAPON_TYPES } from '../
 import { REGION, REGIONS } from '../data/world';
 import { TAG_NAMES, codeOf } from '../core/discipline';
 import { ENDINGS } from '../core/endings';
+import { hideGuide, showGuide } from '../core/guide';
 import { EVENT_DEFS } from '../core/events';
 import { SAVE_VERSION, saveGame } from '../core/meta';
 import { moveStats } from '../core/moves';
@@ -71,6 +72,14 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
               <button className={`btn sm ${g.settings.autosave !== false ? 'jade' : 'ghost'}`} role="switch" aria-checked={g.settings.autosave !== false}
                 onClick={() => { g.settings.autosave = g.settings.autosave === false; refresh(); saveNow(); }}>
                 {g.settings.autosave !== false ? '켜짐' : '꺼짐'}
+              </button>
+            </div>
+            <div className="set-row">
+              <span className="icon-badge"><Icon name="scroll" size={20} /></span>
+              <div className="set-label">첫걸음 안내<Hint>화면 위에 의뢰·수련·시간 넘기기를 차례로 짚어 주는 안내를 띄운다</Hint></div>
+              <button className={`btn sm ${g.guide && !g.guide.hidden ? 'jade' : 'ghost'}`} role="switch" aria-checked={!!g.guide && !g.guide.hidden}
+                onClick={() => { if (g.guide && !g.guide.hidden) hideGuide(g); else showGuide(g); refresh(); saveNow(); }}>
+                {g.guide && !g.guide.hidden ? '켜짐' : '꺼짐'}
               </button>
             </div>
             <div className="tiles set-tiles">

@@ -5,6 +5,7 @@ import { Battle, BATTLE_ITEMS, natureConflict, type BattleResult } from './comba
 import { TAG_ALIGN, TAG_NAMES, canJoin, codeOf, judge } from './discipline';
 import { applyEventChoice, EVENT } from './events';
 import { masterWelcome } from './dialogue';
+import { markGuide } from './guide';
 import { makePerson, zeroSpecial } from './people';
 import { isRefusal, lethalQuest, TWIST_CHOICES } from './quests';
 import type { Rng } from './rng';
@@ -602,6 +603,7 @@ export function acceptQuest(s: GameState, q: Quest): string | null {
   if (p.activeQuests.length >= 5) return '맡은 의뢰가 너무 많다';
   if (p.activeQuests.some((x) => x.id === q.id)) return '이미 맡았다';
   p.activeQuests.push(q);
+  markGuide(s, 'accept');
   const board = s.world.boards[q.regionId];
   if (board) board.quests = board.quests.filter((x) => x.id !== q.id);
   return null;
@@ -693,6 +695,7 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   applyTags(s, tags, choice.align);
   busy(s, q.days, q.title);
   finishQuest(s, q);
+  markGuide(s, 'resolve');
   return res;
 }
 
