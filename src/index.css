@@ -580,3 +580,8 @@ body:has(.overlay.full) .toasts, body:has(.action) .toasts { z-index: 40; }
 .roster-foe b { font-size: 0.85rem; }
 .roster-foe.on { outline: 2px solid #d0a040; }
 .roster-foe.out { opacity: 0.45; cursor: default; }
+.art-cats { margin-bottom: 8px; }
+.art-cats button { flex: 1 0 auto; min-width: 0; white-space: nowrap; }
+.art-cats .cnt { font-size: 0.72rem; opacity: 0.65; }
+.art-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.art-filters select, .art-filters input { flex: 1 1 140px; }
