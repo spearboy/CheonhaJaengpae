@@ -7,12 +7,12 @@ import type { Family, Player, Quest, QuestChoice, QuestType, Tag, World } from '
 
 export const QUEST_NAMES: Record<QuestType, string> = {
   subdue: '퇴치', escort: '호위', relief: '구휼', intel: '정보', bounty: '현상금', duel: '비무', explore: '탐색', mediate: '중재', contract: '청부',
-  cult: '교 임무', mission: '문파 임무', event: '강호 대사', rejoin: '재가입', legend: '전설',
+  cult: '교 임무', mission: '문파 임무', event: '강호 대사', rejoin: '재가입', legend: '전설', affair: '문파 대사',
 };
 
 const TYPE_OFFSET: Record<QuestType, () => number> = {
   relief: () => -2, intel: () => -2, subdue: () => 0, escort: () => 0, bounty: () => 1, contract: () => 1, duel: () => 0, explore: () => 0, mediate: () => 0,
-  cult: () => 0, mission: () => 0, event: () => 1, rejoin: () => 0, legend: () => 3,
+  cult: () => 0, mission: () => 0, event: () => 1, rejoin: () => 0, legend: () => 3, affair: () => 0,
 };
 const SILVER_MULT: Partial<Record<QuestType, number>> = { escort: 1.5, bounty: 1.5, contract: 1.5, relief: 0.3, mission: 0.5 };
 

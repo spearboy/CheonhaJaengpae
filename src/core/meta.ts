@@ -285,8 +285,12 @@ export function becomeDisciple(s: GameState): string | null {
   if (!w.origin) return '후속 세계가 아니다';
   const o = w.people[w.origin.personId];
   if (!o?.alive) return '이미 세상을 떠났다';
-  if (o.alignment < 0 && p.alignment >= 0) return '마두는 정파의 젊은이를 제자로 받지 않는다';
-  if (o.alignment >= 0 && p.alignment < -20) return '사악한 자는 제자로 받지 않는다';
+  // 같은 문파 사람이면 성향을 따지지 않는다. 아니면 정파 문하(또는 협객 성향)와 마두는 서로 받지 않는다
+  const mySect = p.membership ? SECT[p.membership.sectId] : null;
+  const sameSect = !!o.sectId && p.membership?.sectId === o.sectId;
+  const righteous = mySect ? mySect.align === 'orthodox' : p.alignment >= 30;
+  if (!sameSect && o.alignment < 0 && righteous) return '마두는 정파의 젊은이를 제자로 받지 않는다';
+  if (!sameSect && o.alignment >= 0 && p.alignment < -20) return '사악한 자는 제자로 받지 않는다';
   if (p.fame < 100) return '강호 명성 100 이상이어야 만나 준다';
   p.masterId = o.id;
   notify(s, '사부', `${o.name}을(를) 사부로 모셨다. 해마다 한 가지씩 무공을 직접 전수받을 수 있다.`, 'good', true);

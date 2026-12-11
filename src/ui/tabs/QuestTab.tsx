@@ -16,7 +16,7 @@ import { act, openBattle, showResult, skipBusy, toast, tryAct, useGame } from '.
 const DIFF_COLOR = ['', 'var(--jade)', 'var(--ink-2)', 'var(--gold)', 'var(--seal)'];
 const TYPE_ICON: Record<Quest['type'], string> = {
   subdue: 'swords', escort: 'travel', relief: 'heal', intel: 'eye', bounty: 'skull', duel: 'sword', explore: 'map',
-  mediate: 'people', contract: 'scroll', cult: 'poison', mission: 'sect', event: 'fame', rejoin: 'exit', legend: 'crown',
+  mediate: 'people', contract: 'scroll', cult: 'poison', mission: 'sect', event: 'fame', rejoin: 'exit', legend: 'crown', affair: 'crown',
 };
 /** 난이도: 칼 1~4개 */
 const Diff = ({ d }: { d: number }) => (
@@ -163,10 +163,10 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
         </div>
       ) : (
         <div className="stack" style={{ marginTop: 10 }}>
-          {q.regionId !== p.regionId && q.type !== 'mission' && q.type !== 'event' && q.type !== 'legend' && <Chip icon="pin" tone="warn">{REGION[q.regionId].name}에 가야 한다</Chip>}
+          {q.regionId !== p.regionId && q.type !== 'mission' && q.type !== 'affair' && q.type !== 'event' && q.type !== 'legend' && <Chip icon="pin" tone="warn">{REGION[q.regionId].name}에 가야 한다</Chip>}
           {choices.map((c, i) => {
             const v = choiceVerdict(g, c);
-            const away = q.regionId !== p.regionId && !['mission', 'event', 'legend'].includes(q.type);
+            const away = q.regionId !== p.regionId && !['mission', 'affair', 'event', 'legend'].includes(q.type);
             return (
               <button key={i} className={`q-choice ${c.fight ? 'fight' : ''}`} disabled={busy || away} onClick={() => choose(i)}>
                 <span className="q-choice-main">
