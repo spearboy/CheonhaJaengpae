@@ -82,7 +82,7 @@ function dayTravel(s: GameState) {
   }
   if (isInjured(s)) return;
   const beast = withWorldRng(s, (r) => r.chance(0.4));
-  const enemy = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade');
+  const enemy = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade', beast ? 'beast' : 'wanderer');
   enemy.name = beast ? withWorldRng(s, (r) => r.pick(['굶주린 이리', '흑곰', '호랑이', '독사 떼'])) : `${enemy.name}(산적)`;
   const out = fight(s, enemy);
   s.lastBattle = { out, title: '이동 중 습격' };
