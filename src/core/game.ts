@@ -1,18 +1,19 @@
 // 플레이어 행동. 화면은 이 함수들만 부른다
 import { FAMILY_WEAPON, GRADE_NAMES, GRADE_PRICE, LEGEND, WEAPON_TYPES, type WeaponGrade, type WeaponKind } from '../data/weapons';
 import { REGION, REGIONS, WINTER_REGIONS, isWaterway } from '../data/world';
-import { Battle, BATTLE_ITEMS, natureConflict, type BattleResult } from './combat';
+import { Battle, BATTLE_ITEMS, natureConflict, npcItems, type BattleResult } from './combat';
 import { TAG_ALIGN, TAG_NAMES, canJoin, codeOf, judge } from './discipline';
 import { applyEventChoice, EVENT } from './events';
 import { masterWelcome } from './dialogue';
-import { makePerson, zeroSpecial } from './people';
+import { markGuide } from './guide';
+import { makePerson, tierRank, typicalFill, zeroSpecial } from './people';
 import { isRefusal, lethalQuest, TWIST_CHOICES } from './quests';
 import type { Rng } from './rng';
 import {
-  ART, DAYS_PER_MONTH, MISC_ARTS, SECT, SECTS, STAGE_MONTHS, ageOf, artsOfSect, gradeLabel, masteryCap, monthOf, realmIndex, realmName, statCap, tierOf,
+  ART, DAYS_PER_MONTH, MISC_ARTS, SECT, SECTS, STAGE_MONTHS, ageOf, artsOfSect, gradeLabel, leaderTitle, masteryCap, monthOf, realmIndex, realmName, statCap, tierOf, type Tier,
 } from './rules';
-import { chronicle, curMonth, notify, useRng } from './state';
-import type { ArtData, Expulsion, Fighter, GameState, Person, Player, Quest, QuestChoice, Tag, Weapon } from './types';
+import { chronicle, curMonth, notify, withWorldRng } from './state';
+import type { ArtData, Expulsion, Fighter, GameState, Person, Player, Quest, QuestChoice, SuccessionOffer, Tag, Weapon } from './types';
 import { computeTop10 } from './worldgen';
 
 export const PLAYER_ID = 'player';
@@ -270,7 +271,7 @@ export function descend(s: GameState): string | null {
   const p = s.player, m = p.membership;
   if (!m) return '소속 문파가 없다';
   if (m.learnedCore) return '핵심 무공을 배운 뒤에는 스스로 떠날 수 없다. 떠나는 길은 파문뿐이다';
-  if (m.rank >= 3) return '장문인은 하산할 수 없다';
+  if (m.rank >= 3) return `${leaderTitle(m.sectId)}은(는) 하산할 수 없다`;
   const sect = SECT[m.sectId];
   p.pastSects.push(m.sectId);
   p.descents++;
@@ -347,7 +348,7 @@ export function learnArt(s: GameState, artId: string): string | null {
     // 판정은 시드로 고정 (불러오기로 바꿀 수 없음)
     const pill = p.items.find((i) => i.id === 'qipill' && i.count > 0);
     if (pill) pill.count--;
-    const ok = useRng(s, (r) => r.chance(info.conflict!.chance));
+    const ok = withWorldRng(s, (r) => r.chance(info.conflict!.chance));
     if (!ok) { qiDeviation(s, a.name); return null; }
     notify(s, '상반 심법 성공', `성질이 상반되는 ${a.name}을(를) 몸에 받아들였다.`, 'good', true);
   }
@@ -364,7 +365,7 @@ export function learnArt(s: GameState, artId: string): string | null {
 /** 주화입마: 경상 70%(내상 3개월), 중상 25%(경지 1단계 하락), 폐인 5%(내공 절반 상실) */
 export function qiDeviation(s: GameState, artName: string) {
   const p = s.player;
-  const roll = useRng(s, (r) => r.next());
+  const roll = withWorldRng(s, (r) => r.next());
   let text: string;
   if (roll < 0.7) { p.injuryUntil = curMonth(s) + 3; text = '내상을 입었다. 석 달 동안 수련과 싸움을 할 수 없다.'; }
   else if (roll < 0.95) { p.stage = Math.max(1, p.stage - 1); p.enlightenProgress = 0; p.injuryUntil = curMonth(s) + 6; text = `경지가 한 단계 떨어졌다. (${realmName(p.stage)})`; }
@@ -439,7 +440,7 @@ export function addItem(p: Player, id: string, n = 1) {
   if (it) it.count += n; else p.items.push({ id, count: n });
 }
 
-export function useItem(s: GameState, id: string): string | null {
+export function consumeItem(s: GameState, id: string): string | null {
   const p = s.player;
   const it = p.items.find((i) => i.id === id && i.count > 0);
   if (!it) return '가진 것이 없다';
@@ -523,13 +524,31 @@ export interface FightOutcome {
   text: string;
 }
 
+/** 플레이어의 수련도: 체력·근력·민첩·내공이 경지 상한의 몇 %인가 */
+export const trainedFill = (f: Fighter) => (['con', 'str', 'agi', 'qi'] as const).reduce((a, k) => a + f.stats[k], 0) / 4 / statCap(f.stage);
+
+/** 플레이어가 주로 쓰는 공격 무공의 등급 */
+const playerTier = (p: Player): Tier | null => (p.loadout.attack[0] && ART[p.loadout.attack[0]] ? tierOf(ART[p.loadout.attack[0]]) : null);
+const UNORTHODOX_ARTS = () => [...SECTS.filter((x) => x.align === 'unorthodox').flatMap((x) => artsOfSect(x.id)), ...MISC_ARTS];
+
+/**
+ * 의뢰·조우 상대. 경지 차이(쉬움·보통·위험·생사결)가 실제 승률과 맞도록 플레이어에 맞춘다 (추정치: 1차 조정).
+ * - 능력치: 플레이어 수련도의 93~103% (그 경지 평균의 80% 밑으로는 내리지 않음). 경지 차이만큼 상한이 높아 위 경지일수록 세다
+ * - 무공: (삼류를 벗어나면) 절반은 플레이어 주 무공과 같은 등급, 절반은 한 등급 아래까지 올라온다. 문파 없는 흑도는 사파 무공을 쓴다
+ * - 맹수: 무공 대신 사람보다 질긴 몸과 힘 (체력·근력 1.3배, 상한 무시)
+ * 문파 장문인·장로 같은 세상 인물은 맞추지 않는다.
+ */
 export function makeEnemy(s: GameState, stage: number, sectId: string | null, family?: ArtData['family'], role: Person['role'] = 'wanderer'): Person {
-  return useRng(s, (r) => {
-    const e = makePerson(r, `x${s.world.nextId++}`, { stage, sectId, role, age: r.int(20, 55), month: curMonth(s) });
-    if (!sectId && family) {
-      const art = MISC_ARTS.find((a) => a.family === family);
-      if (art) { e.arts[0] = { artId: art.id, mastery: e.arts[0].mastery }; e.loadout.attack[0] = art.id; }
-    }
+  return withWorldRng(s, (r) => {
+    const beast = role === 'beast';
+    const pt = playerTier(s.player);
+    const minTier = pt && !beast && s.player.stage > 3 ? (r.chance(0.5) ? pt : (['misc', 'misc', 'basic', 'core', 'coreUp'] as Tier[])[tierRank[pt]]) : undefined; // 절반은 같은 등급, 절반은 한 등급 아래
+    const arts = beast ? { pool: MISC_ARTS, family: 'fist' as const } : { minTier, family, pool: sectId ? undefined : UNORTHODOX_ARTS() };
+    const e = makePerson(r, `x${s.world.nextId++}`, { stage, sectId, role, age: r.int(20, 55), month: curMonth(s), arts });
+    const base = typicalFill(stage), want = Math.max(base * 0.8, trainedFill(s.player) * r.range(0.93, 1.03));
+    const cap = statCap(stage);
+    for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) e.stats[k] = Math.round(Math.min(cap, e.stats[k] * (want / base)));
+    if (beast) { e.stats.con = Math.round(e.stats.con * 1.3); e.stats.str = Math.round(e.stats.str * 1.3); e.weapon = null; e.shield = null; }
     return e;
   });
 }
@@ -545,7 +564,7 @@ export function withPreset<T>(result: BattleResult | BattleResult[], fn: () => T
 export const battleItems = (p: Player) => Object.fromEntries(p.items.filter((i) => BATTLE_ITEMS[i.id] && i.count > 0).map((i) => [i.id, i.count]));
 /** 화면에서 수동 전투를 시작할 때 쓰는 전투 객체 */
 export function startBattle(s: GameState, enemy: Person, self?: Fighter, hp0?: number) {
-  return useRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player), hp0 }));
+  return withWorldRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player), foeItems: npcItems(enemy), hp0 }));
 }
 /** 연전에서 이긴 뒤 다음 판 체력: 남은 체력 + 최대 체력의 10% */
 export const TOURNEY_HEAL = 0.1;
@@ -553,7 +572,7 @@ export const nextRoundHp = (r: BattleResult) => Math.min(r.maxHp[0], r.hpLeft[0]
 
 export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string; hp0?: number } = {}): FightOutcome {
   const p = s.player;
-  const result = presets.shift() ?? useRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p), hp0: opts.hp0 }).runAuto());
+  const result = presets.shift() ?? withWorldRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p), foeItems: npcItems(enemy), hp0: opts.hp0 }).runAuto());
   for (const [id, n] of Object.entries(result.itemsUsed)) { const it = p.items.find((x) => x.id === id); if (it) it.count = Math.max(0, it.count - n); }
   p.items = p.items.filter((x) => x.count > 0);
   if (result.itemsUsed.poison) applyTags(s, { poison: result.itemsUsed.poison });
@@ -576,7 +595,7 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
       died = true;
       text = `${enemy.name}에게 패해 목숨을 잃었다.`;
     } else {
-      const months = useRng(s, (r) => r.int(1, 6));
+      const months = withWorldRng(s, (r) => r.int(1, 6));
       p.injuryUntil = curMonth(s) + months;
       text = `${enemy.name}에게 패해 중상을 입고 기절했다. 회복에 ${months}개월이 걸린다.`;
     }
@@ -602,6 +621,7 @@ export function acceptQuest(s: GameState, q: Quest): string | null {
   if (p.activeQuests.length >= 5) return '맡은 의뢰가 너무 많다';
   if (p.activeQuests.some((x) => x.id === q.id)) return '이미 맡았다';
   p.activeQuests.push(q);
+  markGuide(s, 'accept');
   const board = s.world.boards[q.regionId];
   if (board) board.quests = board.quests.filter((x) => x.id !== q.id);
   return null;
@@ -622,7 +642,7 @@ function statCheck(s: GameState, q: Quest, kind: NonNullable<QuestChoice['check'
   const v = p.stats[kind === 'luck' ? 'luck' : kind];
   const need = kind === 'luck' ? 30 : statCap(q.enemyStage) * 0.6;
   const chance = Math.max(0.2, Math.min(0.95, 0.5 * (v / need) + (kind === 'luck' ? 0.3 : 0.1)));
-  return useRng(s, (r) => r.chance(chance));
+  return withWorldRng(s, (r) => r.chance(chance));
 }
 
 export function resolveQuest(s: GameState, questId: string, choiceIdx: number, twistChoice = false): QuestResult | string {
@@ -637,7 +657,7 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
 
   // 반전 확인: 20% 확률로 산적이 굶주린 농민이었다
   if (choice.twist) {
-    const twist = useRng(s, (r) => r.chance(0.2));
+    const twist = withWorldRng(s, (r) => r.chance(0.2));
     if (twist) { res.twist = true; res.text.push('캐보니 산적들은 굶주린 농민이었다. 새 선택지가 열렸다.'); return res; }
     res.text.push('딱히 사연은 없었다. 그냥 도적일 뿐이다.');
     return res;
@@ -681,18 +701,20 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
     if (res.silver) res.text.push(`은자 ${res.silver}냥과 강호 명성 ${res.fame}을 얻었다.`);
     // 기연 확률 = 2% + 행운÷50 (%), 탐색은 3배
     const luckChance = (0.02 + p.stats.luck / 5000) * (q.type === 'explore' ? 3 : 1);
-    if (useRng(s, (r) => r.chance(luckChance))) res.text.push(fortune(s));
+    if (withWorldRng(s, (r) => r.chance(luckChance))) res.text.push(fortune(s));
   } else res.text.push('의뢰를 이루지 못했다.');
 
   if (q.type === 'mission') {
-    if (isRefusal(choice)) {
-      p.membership!.missionRefused++;
-      if (p.membership!.missionRefused >= 2) { applyTags(s, { disobey: 1 }); p.membership!.missionRefused = 0; notify(s, '태만', '문파 임무를 두 번 연속 거절해 경고를 받았다.', 'warn', true); p.membership!.warnings = Math.max(1, p.membership!.warnings); }
-    } else if (p.membership) p.membership.missionRefused = 0;
+    const m = p.membership; // 임무를 들고 있는 사이 파문됐으면 넘어간다
+    if (isRefusal(choice) && m) {
+      m.missionRefused++;
+      if (m.missionRefused >= 2) { applyTags(s, { disobey: 1 }); m.missionRefused = 0; notify(s, '태만', '문파 임무를 두 번 연속 거절해 경고를 받았다.', 'warn', true); if (p.membership) m.warnings = Math.max(1, m.warnings); } // applyTags에서 파문될 수 있다
+    } else if (m) m.missionRefused = 0;
   }
   applyTags(s, tags, choice.align);
   busy(s, q.days, q.title);
   finishQuest(s, q);
+  markGuide(s, 'resolve');
   return res;
 }
 
@@ -700,7 +722,7 @@ export const ROUND_NAMES = ['예선', '준결승', '결승'];
 /** 무림대회 상대 셋: 한 번 정하면 의뢰에 붙여 두어 직접 싸울 때와 결과가 같다 */
 export function tournamentBracket(s: GameState, q: Quest): Person[] {
   const p = s.player;
-  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, Math.max(1, p.stage + round - 1 + useRng(s, (r) => r.int(0, 1))), useRng(s, (r) => r.pick(SECTS).id)));
+  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, Math.max(1, p.stage + round - 1 + withWorldRng(s, (r) => r.int(0, 1))), withWorldRng(s, (r) => r.pick(SECTS).id)));
   return q.bracket;
 }
 
@@ -761,7 +783,7 @@ export function questEnemy(s: GameState, q: Quest): Person {
   if (q.enemy) return q.enemy;
   let e = q.eventId ? EVENT_PERSON(s, q) : null;
   if (!e && q.legendId) { e = makeEnemy(s, q.enemyStage, null, 'sword', 'guardian'); e.name = `${LEGEND[q.legendId].name}의 수호자`; }
-  e ??= makeEnemy(s, q.enemyStage, q.enemySectId, q.enemyFamily);
+  e ??= makeEnemy(s, q.enemyStage, q.enemySectId, q.enemyFamily, q.enemyKind === 'beast' ? 'beast' : 'wanderer');
   if (q.enemyKind === 'beast') { e.name = q.target; e.role = 'beast'; }
   q.enemy = e;
   return e;
@@ -789,13 +811,13 @@ export function abandonQuest(s: GameState, questId: string) {
 // ───────── 기연 ─────────
 export function fortune(s: GameState): string {
   const p = s.player;
-  const roll = useRng(s, (r) => r.next());
+  const roll = withWorldRng(s, (r) => r.next());
   if (roll < 0.3) { addItem(p, 'qipill'); return '기연! 동굴 속 옥함에서 선단 한 알을 얻었다.'; }
-  if (roll < 0.45) { const k = useRng(s, (r) => r.pick(['sense', 'intuition', 'aura', 'alert', 'bone'] as const)); p.special[k] = Math.min(300, p.special[k] + 20); return '기연! 은거 고수에게 한 수 가르침을 받아 깨달음을 얻었다.'; }
+  if (roll < 0.45) { const k = withWorldRng(s, (r) => r.pick(['sense', 'intuition', 'aura', 'alert', 'bone'] as const)); p.special[k] = Math.min(300, p.special[k] + 20); return '기연! 은거 고수에게 한 수 가르침을 받아 깨달음을 얻었다.'; }
   if (roll < 0.6) {
     const missing = Object.entries(s.world.legendOwner).filter(([id, o]) => !o && (p.legendClues[id] ?? 0) < 3).map(([id]) => id);
     if (missing.length) {
-      const id = useRng(s, (r) => r.pick(missing));
+      const id = withWorldRng(s, (r) => r.pick(missing));
       p.legendClues[id] = (p.legendClues[id] ?? 0) + 1;
       if (!p.legendHeard.includes(id)) p.legendHeard.push(id);
       return `기연! 전설 병기 ${LEGEND[id].name}의 단서를 얻었다. (${p.legendClues[id]}/3)`;
@@ -807,7 +829,7 @@ export function fortune(s: GameState): string {
   }
   if (roll < 0.8) { addItem(p, 'greatpill'); return '기연! 고인의 유해 곁에서 대환단을 얻었다.'; }
   if (roll < 0.9) {
-    const art = useRng(s, (r) => r.pick(MISC_ARTS.filter((a) => !p.arts.some((k) => k.artId === a.id))));
+    const art = withWorldRng(s, (r) => r.pick(MISC_ARTS.filter((a) => !p.arts.some((k) => k.artId === a.id))));
     if (art) { learnRaw(s, art.id, 30); return `기연! 떠돌이 고수의 비급으로 ${art.name}을(를) 익혔다.`; }
   }
   p.silver += 300;
@@ -846,6 +868,7 @@ export function challenge(s: GameState, targetId: string): FightOutcome | string
   if (out.won) {
     addFame(s, rank >= 0 ? 300 + (10 - rank) * 50 : 80 + t.stage * 5);
     if (t.sectId) recordStrongest(s, t.sectId, t);
+    legendChoice(s, t, out);
     if (rank >= 0) {
       const myRank = s.world.top10.indexOf(PLAYER_ID);
       if (myRank < 0 || myRank > rank) {
@@ -869,7 +892,7 @@ export function challenge(s: GameState, targetId: string): FightOutcome | string
 export function conquer(s: GameState, sectId: string): FightOutcome | string {
   const b = block(s) ?? injuredBlock(s); if (b) return b;
   const p = s.player;
-  if (p.membership?.rank !== 3) return '문파의 장문인만 다른 문파를 복속시킬 수 있다';
+  if (p.membership?.rank !== 3) return '문파의 우두머리(장문인·교주·가주…)만 다른 문파를 복속시킬 수 있다';
   const st = s.world.sects[sectId];
   if (st.vassalOf === PLAYER_ID) return '이미 복속시켰다';
   if (st.destroyed) return '이미 봉문한 문파다';
@@ -882,37 +905,193 @@ export function conquer(s: GameState, sectId: string): FightOutcome | string {
   if (out.won) {
     st.vassalOf = PLAYER_ID;
     addFame(s, 250);
+    legendChoice(s, leader, out);
     notify(s, '복속', `${SECT[sectId].name}이(가) 그대의 깃발 아래 들어왔다.`, 'good');
     chronicle(s, `${SECT[sectId].name}이(가) ${p.name}에게 복속했다.`, true, true);
   }
   return out;
 }
 
-/** 사파·마교·새외는 장문인에게 도전해 자리를 빼앗을 수 있다 */
+/** 사파·마교·새외는 우두머리(장문인·교주·채주…)에게 도전해 자리를 빼앗을 수 있다 */
 export function challengeLeader(s: GameState): FightOutcome | string {
   const b = block(s) ?? injuredBlock(s); if (b) return b;
   const p = s.player, m = p.membership;
   if (!m) return '소속 문파가 없다';
   const sect = SECT[m.sectId];
-  if (!['unorthodox', 'demonic', 'outland'].includes(sect.align)) return '이 문파에서는 힘으로 장문인 자리를 빼앗을 수 없다';
+  const title = leaderTitle(m.sectId);
+  if (!['unorthodox', 'demonic', 'outland'].includes(sect.align)) return `이 문파에서는 힘으로 ${title} 자리를 빼앗을 수 없다`;
   if (m.sectFame < 600) return '문파 명성 600 이상이어야 도전할 자격이 있다';
   const leader = s.world.sects[m.sectId].leaderId ? s.world.people[s.world.sects[m.sectId].leaderId!] : null;
   if (!leader) { becomeLeader(s); return '빈자리에 올랐다'; }
   const out = fight(s, leader, { lethal: false });
-  busy(s, 15, '장문인 도전');
-  if (out.won) { leader.role = 'elder'; becomeLeader(s); }
+  busy(s, 15, `${title} 도전`);
+  if (out.won) {
+    leader.role = 'elder';
+    out.text += ` ${sect.name}의 ${title} 자리를 빼앗았다.`;
+    becomeLeader(s, leader, out);
+  }
   return out;
 }
 
-export function becomeLeader(s: GameState) {
+/** 문파의 신물: 우두머리 자리와 함께 넘어가는 전설 병기 (문파 이름 → 전설 id) */
+export const SECT_RELIC: Record<string, string> = { 천마신교: 'heavendemon' };
+const relicOf = (sectId: string) => SECT_RELIC[SECT[sectId].name.replace(/\(.*\)/, '')] ?? null;
+
+/** 인물이 들고 있는 전설 병기 */
+export function heldLegends(holder: Person | Player) {
+  return [holder.weapon, holder.shield].filter((w): w is Weapon => !!w?.legendId);
+}
+
+/** 전설 병기를 다른 사람에게 넘긴다. 잃은 NPC는 평범한 병기로 바꿔 든다 */
+export function moveLegend(s: GameState, from: Person, legendId: string, to: Person | Player) {
+  const slot = from.weapon?.legendId === legendId ? 'weapon' : from.shield?.legendId === legendId ? 'shield' : null;
+  if (!slot) return null;
+  const wpn = from[slot]!;
+  from[slot] = slot === 'weapon' ? { uid: `w${s.world.nextId++}`, kind: wpn.kind, grade: 3 } : null;
+  if (to.id === PLAYER_ID) {
+    const p = to as Player;
+    p.inventory.push(wpn);
+    if (!p.legendsSeen.includes(legendId)) p.legendsSeen.push(legendId);
+  } else if (wpn.kind === 'shield') to.shield = wpn;
+  else to.weapon = wpn;
+  s.world.legendOwner[legendId] = to.id;
+  return wpn;
+}
+
+const sealNote = (s: GameState, legendId: string) => {
+  const l = LEGEND[legendId];
+  return s.player.stage < l.reqStage ? `아직 봉인되어 있다. ${realmName(l.reqStage)}에 이르면 깨어난다.` : l.effectText;
+};
+
+function gainLegendNotice(s: GameState, legendId: string, how: string, chron: string, out?: FightOutcome) {
+  const l = LEGEND[legendId];
+  const line = `${how} ${l.name}을(를) 손에 넣었다. ${sealNote(s, legendId)}`;
+  if (out) out.text += ` ${line}`;
+  notify(s, '전설 병기', line, 'good', true);
+  chronicle(s, `${s.player.name}이(가) ${chron} ${l.name}을(를) 얻었다.`, true, true);
+}
+
+/**
+ * 비무·복속에서 전설 병기를 든 자를 꺾으면, 병기가 새 주인을 고를 수 있다.
+ * 설계 추정치: 기본 15%, 상대보다 한 단계 높을 때마다 +4%, 병기 요구 경지에 이르렀으면 +10%, 5~50%.
+ * 천마검은 마공 심법을 쓰는 사람만 고른다. (문파의 신물은 우두머리 자리를 이으면 확률 없이 넘어온다: becomeLeader)
+ */
+export const legendChoiceChance = (myStage: number, foeStage: number, reqStage: number) =>
+  Math.min(0.5, Math.max(0.05, 0.15 + 0.04 * (myStage - foeStage) + (myStage >= reqStage ? 0.1 : 0)));
+
+function legendChoice(s: GameState, foe: Person, out: FightOutcome) {
+  const p = s.player;
+  for (const w of heldLegends(foe)) {
+    const l = LEGEND[w.legendId!];
+    const mind = p.loadout.mind ? ART[p.loadout.mind] : null;
+    if (l.effect.type === 'demonsword' && !mind?.natures.includes('demonic')) {
+      out.text += ` ${l.name}이(가) 그대를 외면했다. 마공을 익힌 자만 주인으로 삼는다.`;
+      continue;
+    }
+    const chance = legendChoiceChance(p.stage, foe.stage, l.reqStage);
+    if (withWorldRng(s, (r) => r.chance(chance))) {
+      moveLegend(s, foe, l.id, p);
+      gainLegendNotice(s, l.id, `${foe.name}을(를) 꺾자 병기가 그대를 새 주인으로 골랐다.`, `${foe.name}을(를) 꺾고 병기의 선택을 받아`, out);
+    } else {
+      out.text += ` ${l.name}은(는) 아직 ${foe.name}의 손을 떠나지 않았다.`;
+    }
+  }
+}
+
+/** 우두머리 자리에 오른다. prev: 물러난 전임자 (신물을 물려받는다) */
+export function becomeLeader(s: GameState, prev?: Person | null, out?: FightOutcome) {
   const p = s.player, m = p.membership!;
   m.rank = 3;
   s.world.sects[m.sectId].leaderId = PLAYER_ID;
   const sect = SECT[m.sectId];
-  const title = sect.name === '천마신교' ? '천마' : `${sect.name} 장문인`;
+  const lt = leaderTitle(m.sectId);
+  const title = sect.name === '천마신교' ? '천마' : `${sect.name} ${lt}`;
   grantTitle(s, title);
-  notify(s, '장문인', `${sect.name}의 장문인이 되었다. 이제 다른 문파를 복속시킬 수 있다.`, 'good', true);
-  chronicle(s, `${p.name}이(가) ${sect.name}의 장문인에 올랐다.`, true, true);
+  notify(s, lt, `${sect.name}의 ${lt}이(가) 되었다. 이제 다른 문파를 복속시킬 수 있다.`, 'good', true);
+  chronicle(s, `${p.name}이(가) ${sect.name}의 ${lt}에 올랐다.`, true, true);
+  // 신물은 자리와 함께 넘어온다. 전임자가 죽었으면 유품으로 받는다
+  const relic = relicOf(m.sectId);
+  if (relic && prev && heldLegends(prev).some((w) => w.legendId === relic)) {
+    moveLegend(s, prev, relic, p);
+    gainLegendNotice(s, relic, `${lt} 자리와 함께`, `${sect.name} ${lt} 자리와 함께`, out);
+  }
+}
+
+/** NPC를 우두머리에 앉힌다. 전임자가 신물을 들고 있었으면 함께 넘긴다 */
+export function installLeader(s: GameState, sectId: string, heir: Person, prev: Person | null) {
+  const st = s.world.sects[sectId];
+  heir.role = 'leader'; st.leaderId = heir.id;
+  const relic = relicOf(sectId);
+  if (prev && relic && heldLegends(prev).some((x) => x.legendId === relic)) moveLegend(s, prev, relic, heir);
+  const lt = leaderTitle(sectId);
+  chronicle(s, `${SECT[sectId].name}의 새 ${lt}으로 ${heir.name}이(가) 올랐다.`);
+}
+
+/** 계승 제안을 띄운다. 답할 때까지 시간이 멈춘다 */
+export function offerSuccession(s: GameState, offer: SuccessionOffer) {
+  s.player.succession = offer;
+  s.settings.paused = true;
+}
+
+/** 계승 제안에 대한 선택지 */
+export function successionChoices(s: GameState): { id: 'accept' | 'decline' | 'force'; label: string; desc: string }[] {
+  const o = s.player.succession;
+  if (!o) return [];
+  const lt = leaderTitle(o.sectId);
+  const rival = o.rivalId ? s.world.people[o.rivalId] : null;
+  if (o.kind === 'heir') {
+    return [
+      { id: 'accept', label: '수락한다', desc: `${lt} 자리에 오른다. ${lt}은(는) 하산할 수 없다.` },
+      { id: 'decline', label: '거절한다', desc: o.reason === 'abdicate' ? '전임자가 자리를 지킨다. 몇 해 동안은 다시 묻지 않는다.' : rival ? `${rival.name}이(가) 자리를 잇는다.` : '자리는 비어 둔다.' },
+    ];
+  }
+  return [
+    { id: 'accept', label: '따른다', desc: `${rival?.name ?? '새 우두머리'}을(를) ${lt}으로 인정한다.` },
+    { id: 'force', label: '힘으로 제압한다', desc: `${rival?.name ?? '새 우두머리'}에게 결투를 걸어 자리를 빼앗는다. 지면 중상을 입고 문파 명성을 잃는다.${SECT[o.sectId].align === 'orthodox' ? ' 정파에서는 하극상으로 기록된다.' : ''}` },
+  ];
+}
+
+/** 계승 제안에 답한다. force는 결투 결과를 돌려준다 */
+export function resolveSuccession(s: GameState, choice: 'accept' | 'decline' | 'force'): FightOutcome | string {
+  const p = s.player, o = p.succession;
+  if (!o) return '받은 제안이 없다';
+  p.succession = null;
+  const m = p.membership;
+  if (!m || m.sectId !== o.sectId || !p.alive) return '이미 지난 일이다';
+  const sect = SECT[o.sectId], lt = leaderTitle(o.sectId);
+  const prev = o.prevId ? s.world.people[o.prevId] ?? null : null;
+  const rival = o.rivalId ? s.world.people[o.rivalId] ?? null : null;
+  if (o.kind === 'heir') {
+    if (choice === 'accept') {
+      if (o.reason === 'abdicate' && prev) {
+        prev.role = 'elder';
+        chronicle(s, `${sect.name}의 ${lt} ${prev.name}이(가) ${p.name}에게 자리를 물려주었다.`, true);
+      }
+      becomeLeader(s, prev);
+      return `${sect.name}의 ${lt} 자리에 올랐다.`;
+    }
+    if (o.reason === 'abdicate') {
+      p.successionCooldown = curMonth(s) + 60;
+      return `${lt}의 지명을 사양했다. ${prev?.name ?? '전임자'}이(가) 자리를 지킨다.`;
+    }
+    if (rival?.alive) { installLeader(s, o.sectId, rival, prev); return `자리를 사양했다. ${rival.name}이(가) ${lt}에 올랐다.`; }
+    return `자리를 사양했다. ${sect.name}의 ${lt} 자리는 비어 있다.`;
+  }
+  // 다른 장로가 자리를 이은 경우
+  if (choice !== 'force' || !rival?.alive) return `${rival?.name ?? '새 우두머리'}을(를) ${lt}으로 따르기로 했다.`;
+  const out = fight(s, rival, { lethal: false });
+  busy(s, 15, `${lt} 자리 다툼`);
+  if (sect.align === 'orthodox') applyTags(s, {}, -5);
+  if (out.won) {
+    rival.role = 'elder';
+    out.text += ` ${rival.name}을(를) 꺾고 ${lt} 자리를 빼앗았다.`;
+    if (sect.align === 'orthodox') { s.world.sects[o.sectId].fame = Math.max(0, s.world.sects[o.sectId].fame - 100); chronicle(s, `${sect.name}에서 하극상이 일어났다.`, true); }
+    becomeLeader(s, rival, out);
+  } else {
+    m.sectFame = Math.max(0, m.sectFame - 150);
+    out.text += ` 자리 다툼에서 밀려나 문파 명성을 잃었다.`;
+  }
+  return out;
 }
 
 // ───────── 재가입 ─────────

@@ -5,15 +5,16 @@ import { GRADE_MULT, GRADE_NAMES, GRADE_PRICE, LEGENDS, WEAPON_TYPES } from '../
 import { REGION, REGIONS } from '../data/world';
 import { TAG_NAMES, codeOf } from '../core/discipline';
 import { ENDINGS } from '../core/endings';
+import { hideGuide, showGuide } from '../core/guide';
 import { EVENT_DEFS } from '../core/events';
-import { SAVE_VERSION, saveGame } from '../core/meta';
+import { exportSaveText, importSaveText, saveGame } from '../core/meta';
 import { moveStats } from '../core/moves';
-import type { EndingId, GameState, Tag } from '../core/types';
+import type { EndingId, Tag } from '../core/types';
 import { ALIGN_NAMES, ARTS, FAMILY_NAMES, NATURE_NAMES, REALMS, SECTS, STAGE_MONTHS, gradeLabel, realmName, statCap } from './uiRules';
 import { Emblem, Hint, Modal } from './common';
 import { Icon } from './Icon';
 import './SettingsScreen.css';
-import { refresh, saveNow, setGame, toast, useGame } from './store';
+import { refresh, saveErrorText, saveNow, saveStatus, setGame, toast, useGame } from './store';
 
 type Page = 'main' | 'sects' | 'arts' | 'weapons' | 'legends' | 'regions' | 'events' | 'system';
 
@@ -23,27 +24,21 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
   const fileRef = useRef<HTMLInputElement>(null);
 
   const exportSave = () => {
-    const blob = new Blob([JSON.stringify(g)], { type: 'application/json' });
+    const blob = new Blob([exportSaveText(g)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `천하쟁패-${g.player.name}-${g.world.startYear + Math.floor(g.world.day / 360)}년.json`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const importSave = async (f: File) => {
-    try {
-      const data = JSON.parse(await f.text()) as GameState;
-      if (!data?.player || !data?.world || (data.version ?? 0) > SAVE_VERSION) throw new Error('형식이 맞지 않는다');
-      if (!confirm(`'${data.player.name}'의 세이브를 지금 슬롯(${g.slot + 1}번)에 불러온다. 지금 진행은 덮어쓰인다.`)) return;
-      data.slot = g.slot;
-      data.notices = [];
-      await saveGame(data);
-      setGame(data);
-      toast('세이브 파일을 불러왔다', 'good');
-      onClose();
-    } catch (e) {
-      toast(`불러오지 못했다: ${(e as Error).message}`, 'bad');
-    }
+    let data;
+    try { data = importSaveText(await f.text(), g.slot); } catch (e) { toast(`불러오지 못했다: ${(e as Error).message}`, 'bad'); return; }
+    if (!confirm(`'${data.player.name}'의 세이브를 지금 슬롯(${g.slot + 1}번)에 불러온다. 지금 진행은 덮어쓰인다.`)) return;
+    try { await saveGame(data); } catch (e) { toast(`불러온 세이브를 저장하지 못했다: ${saveErrorText(e)}`, 'bad'); return; }
+    setGame(data);
+    toast('세이브 파일을 불러왔다', 'good');
+    onClose();
   };
 
   const back = page !== 'main' && <button className="btn sm ghost" onClick={() => setPage('main')} aria-label="설정으로"><Icon name="back" size={15} /></button>;
@@ -60,21 +55,30 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
               <span className="icon-badge"><Icon name="swords" size={20} /></span>
               <div className="set-label">전투 기본<Hint>전투 중에도 버튼 하나로 바꿀 수 있다</Hint></div>
               <div className="seg" style={{ flex: 'none' }}>
-                <button className={g.settings.battleMode !== 'auto' && g.settings.battleMode !== 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); saveNow(); }}>턴제</button>
-                <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); saveNow(); }}>자동</button>
-                {canAction() && <button className={g.settings.battleMode === 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'action'; refresh(); saveNow(); }}>액션</button>}
+                <button className={g.settings.battleMode !== 'auto' && g.settings.battleMode !== 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); void saveNow(); }}>턴제</button>
+                <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); void saveNow(); }}>자동</button>
+                {canAction() && <button className={g.settings.battleMode === 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'action'; refresh(); void saveNow(); }}>액션</button>}
               </div>
             </div>
             <div className="set-row">
               <span className="icon-badge"><Icon name="save" size={20} /></span>
               <div className="set-label">자동 저장<Hint>켜 두면 게임 시간으로 매달, 그리고 행동할 때마다 저장한다. 저장은 이 브라우저 안에 남는다. 브라우저 데이터를 지우면 사라지니 가끔 파일로 내보내 두자.</Hint></div>
               <button className={`btn sm ${g.settings.autosave !== false ? 'jade' : 'ghost'}`} role="switch" aria-checked={g.settings.autosave !== false}
-                onClick={() => { g.settings.autosave = g.settings.autosave === false; refresh(); saveNow(); }}>
+                onClick={() => { g.settings.autosave = g.settings.autosave === false; refresh(); void saveNow(); }}>
                 {g.settings.autosave !== false ? '켜짐' : '꺼짐'}
               </button>
             </div>
+            {saveStatus.failed && <p className="small" role="alert" style={{ color: 'var(--danger)', margin: '4px 0' }}>저장하지 못하고 있다: {saveStatus.message}. 진행을 잃지 않으려면 파일로 내보내 두자.</p>}
+            <div className="set-row">
+              <span className="icon-badge"><Icon name="scroll" size={20} /></span>
+              <div className="set-label">첫걸음 안내<Hint>화면 위에 의뢰·수련·시간 넘기기를 차례로 짚어 주는 안내를 띄운다</Hint></div>
+              <button className={`btn sm ${g.guide && !g.guide.hidden ? 'jade' : 'ghost'}`} role="switch" aria-checked={!!g.guide && !g.guide.hidden}
+                onClick={() => { if (g.guide && !g.guide.hidden) hideGuide(g); else showGuide(g); refresh(); saveNow(); }}>
+                {g.guide && !g.guide.hidden ? '켜짐' : '꺼짐'}
+              </button>
+            </div>
             <div className="tiles set-tiles">
-              <button className="tile" onClick={() => saveNow().then(() => toast('저장했다', 'good'))}><Icon name="save" size={22} />저장하기</button>
+              <button className="tile" onClick={() => void saveNow(true)}><Icon name="save" size={22} />저장하기</button>
               <button className="tile" onClick={exportSave}><Icon name="arrow" size={22} style={{ transform: 'rotate(90deg)' }} />파일로 내보내기</button>
               <button className="tile" onClick={() => fileRef.current?.click()}><Icon name="arrow" size={22} style={{ transform: 'rotate(-90deg)' }} />파일 불러오기</button>
               <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importSave(f); e.target.value = ''; }} />
@@ -90,7 +94,8 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
           </div>
           <button className="btn seal block" onClick={async () => {
             if (g.settings.autosave === false && !confirm('자동 저장이 꺼져 있다. 저장하고 캐릭터 선택으로 돌아가겠는가? (취소하면 저장하지 않고 돌아간다)')) { setGame(null); onExit(); return; }
-            await saveNow(); setGame(null); onExit();
+            if (!(await saveNow()) && !confirm('저장에 실패했다. 그래도 돌아가겠는가? (마지막으로 저장된 뒤의 진행은 사라진다. 먼저 파일로 내보내 두자)')) return;
+            setGame(null); onExit();
           }}><Icon name="exit" size={16} /> 캐릭터 선택으로</button>
         </div>
       )}

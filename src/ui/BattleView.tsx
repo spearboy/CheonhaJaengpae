@@ -382,12 +382,28 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
   return (
     <div className="stack">
       <div className="between"><b>내 차례</b><span className="row">{onAction && <button className="btn sm ghost" onClick={onAction}>액션 전투로</button>}<button className="btn sm ghost" onClick={onAuto}>자동 전투로</button></span></div>
+      <IntentLine b={b} />
       <div className="actions4">
         <button className="btn" onClick={() => setMenu('attack')}>공격 <kbd>1</kbd></button>
         <button className="btn ghost" onClick={() => setMenu('item')}>아이템{items.length ? ` (${items.reduce((s, [, n]) => s + n, 0)})` : ''} <kbd>2</kbd></button>
-        <button className="btn ghost" title="민첩에 비례해 다음 공격을 피할 확률이 오른다" onClick={() => doManual(() => b.act(0, { type: 'evade' }))}>회피 {Math.round(b.stanceValue(0, 'evade'))}% <kbd>3</kbd></button>
-        <button className="btn ghost" title="체력·내공에 비례해 다음 공격의 피해를 줄인다" onClick={() => doManual(() => b.act(0, { type: 'defend' }))}>방어 −{Math.round(b.stanceValue(0, 'defend'))}% <kbd>4</kbd></button>
+        <button className="btn ghost" title="민첩에 비례해 피할 확률이 오른다. 피하면 빈틈을 찔러 반격한다. 차례의 절반만 쓴다" onClick={() => doManual(() => b.act(0, { type: 'evade' }))}>회피 {Math.round(b.stanceValue(0, 'evade'))}% <kbd>3</kbd></button>
+        <button className="btn ghost" title="체력·내공에 비례해 내 다음 차례까지 받는 피해를 줄인다. 절초·비기를 받아내면 먼저 움직인다. 차례의 절반만 쓴다" onClick={() => doManual(() => b.act(0, { type: 'defend' }))}>방어 −{Math.round(b.stanceValue(0, 'defend'))}% <kbd>4</kbd></button>
       </div>
+    </div>
+  );
+}
+
+/** 상대가 다음에 쓰려는 수. 절초·비기는 방어로 받아내거나 회피로 흘려 반격할 때다 */
+function IntentLine({ b }: { b: Battle }) {
+  const it = b.intent[1];
+  if (!it) return null;
+  const heavy = it.move.tier !== 'move';
+  const label = it.move.tier === 'ultimate' ? '비기' : it.move.tier === 'finisher' ? '절초' : '초식';
+  return (
+    <div className={`intent ${heavy ? 'heavy' : ''}`}>
+      <span className="muted small">상대의 기세</span> <b>{label} 「{it.move.name}」</b>{' '}
+      <span className="small">위력 {it.move.power.toFixed(2)}× · 명중 {Math.round(it.move.acc * 100)}%</span>
+      {heavy && <span className="small"> · 큰 수가 온다. 방어로 받아내거나 회피로 흘릴 때</span>}
     </div>
   );
 }

@@ -34,6 +34,7 @@ function emit() {
 }
 
 export function setGame(g: GameState | null) {
+  if (g !== game) { saveStatus.failed = false; saveStatus.message = ''; }
   game = g;
   emit();
 }
@@ -64,17 +65,43 @@ export function fastForward(done: (s: GameState) => boolean, maxDays: number) {
   const n = act((s) => skipUntil(s, done, maxDays));
   const stopped = !done(game) && game.notices.some((x) => x.pause);
   toast(n ? `${n}일이 흘렀다${stopped ? ' — 일이 생겨 멈췄다' : ''}` : '넘길 시간이 없다', 'info');
-  if (game.settings.autosave !== false) saveNow().catch(() => {});
+  if (game.settings.autosave !== false) void saveNow();
 }
 
 export function scheduleSave(delay = 1500) {
   if (game?.settings.autosave === false) return; // 자동 저장을 끄면 수동 저장만
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { if (game) saveGame(game).catch(() => {}); }, delay);
+  saveTimer = setTimeout(() => { saveTimer = null; void saveNow(); }, delay);
 }
-export async function saveNow() {
-  if (saveTimer) clearTimeout(saveTimer);
-  if (game) await saveGame(game);
+
+/** 저장 실패 상태. 실패가 이어지는 동안 토스트는 한 번만 띄우고, 화면에는 계속 표시한다 */
+export const saveStatus = { failed: false, message: '' };
+
+export function saveErrorText(e: unknown): string {
+  const name = (e as { name?: string } | null)?.name;
+  if (name === 'QuotaExceededError') return '브라우저 저장 공간이 부족하다';
+  if (name === 'InvalidStateError' || name === 'SecurityError' || name === 'UnknownError') return '이 브라우저(사생활 보호 모드 등)에서 저장소를 쓸 수 없다';
+  return (e as Error | null)?.message || String(e);
+}
+
+/** 지금 저장한다. 실패해도 던지지 않고 false를 돌려주며, 플레이어에게 알린다. announce면 (직접 누른 저장) 결과를 늘 토스트로 */
+export async function saveNow(announce = false): Promise<boolean> {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (!game) return true;
+  try {
+    await saveGame(game);
+    if (saveStatus.failed) { saveStatus.failed = false; saveStatus.message = ''; if (!announce) toast('다시 저장되었다', 'good'); }
+    if (announce) toast('저장했다', 'good');
+    return true;
+  } catch (e) {
+    console.error('저장 실패', e);
+    const first = !saveStatus.failed;
+    saveStatus.failed = true;
+    saveStatus.message = saveErrorText(e);
+    if (first || announce) toast(`저장하지 못했다: ${saveStatus.message}. 설정에서 파일로 내보내 두자`, 'bad');
+    else emit();
+    return false;
+  }
 }
 
 let toastSeq = 0;

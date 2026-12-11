@@ -1,8 +1,8 @@
 // 타이틀: 슬롯 선택, 새 인물 만들기, 후속 세계
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { REGION } from '../data/world';
 import { CONSTITUTIONS, ORIGINS, joinSect, rollConstitution } from '../core/game';
-import { deleteSlot, hallList, loadGame, newGame, newSequel, saveGame, slotList, type HallEntry, type SlotMeta } from '../core/meta';
+import { deleteSlot, hallList, importSaveText, loadGame, newGame, newSequel, saveGame, slotList, type HallEntry, type SlotMeta } from '../core/meta';
 import { Rng } from '../core/rng';
 import type { GameState, Player } from '../core/types';
 import { sectRegion } from '../core/worldgen';
@@ -11,7 +11,7 @@ import { asset } from './assets';
 import { Emblem, Hint } from './common';
 import { Chip, Icon } from './Icon';
 import './Title.css';
-import { setGame, toast } from './store';
+import { saveErrorText, saveNow, setGame, toast } from './store';
 import { ENDINGS } from '../core/endings';
 
 const HIDDEN_START = ['천외천', '무명곡', '황실무고'];
@@ -21,13 +21,20 @@ export function Title({ onStart }: { onStart: () => void }) {
   const [slots, setSlots] = useState<(SlotMeta | null)[]>([null, null, null]);
   const [hall, setHall] = useState<HallEntry[]>([]);
   const [mode, setMode] = useState<{ kind: 'new'; slot: number; sequel?: HallEntry } | { kind: 'sequel'; slot: number } | null>(null);
-  const reload = () => { slotList().then(setSlots); hallList().then(setHall); };
+  const [err, setErr] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importSlot = useRef(0);
+  const reload = () => {
+    slotList().then(setSlots, (e) => setErr(`저장 목록을 읽지 못했다: ${saveErrorText(e)}`));
+    hallList().then(setHall, (e) => setErr(`명예의 전당을 읽지 못했다: ${saveErrorText(e)}`));
+  };
   useEffect(reload, []);
   const bg = asset('title');
   const face = asset('portrait-player');
 
   const play = async (slot: number) => {
-    const g = await loadGame(slot);
+    let g: GameState | null;
+    try { g = await loadGame(slot); } catch (e) { setErr(`${slot + 1}번 슬롯을 불러오지 못했다: ${saveErrorText(e)}`); return; }
     if (!g) return;
     setGame(g);
     onStart();
@@ -76,7 +83,7 @@ export function Title({ onStart }: { onStart: () => void }) {
                 </div>
                 <div className="slot-acts">
                   <button className="btn" onClick={() => play(i)} aria-label="이어하기"><Icon name="play" size={15} /> 이어하기</button>
-                  <button className="btn sm ghost" aria-label="삭제" title="삭제" onClick={async () => { if (confirm(`${s.name}의 저장을 지우겠는가? 되돌릴 수 없다.`)) { await deleteSlot(i); reload(); } }}><Icon name="exit" size={15} /></button>
+                  <button className="btn sm ghost" aria-label="삭제" title="삭제" onClick={async () => { if (confirm(`${s.name}의 저장을 지우겠는가? 되돌릴 수 없다.`)) { try { await deleteSlot(i); } catch (e) { setErr(`지우지 못했다: ${saveErrorText(e)}`); } reload(); } }}><Icon name="exit" size={15} /></button>
                 </div>
               </>
             ) : (
@@ -86,11 +93,24 @@ export function Title({ onStart }: { onStart: () => void }) {
                 <div className="slot-acts">
                   <button className="btn seal" onClick={() => setMode({ kind: 'new', slot: i })}>+ 새 인물</button>
                   {hall.some((h) => h.generation === 1 && h.endings.length) && <button className="btn sm ghost" onClick={() => setMode({ kind: 'sequel', slot: i })}><Icon name="map" size={15} /> 후속</button>}
+                  <button className="btn sm ghost" title="내보낸 세이브 파일을 이 슬롯에 불러온다" onClick={() => { importSlot.current = i; fileRef.current?.click(); }}>파일 불러오기</button>
                 </div>
               </>
             )}
           </div>
         ))}
+        {err && <p className="small" role="alert" style={{ color: 'var(--danger)', margin: 0 }}>{err}</p>}
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          try {
+            const g = importSaveText(await f.text(), importSlot.current);
+            await saveGame(g);
+            setErr(null);
+            reload();
+          } catch (x) { setErr(`세이브 파일을 불러오지 못했다: ${saveErrorText(x)}`); }
+        }} />
         <div className="chips title-foot"><Chip icon="trophy">명예의 전당 {hall.length}/10</Chip><Hint>혼자 하는 무협 RPG. 저장은 이 브라우저에 남는다.</Hint></div>
       </div>
     </div>
@@ -123,8 +143,8 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
       const err = joinSect(g, sectId);
       if (err) toast(err, 'warn');
     }
-    await saveGame(g);
     setGame(g);
+    await saveNow(); // 실패하면 게임 화면에서 저장 실패를 알린다
     onDone();
   };
 

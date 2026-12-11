@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { natureConflict } from '../../core/combat';
-import { ITEMS, descend, isInjured, learnArt, learnInfo, unlockOf, useItem } from '../../core/game';
+import { ITEMS, descend, isInjured, learnArt, learnInfo, unlockOf, consumeItem } from '../../core/game';
+import { markGuide } from '../../core/guide';
 import { moveStats } from '../../core/moves';
 import { endSeclusion, startSeclusion } from '../../core/sim';
 import type { Player } from '../../core/types';
@@ -52,7 +53,7 @@ export function TrainingTab() {
         <h3>수련 방향 <Hint>{FOCUS.find((f) => f[0] === p.trainingFocus)![3]}. 일이 없을 때 매달 수련한다. 이동·의뢰 중에는 3분의 1만 오른다.</Hint></h3>
         <div className="tiles tt-focus">
           {FOCUS.map(([id, n, icon, d]) => (
-            <button key={id} className={`tile ${p.trainingFocus === id ? 'on' : ''}`} title={d} aria-pressed={p.trainingFocus === id} onClick={() => { p.trainingFocus = id; refresh(); }}>
+            <button key={id} className={`tile ${p.trainingFocus === id ? 'on' : ''}`} title={d} aria-pressed={p.trainingFocus === id} onClick={() => { p.trainingFocus = id; markGuide(g, 'focus'); refresh(); }}>
               <Icon name={icon} size={22} />{n}
             </button>
           ))}
@@ -98,7 +99,7 @@ export function TrainingTab() {
               <div className="art-main">
                 <div className="art-head"><b>{ITEMS[i.id].name}</b> <Chip icon="bag">×{i.count}</Chip> <Hint>{ITEMS[i.id].desc}</Hint></div>
               </div>
-              <button className="btn sm" onClick={() => tryAct((s) => useItem(s, i.id))}>쓴다</button>
+              <button className="btn sm" onClick={() => tryAct((s) => consumeItem(s, i.id))}>쓴다</button>
             </div>
           ))}
         </div>
