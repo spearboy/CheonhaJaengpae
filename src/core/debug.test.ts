@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { debugSetAge, debugSetRealm, parseRealm } from './debug';
+import { debugGiveLegend, debugSetAge, debugSetRealm, legendRows, parseLegend, parseRealm } from './debug';
 import { newGame } from './meta';
 import { ageOf, monthOf, statCap } from './rules';
 import { stepDay } from './sim';
@@ -75,5 +75,41 @@ describe('디버그 나이 설정', () => {
     expect(debugSetAge(s, 10).ok).toBe(false);
     expect(debugSetAge(s, 20.5).ok).toBe(false);
     expect(s.player.birthMonth).toBe(b);
+  });
+});
+
+describe('디버그 전설 병기', () => {
+  it('이름·번호·id를 알아본다', () => {
+    expect(parseLegend('천마검')).toBe('heavendemon');
+    expect(parseLegend('천마검(天魔劍)')).toBe('heavendemon');
+    expect(parseLegend('여의')).toBe('ruyi');
+    expect(parseLegend(1)).toBe('ruyi');
+    expect(parseLegend('taia')).toBe('taia');
+    expect(parseLegend('간장')).toBe('ganjiang');
+    expect(parseLegend(99)).toBeNull();
+    expect(parseLegend('없는칼')).toBeNull();
+  });
+  it('교주가 든 천마검을 빼앗아 오면 교주는 평범한 병기를 들고 주인이 플레이어가 된다', () => {
+    const s = game();
+    const lid = s.world.legendOwner.heavendemon!;
+    expect(debugGiveLegend(s, '천마검').ok).toBe(true);
+    expect(s.world.legendOwner.heavendemon).toBe('player');
+    expect(s.world.people[lid].weapon?.legendId).toBeUndefined();
+    expect(s.player.inventory.filter((w) => w.legendId === 'heavendemon')).toHaveLength(1);
+    expect(debugGiveLegend(s, '천마검').ok).toBe(false); // 두 번 얻지 않는다
+    expect(s.player.inventory.filter((w) => w.legendId === 'heavendemon')).toHaveLength(1);
+  });
+  it('행방불명 병기는 새로 만들어 준다', () => {
+    const s = game();
+    const id = Object.keys(s.world.legendOwner).find((k) => !s.world.legendOwner[k])!;
+    expect(debugGiveLegend(s, id).ok).toBe(true);
+    expect(s.world.legendOwner[id]).toBe('player');
+    expect(s.player.inventory.some((w) => w.legendId === id && w.grade === 4)).toBe(true);
+  });
+  it('목록은 15종 전부를 주인과 함께 보여준다', () => {
+    const s = game();
+    const rows = legendRows(s);
+    expect(rows).toHaveLength(15);
+    expect(rows.find((r) => r.이름.startsWith('천마검'))!.주인).toContain('천마신교');
   });
 });
