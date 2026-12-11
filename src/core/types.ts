@@ -31,7 +31,15 @@ export interface ArtData {
   sub: StatKey;
   desc: string;
   where?: string;
+  /** 무공 고유 특성 (선택). 효과는 rules.ts TRAITS, 계산은 combat.ts */
+  trait?: ArtTrait;
 }
+
+/** 공격 무공 특성 / 심법 특성 / 경공 특성 */
+export type AttackTrait = 'pierce' | 'bleed' | 'drain' | 'stagger' | 'combo' | 'keen' | 'execute' | 'breaker' | 'sure' | 'heavy';
+export type MindTrait = 'guard' | 'regen' | 'insight' | 'fury';
+export type MoveTrait = 'chain' | 'blink' | 'leap' | 'glide';
+export type ArtTrait = AttackTrait | MindTrait | MoveTrait;
 
 export type Stats = Record<StatKey, number>;
 export type Special = Record<SpecialKey, number>;

@@ -7,7 +7,7 @@ import { endSeclusion, startSeclusion } from '../../core/sim';
 import type { Player } from '../../core/types';
 import {
   ART, FAMILY_NAMES, affinity, MASTERY_MONTHS, NATURE_NAMES, SECT, STAGE_MONTHS, STAT_NAMES, artsOfSect, enlightenChance, gradeLabel, masteryCap, masteryName, realmIndex,
-  realmName, statCap, tierOf,
+  realmName, statCap, tierOf, TRAITS,
 } from '../uiRules';
 import { Bar, Hint, IconStat, Modal } from '../common';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
@@ -121,8 +121,9 @@ export function TrainingTab() {
                   <b>{a.name}</b>
                   <span className="chip">{gradeLabel(a)}</span>
                   {a.natures.length > 0 && <span className="chip">{a.natures.map((n) => NATURE_NAMES[n]).join('')}</span>}
+                  {a.trait && <span className="chip trait" title={TRAITS[a.trait].desc}>{TRAITS[a.trait].name}</span>}
                   <AffTag v={affinity(p.gender, a)} />
-                  <Hint>{FAMILY_NAMES[a.family]}. {a.desc} · 극성까지 지식 100 기준 {MASTERY_MONTHS[tierOf(a)] / 12}년{mcap < 100 ? ` · 지금 경지로는 ${mcap}까지` : ''}</Hint>
+                  <Hint>{FAMILY_NAMES[a.family]}. {a.desc}{a.trait ? ` · 특성 ${TRAITS[a.trait].name}: ${TRAITS[a.trait].desc}` : ''} · 극성까지 지식 100 기준 {MASTERY_MONTHS[tierOf(a)] / 12}년{mcap < 100 ? ` · 지금 경지로는 ${mcap}까지` : ''}</Hint>
                 </div>
                 <Bar value={k.mastery} max={100} label="숙련도" />
                 <div className="muted small">{masteryName(k.mastery)} {Math.floor(k.mastery)}/{mcap}</div>
@@ -153,8 +154,9 @@ export function TrainingTab() {
                     <span className="chip">{gradeLabel(a)}</span>
                     <Chip icon="fame" title="필요 문파 명성">{unlockOf(a)}</Chip>
                     {a.grade === 'secret' && <span className="chip gold">장로급</span>}
+                    {a.trait && <span className="chip trait" title={TRAITS[a.trait].desc}>{TRAITS[a.trait].name}</span>}
                     <AffTag v={affinity(p.gender, a)} />
-                    <Hint>{FAMILY_NAMES[a.family]}. {a.desc}</Hint>
+                    <Hint>{FAMILY_NAMES[a.family]}. {a.desc}{a.trait ? ` · 특성 ${TRAITS[a.trait].name}: ${TRAITS[a.trait].desc}` : ''}</Hint>
                   </div>
                   {!info.ok && <div className="muted small">{info.reason}</div>}
                   {info.conflict && <div className="small" style={{ color: 'var(--seal)' }}>상반 심법 · 성공 {Math.round(info.conflict.chance * 100)}% · 실패 시 주화입마</div>}
@@ -184,6 +186,7 @@ function LearnConfirm({ artId, onClose }: { artId: string; onClose: () => void }
       <h2>{a.name} 전수</h2>
       <p>{a.desc}</p>
       <p className="small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · 위력 {a.power} · 배우는 데 한 달</p>
+      {a.trait && <p className="small"><b>특성 {TRAITS[a.trait].name}</b>: {TRAITS[a.trait].desc}</p>}
       {info.closesDescent && <p className="small" style={{ color: 'var(--gold)' }}>핵심 무공이다. 배우면 다시는 스스로 문파를 떠날 수 없다. 떠나는 길은 파문뿐이다.</p>}
       {info.conflict && <p className="small" style={{ color: 'var(--seal)' }}>{minds.map((m) => m.name).join(', ')}과(와) 성질이 상반된다. 성공 확률 {Math.round(info.conflict.chance * 100)}%. 실패하면 주화입마(내상·경지 하락·내공 상실)를 겪는다. 판정은 이미 정해져 있어 다시 불러와도 바뀌지 않는다.</p>}
       <div className="row" style={{ marginTop: 10 }}>

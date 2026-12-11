@@ -86,6 +86,7 @@ p { margin: 0.3em 0; }
 .chip.gold { border-color: var(--gold); background: var(--gold-soft); } .chip.gold svg { color: var(--gold); }
 .chip.warn { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); } .chip.warn svg { color: var(--seal); }
 .chip.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); } .chip.good svg { color: var(--jade); }
+.chip.trait { border-color: var(--jade); color: var(--jade); }
 .pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; background: var(--paper); white-space: nowrap; }
 .pill.warn { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); }
 .pill.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); }

@@ -1,10 +1,12 @@
 // 기획서 '무공 경지', '능력치', '시간과 나이', '세부 결정 사항'의 수치
 import sectsJson from '../data/sects.json';
 import artsJson from '../data/arts.json';
-import type { ArtData, Grade, Person, SectData, Stats } from './types';
+import artsExtra from '../data/arts-extra.json';
+import type { ArtData, Grade, Person, SectData, Stats, ArtTrait } from './types';
 
 export const SECTS = sectsJson as SectData[];
-export const ARTS = artsJson as ArtData[];
+/** 기획서 무공(arts.json) + 문파별 추가 무공(arts-extra.json, scripts/arts-extra/에서 만든다). 초식은 moves.ts가 따로 읽는다 */
+export const ARTS = [...(artsJson as ArtData[]), ...(artsExtra as (ArtData & { moves?: unknown })[]).map(({ moves: _m, ...a }) => a as ArtData)];
 export const SECT = Object.fromEntries(SECTS.map((s) => [s.id, s])) as Record<string, SectData>;
 export const ART = Object.fromEntries(ARTS.map((a) => [a.id, a])) as Record<string, ArtData>;
 export const sectByName = (name: string) => SECTS.find((s) => s.name === name || s.name.replace(/\(.*\)/, '') === name);
@@ -119,6 +121,31 @@ export const FAMILY_NAMES = {
   formation: '진법', poison: '독공', medicine: '의술', craft: '기예',
 } as const;
 export const NATURE_NAMES = { yin: '음', yang: '양', righteous: '정', demonic: '마', buddhist: '불', taoist: '도', hard: '강', soft: '유' } as const;
+/**
+ * 무공 특성. 공격 특성은 그 무공으로 칠 때만, 심법·경공 특성은 장착하면 늘 적용된다.
+ * 모두 대가가 있다(공격력 배수 atk가 1보다 작거나 명중이 떨어지는 식). 수치는 추정치: balance.test.ts·combat.test.ts로 확인.
+ */
+export const TRAITS: Record<ArtTrait, { name: string; desc: string; atk: number }> = {
+  pierce: { name: '파갑', desc: '상대 호신(피해 감소)을 30% 꿰뚫는다. 위력 -7%', atk: 0.93 },
+  bleed: { name: '출혈', desc: '맞히면 20% 확률로 상처를 남겨 상대 차례 두 번 동안 생명력 2.5%씩 깎는다. 위력 -8%', atk: 0.92 },
+  drain: { name: '흡기', desc: '준 피해의 8%만큼 생명력을 되찾는다. 위력 -8%', atk: 0.92 },
+  stagger: { name: '진탕', desc: '맞히면 20% 확률로 상대 행동을 늦춘다. 위력 -5%', atk: 0.95 },
+  combo: { name: '연환', desc: '초식 뒤 18% 확률로 한 번 더 친다(위력 40%). 위력 -7%', atk: 0.93 },
+  keen: { name: '예기', desc: '이 무공으로 칠 때 치명 확률 +10%p, 치명 피해 -15%p', atk: 1 },
+  execute: { name: '절명', desc: '생명력 30% 이하인 상대에게 피해 1.3배. 위력 -7%', atk: 0.93 },
+  breaker: { name: '파진', desc: '방어 자세·호신강기를 절반만 받는다. 위력 -7%', atk: 0.93 },
+  sure: { name: '필중', desc: '명중 +8%p, 상대 회피 절반. 위력 -6%', atk: 0.94 },
+  heavy: { name: '중수', desc: '위력 +8%, 명중 -8%p', atk: 1.08 },
+  guard: { name: '호체', desc: '받는 피해 -5%, 속도 -2%', atk: 1 },
+  regen: { name: '생생', desc: '내 차례마다 생명력 0.8% 회복, 최대 생명력 -5%', atk: 1 },
+  insight: { name: '기감', desc: '치명 +4%p·회피 +2%p, 최대 생명력 -5%', atk: 1 },
+  fury: { name: '폭주', desc: '모든 공격 위력 +6%, 받는 피해 +4%', atk: 1 },
+  chain: { name: '연보', desc: '속도 +1%. 액션 전투에서 두 번 연달아 대시', atk: 1 },
+  blink: { name: '잠영', desc: '치명 +3%p. 액션 전투에서 Shift로 적 등 뒤로', atk: 1 },
+  leap: { name: '등공', desc: '회피 +2%p. 액션 전투에서 공중에서 한 번 더 뛴다', atk: 1 },
+  glide: { name: '어풍', desc: '회피 +1.5%p. 액션 전투에서 활강, 달리기가 빠르다', atk: 1 },
+};
+
 export const ALIGN_NAMES = { orthodox: '정파', unorthodox: '사파', demonic: '마교', neutral: '정사지간', outland: '새외', imperial: '황실' } as const;
 
 export const fmtMoney = (silver: number) => {

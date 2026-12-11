@@ -11,7 +11,15 @@ describe('경공별 액션 특성', () => {
   it('표의 모든 id가 실제 경공 무공이고, 모든 경공이 표에 있다', () => {
     for (const id of Object.keys(QINGGONG)) expect(art(id)?.family).toBe('movement');
     const all = ARTS.filter((a) => a.family === 'movement').map((a) => a.id);
-    expect(all.filter((id) => !QINGGONG[id])).toEqual([]);
+    // 표에 없는 경공은 무공 특성(trait)으로 동작이 정해져야 한다
+    expect(all.filter((id) => !QINGGONG[id] && !art(id)?.trait)).toEqual([]);
+  });
+  it('특성으로 정해지는 추가 경공: 연보는 연속 대시, 잠영은 등 뒤로, 등공은 이단 도약, 어풍은 활강', () => {
+    const byTrait = (t: string) => ARTS.find((a) => a.family === 'movement' && a.trait === t && !QINGGONG[a.id])!;
+    expect(qinggongOf(byTrait('chain')).charges).toBe(2);
+    expect(qinggongOf(byTrait('blink')).blink).toBeGreaterThan(0);
+    expect(qinggongOf(byTrait('leap')).airJumps).toBe(1);
+    expect(qinggongOf(byTrait('glide')).glide).toBe(true);
   });
   it('경공이 없으면 기본 대시 한 번', () => {
     const q = qinggongOf(null);

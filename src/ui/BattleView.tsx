@@ -109,7 +109,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
     if (e.dmg < 0) { pop(e.side, `+${-e.dmg}`, 'heal'); sfx.heal(); move(e.side, 'glow', 0, 700); return; }
     if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); move(e.side, 'glow', 0, 700); return; }
     const ult = e.tier === 'ultimate';
-    const dot = !e.tier && (e.art === '독' || e.art === '주작의 불꽃'); // 독·화상은 몸을 움직이지 않는다
+    const dot = !e.tier && (e.art === '독' || e.art === '주작의 불꽃' || e.art === '출혈'); // 독·화상은 몸을 움직이지 않는다
     // 비기: 외침·기 모으기 0.9초 → 0.8초짜리 큰 동작, 0.5초째에 맞는다. 보통: 0.42초 동작, 0.18초째에 맞는다
     const lead = ult ? 500 : 180;
     const d = (ult ? 900 : 0) + (dot ? 0 : lead);
@@ -315,6 +315,7 @@ function LogLine({ e, name, said }: { e: BattleEvent; name: (s: 0 | 1, e?: Battl
   else if (e.tier === 'step') text = <>{who}이(가) {e.art}의 비기 {mv}를 펼친다</>;
   else if (e.dmg < 0) text = <>{who}이(가) {e.art}(으)로 생명력 {-e.dmg} 회복</>;
   else if (e.miss) text = <>{who}의 {e.art} {mv} — 빗나감{e.note ? ` (${e.note})` : ''}</>;
+  else if (e.art === '출혈') text = <>{name(e.side === 0 ? 1 : 0, e)}의 상처에서 피가 흐른다: {e.dmg}</>;
   else if (e.art === '독' || e.art === '주작의 불꽃') text = <>{e.art}이 {name(e.side === 0 ? 1 : 0, e)}을(를) 태운다: {e.dmg}</>;
   else text = <>{e.tier === 'ultimate' && e.move && !said?.some((x) => x.sit === 'ultimate') ? <>{who}: “{ultimateShout(e.move, e.dmg)}” </> : null}{who}의 {e.art} {mv}{e.tier === 'ultimate' ? ' (비기)' : e.tier === 'finisher' ? ' (절초)' : ''} → {e.dmg}{e.crit ? ' 치명!' : ''}{e.note ? ` · ${e.note}` : ''}</>;
   if (!said?.length) return <div className={cls}>{text}</div>;
