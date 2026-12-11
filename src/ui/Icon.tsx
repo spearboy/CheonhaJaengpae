@@ -2,6 +2,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 const P: Record<string, ReactNode> = {
+  warn: <><path d="M12 3.5L21 19.5H3z" /><path d="M12 10v4.5M12 17v.3" /></>,
   coin: <><circle cx="12" cy="12" r="8" /><rect x="9.5" y="9.5" width="5" height="5" /></>,
   fame: <path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" />,
   calendar: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
