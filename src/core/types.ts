@@ -137,7 +137,7 @@ export interface QuestChoice {
   check?: 'int' | 'agi' | 'luck';
 }
 
-export type QuestType = 'subdue' | 'escort' | 'relief' | 'intel' | 'bounty' | 'duel' | 'explore' | 'mediate' | 'contract' | 'cult' | 'mission' | 'event' | 'rejoin' | 'legend';
+export type QuestType = 'subdue' | 'escort' | 'relief' | 'intel' | 'bounty' | 'duel' | 'explore' | 'mediate' | 'contract' | 'cult' | 'mission' | 'event' | 'rejoin' | 'legend' | 'affair';
 
 export interface Quest {
   id: string;
@@ -158,6 +158,10 @@ export interface Quest {
   choices: QuestChoice[];
   eventId?: string;
   legendId?: string;
+  /** 우두머리 전용 문파 대사 종류 (actions/affairs.ts) */
+  affair?: string;
+  /** 대사가 가리키는 인물·문파 id */
+  affairTarget?: string;
   enemy?: Person; // 정해진 상대 (수동 전투용)
   bracket?: Person[]; // 무림대회 예선·준결승·결승 상대
 }
