@@ -2,7 +2,7 @@
 import { GRADE_MULT, LEGEND, WEAPON_TYPES, type Legend } from '../data/weapons';
 import { Rng } from './rng';
 import { moveStats, movesOf, type MoveInfo } from './moves';
-import { ART, MIND_LIFE, masteryFactor, statCap, tierOf } from './rules';
+import { ART, MIND_LIFE, masteryFactor, realmIndex, statCap, tierOf } from './rules';
 import type { ArtData, Condition, Fighter, KnownArt, Nature } from './types';
 
 /** 피해 배율. 한 단계 위 33%, 한 경지 위 10%, 두 경지 위 1% 미만이 나오도록 combat.test.ts로 맞춤 (빗나감이 있어 전투는 양쪽 합계 약 20수) */
@@ -138,6 +138,24 @@ export const BATTLE_ITEMS: Record<string, { name: string; desc: string }> = {
   poison: { name: '독분', desc: '상대가 행동할 때마다 생명력 6% 피해 (3회). 독 사용으로 기록된다' },
 };
 
+/** NPC가 지니고 나오는 전투 아이템. 인물 id로 정해져서 자동·수동·액션 전투에서 같다 (추정치: 1차 조정) */
+export function npcItems(f: Fighter & { role?: string }): Record<string, number> {
+  const h = Math.abs([...f.id].reduce((x, c) => (x * 31 + c.charCodeAt(0)) | 0, 17));
+  const realm = Math.floor((Math.max(1, f.stage) - 1) / 3);
+  if (f.role === 'beast') return {};
+  if (f.role === 'leader' || f.role === 'elder' || f.role === 'guardian' || f.role === 'ascended') return { salve: 1 + (h % 2), qipill: 1 };
+  const out: Record<string, number> = {};
+  if (h % 100 < 25 + realm * 6) out.salve = 1;
+  if ((h >> 7) % 100 < realm * 5) out.qipill = 1;
+  return out;
+}
+
+/** 다음 수 예고: 상대가 보고 회피·방어를 고를 수 있다 */
+export interface Intent { slot: 0 | 1; move: MoveInfo }
+
+/** 자세를 취하면 행동 게이지를 이만큼까지 남긴다 (한 차례의 절반만 쓰는 셈) */
+export const STANCE_GAUGE = 500;
+
 export type Action =
   | { type: 'attack'; slot: 0 | 1; move: MoveInfo; focus?: 0 | 1 | 2 } // focus: 수동 전투 타이밍 판정 (0 실패, 1 좋음, 2 완벽)
   | { type: 'item'; id: string }
@@ -177,7 +195,10 @@ export class Battle {
   private log: boolean;
   maxActions: number;
 
-  constructor(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number; items?: Record<string, number>; hp0?: number } = {}) {
+  /** 각자 다음에 쓸 공격 초식 (자기 행동이 끝날 때 정한다). 조건 명령·아이템은 그때그때 판단 */
+  intent: [Intent | null, Intent | null] = [null, null];
+
+  constructor(a: Fighter, b: Fighter, rng: Rng, opts: { log?: boolean; maxActions?: number; items?: Record<string, number>; foeItems?: Record<string, number>; hp0?: number } = {}) {
     this.rng = rng;
     this.log = opts.log !== false;
     this.maxActions = opts.maxActions ?? 300;
@@ -188,9 +209,10 @@ export class Battle {
         moveIdx: [0, 0], ultUsed: [false, false], cooldown: {}, mindUlt: false, stepUlt: false, shieldHits: 0, sureEvade: false, stance: null, items,
       };
     };
-    this.S = [mk(a, b, { ...(opts.items ?? {}) }), mk(b, a, {})];
+    this.S = [mk(a, b, { ...(opts.items ?? {}) }), mk(b, a, { ...(opts.foeItems ?? {}) })];
     this.maxHp = [this.S[0].d.hp, this.S[1].d.hp];
     if (opts.hp0 !== undefined) this.S[0].hp = Math.max(1, Math.min(this.maxHp[0], opts.hp0)); // 연전: 앞 판에서 남은 체력으로 시작
+    this.intent = [this.planMove(0, 0), this.planMove(1, 0)];
   }
 
   get done() { return this.S[0].hp <= 0 || this.S[1].hp <= 0 || this.actions >= this.maxActions; }
@@ -222,7 +244,6 @@ export class Battle {
     S[i].gauge = 0;
     this.actions++;
     const me = S[i], foe = S[(1 - i) as 0 | 1];
-    me.stance = null;
     for (const k of Object.keys(me.cooldown)) if (me.cooldown[k] > 0) me.cooldown[k]--;
     if (me.burn > 0) {
       const dmg = Math.round(foe.d.arts[0].atk * 0.06 * me.burn * DMG_SCALE * 2);
@@ -268,7 +289,7 @@ export class Battle {
   stanceValue(i: 0 | 1, kind: 'evade' | 'defend') {
     const f = this.S[i].f;
     const cap = statCap(f.stage);
-    return kind === 'evade' ? Math.min(75, 20 + (f.stats.agi / cap) * 30) : Math.min(70, 25 + (f.stats.con / cap) * 15 + (f.stats.qi / cap) * 15);
+    return kind === 'evade' ? Math.min(75, 20 + (f.stats.agi / cap) * 30) : Math.min(75, 35 + (f.stats.con / cap) * 15 + (f.stats.qi / cap) * 15);
   }
 
   private realmMult(me: Side, foe: Side) {
@@ -281,13 +302,18 @@ export class Battle {
     const me = S[i], foe = S[(1 - i) as 0 | 1];
     const legend = me.d.legend?.effect;
     const ignoreEvade = legend?.type === 'double' && legend.ignoreEvade;
-    const evade = (foe.d.evade + (foe.stance === 'evade' ? this.stanceValue((1 - i) as 0 | 1, 'evade') : 0)) / 100;
+    const heavy = mv?.tier === 'finisher' || mv?.tier === 'ultimate';
+    // 회피 자세는 크게 휘두르는 절초·비기를 더 잘 흘린다
+    const evade = (foe.d.evade + (foe.stance === 'evade' ? this.stanceValue((1 - i) as 0 | 1, 'evade') * (heavy ? 1.5 : 1) : 0)) / 100;
     if (foe.sureEvade || !rng.chance(acc) || (!ignoreEvade && rng.chance(Math.min(0.85, evade)))) {
       foe.sureEvade = false;
       const step = foe.d.move ? rng.pick(movesOf(foe.d.move.art).moves) : undefined;
-      this.push({ side: i, art: artName, dmg: 0, miss: true, note: step ? `${step}(으)로 피함` : foe.stance === 'evade' ? '몸을 날려 피함' : extra, ...mv });
-      if (foe.stance === 'evade') foe.stance = null;
+      const dodged = foe.stance === 'evade';
+      this.push({ side: i, art: artName, dmg: 0, miss: true, note: step ? `${step}(으)로 피함` : dodged ? '몸을 날려 피함' : extra, ...mv });
+      if (dodged) foe.stance = null;
       if (foe.d.legend?.effect.type === 'counter' && foe.hp > 0) this.hit((1 - i) as 0 | 1, foe.d.arts[0].atk * 0.6, 1, '귀영 반격');
+      // 회피 자세로 피하면 빈틈을 찌른다 (반격은 다시 반격당하지 않는다)
+      if (dodged && foe.hp > 0 && mv?.move !== '반격') this.hit((1 - i) as 0 | 1, foe.d.arts[0].atk * (heavy ? 0.9 : 0.5), 1, foe.d.arts[0].art.name, '빈틈', { move: '반격', tier: 'move' });
       return 0;
     }
     let dmg = power * rng.range(0.6, 1.4) * this.realmMult(me, foe) * DMG_SCALE;
@@ -299,7 +325,12 @@ export class Battle {
     if (legend?.type === 'ruyi' && rng.chance(0.22)) { dmg *= 1.5; extra = '거대화'; }
     if (legend?.type === 'execute' && foe.hp / foe.d.hp <= 0.3) dmg *= legend.mult;
     if (legend?.type === 'demonsword' && foe.hp / foe.d.hp <= 0.3) dmg *= 1.2;
-    if (foe.stance === 'defend') { dmg *= 1 - this.stanceValue((1 - i) as 0 | 1, 'defend') / 100; foe.stance = null; extra = extra ?? '막아냄'; }
+    if (foe.stance === 'defend') {
+      dmg *= 1 - this.stanceValue((1 - i) as 0 | 1, 'defend') / 100;
+      // 예고된 절초·비기를 받아내면 피해를 절반 더 줄이고, 흐트러진 상대보다 먼저 움직인다
+      if (heavy) { dmg *= 0.5; foe.gauge += 500; extra = '받아내고 틈을 봄'; }
+      else extra = extra ?? '막아냄';
+    }
     if (foe.shieldHits > 0) { dmg *= 0.75; foe.shieldHits--; }
     const fl = foe.d.legend?.effect;
     if (fl?.type === 'parry' && rng.chance(fl.chance)) { dmg *= 0.5; extra = '태청 흘림'; }
@@ -316,11 +347,21 @@ export class Battle {
     return dmg;
   }
 
-  /** 행동 실행 */
+  /** 행동 실행. 끝나면 다음 초식을 미리 정해 둔다 (예고) */
   act(i: 0 | 1, a: Action, allout = false) {
+    this.S[i].stance = null; // 다른 행동을 하면 자세가 풀린다
+    this.doAct(i, a, allout);
+    this.S[(1 - i) as 0 | 1].stance = null; // 상대의 자세는 내 행동 하나를 받아내면 끝난다
+    this.intent[i] = this.planMove(i, 0);
+  }
+
+  private doAct(i: 0 | 1, a: Action, allout: boolean) {
     const me = this.S[i], foe = this.S[(1 - i) as 0 | 1];
     if (a.type === 'evade' || a.type === 'defend') {
       me.stance = a.type;
+      // 자세는 차례의 절반만 쓰지만, 상대의 수를 받아낼 때까지는 기다린다 (행동 게이지 흔들림 ±10%를 감안해 넉넉히)
+      const foeNeed = (1000 - foe.gauge) / foe.d.speed;
+      me.gauge = Math.min(STANCE_GAUGE, 1000 - foeNeed * me.d.speed * 1.25 - 1);
       this.push({ side: i, art: a.type === 'evade' ? '회피 자세' : '방어 자세', dmg: 0, tier: 'stance', note: `${Math.round(this.stanceValue(i, a.type))}%` });
       return;
     }
@@ -367,6 +408,16 @@ export class Battle {
     }
   }
 
+  /** 액션 전투에서 경공으로 치는 한 수 (천마군림보의 발걸음 등): 장착한 경공의 위력 × mult */
+  stepHit(i: 0 | 1, mult: number): number {
+    const me = this.S[i];
+    if (!me.d.move || this.done) return 0;
+    const { art, mastery } = me.d.move;
+    const s = me.f.stats;
+    const power = art.power * masteryFactor(mastery) * (s[art.main] * 0.8 + s[art.sub] * 0.2) * mult;
+    return this.hit(i, power, 0.9, art.name, undefined, { move: this.rng.pick(movesOf(art).moves), tier: 'step' });
+  }
+
   /** 자동 전투 판단: 조건 명령 → 비기·절초·초식 순 */
   auto(i: 0 | 1): { action: Action; allout: boolean } {
     const me = this.S[i], foe = this.S[(1 - i) as 0 | 1], rng = this.rng;
@@ -382,17 +433,41 @@ export class Battle {
     });
     if (act === 'guard') return { action: { type: 'defend' }, allout: false };
     if (act === 'recover') return { action: { type: 'recover' }, allout: false };
+    // NPC는 위기에 아이템을 쓴다 (플레이어 자동 전투는 아이템을 아끼므로 쓰지 않는다)
+    if (i === 1 && me.hp / me.d.hp <= 0.35) {
+      const id = me.items.salve > 0 ? 'salve' : me.items.qipill > 0 ? 'qipill' : null;
+      if (id && rng.chance(0.8)) return { action: { type: 'item', id }, allout: false };
+    }
+    // 상대의 큰 수를 읽으면 자세로 받는다. 경지가 높고 경계가 날카로울수록 잘 읽는다 (추정치)
+    const foeNext = this.intent[(1 - i) as 0 | 1]?.move;
+    if (foeNext && foeNext.tier !== 'move' && !act && rng.chance(Math.min(0.6, 0.1 + realmIndex(me.f.stage) * 0.05 + me.f.special.alert / 1000))) {
+      return { action: { type: foeNext.tier === 'ultimate' ? 'evade' : 'defend' }, allout: false };
+    }
     const si: 0 | 1 = act === 'slot2' && me.d.arts[1] ? 1 : 0;
-    const slot = me.d.arts[si];
+    const planned = this.intent[i];
+    const move = planned && planned.slot === si && this.usable(i, si, planned.move) ? planned.move : this.planMove(i, si, false).move;
+    return { action: { type: 'attack', slot: si, move }, allout: act === 'allout' };
+  }
+
+  private usable(i: 0 | 1, si: 0 | 1, m: MoveInfo) {
+    const me = this.S[i];
+    return m.tier === 'ultimate' ? !me.ultUsed[si] : m.tier === 'finisher' ? !(me.cooldown[m.name] > 0) : true;
+  }
+
+  /** 다음 공격 초식 고르기: 비기 → 절초 → 초식 차례 */
+  planMove(i: 0 | 1, si: 0 | 1, ahead = true): Intent {
+    const me = this.S[i], foe = this.S[(1 - i) as 0 | 1], rng = this.rng;
+    const slot = me.d.arts[si] ?? me.d.arts[0];
     const ms = moveStats(slot.art, slot.mastery);
     const ult = ms.find((m) => m.tier === 'ultimate')!;
-    const fins = ms.filter((m) => m.tier === 'finisher' && !(me.cooldown[m.name] > 0));
+    // 미리 정할 때(ahead)는 내 차례가 오며 쿨다운이 1 줄어드는 것을 감안한다
+    const fins = ms.filter((m) => m.tier === 'finisher' && !(me.cooldown[m.name] > (ahead ? 1 : 0)));
     const normals = ms.filter((m) => m.tier === 'move');
     let move: MoveInfo;
     if (!me.ultUsed[si] && (foe.hp / foe.d.hp <= 0.6 || me.hp / me.d.hp <= 0.4) && rng.chance(0.5)) move = ult;
     else if (fins.length && rng.chance(0.12 + slot.mastery / 1000)) move = rng.pick(fins);
     else move = normals[me.moveIdx[si] % normals.length];
-    return { action: { type: 'attack', slot: si, move }, allout: act === 'allout' };
+    return { slot: si, move };
   }
 
   /** 끝날 때까지 자동으로 */

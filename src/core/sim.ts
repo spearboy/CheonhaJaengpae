@@ -5,13 +5,13 @@ import { OLD_AGE, arrivalLine, realmNarration } from './dialogue';
 import { checkEndings, grantEndings } from './endings';
 import { endEvents, eventQuests, rollEvents } from './events';
 import {
-  PLAYER_ID, age, becomeLeader, fight, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
+  PLAYER_ID, age, fight, installLeader, offerSuccession, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
 } from './game';
 import { makePerson } from './people';
 import { makeBoard, makeMission } from './quests';
 import {
   ART, BODY, DAYS_PER_MONTH, MASTERY_MONTHS, affinity, SECT, SECTS, STAGE_MONTHS, agingCoef, ageOf, effectiveLifespan, enlightenChance, masteryCap, masteryFactor,
-  monthOf, realmIndex, realmName, statCap, tierOf,
+  leaderTitle, monthOf, realmIndex, realmName, statCap, tierOf,
 } from './rules';
 import { chronicle, curMonth, notify, withWorldRng } from './state';
 import type { GameState, Person, Player, Quest } from './types';
@@ -42,7 +42,7 @@ export function skipUntil(s: GameState, done: (s: GameState) => boolean, maxDays
   while (n < maxDays && !done(s) && s.player.alive && !s.player.retired) {
     stepDay(s);
     n++;
-    if (s.settings.paused || s.notices.some((x) => x.pause)) break;
+    if (s.settings.paused || s.notices.some((x) => x.pause) || s.player.succession) break;
   }
   return n;
 }
@@ -82,7 +82,7 @@ function dayTravel(s: GameState) {
   }
   if (isInjured(s)) return;
   const beast = withWorldRng(s, (r) => r.chance(0.4));
-  const enemy = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade');
+  const enemy = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade', beast ? 'beast' : 'wanderer');
   enemy.name = beast ? withWorldRng(s, (r) => r.pick(['굶주린 이리', '흑곰', '호랑이', '독사 떼'])) : `${enemy.name}(산적)`;
   const out = fight(s, enemy);
   s.lastBattle = { out, title: '이동 중 습격' };
@@ -258,28 +258,49 @@ function stepYear(s: GameState) {
     }
   }
   succession(s);
+  // 죽은 자의 전설 병기는 행방불명이 되어 다시 단서로 찾을 수 있다
+  for (const [lid, owner] of Object.entries(w.legendOwner)) {
+    if (owner && owner !== PLAYER_ID && owner !== s.player.succession?.prevId && w.people[owner] && !w.people[owner].alive) w.legendOwner[lid] = null;
+  }
   refreshTop10(s);
   withWorldRng(s, (r) => rollEvents(s, r));
 }
 
+/** 노쇠한 우두머리가 후계를 지명하는 나이와 해마다의 확률 (설계 추정치) */
+export const ABDICATE_AGE = 70;
+export const ABDICATE_CHANCE = 0.35;
+
 function succession(s: GameState) {
   const w = s.world;
+  const p = s.player;
   for (const sect of SECTS) {
     const st = w.sects[sect.id];
     if (st.destroyed) continue;
     const members = Object.values(w.people).filter((x) => x.alive && x.sectId === sect.id);
-    const leaderAlive = st.leaderId === PLAYER_ID || (st.leaderId && w.people[st.leaderId]?.alive);
+    if (p.succession?.sectId === sect.id) continue; // 플레이어의 답을 기다리는 중
+    const old = st.leaderId && st.leaderId !== PLAYER_ID ? w.people[st.leaderId] : null;
+    const leaderAlive = st.leaderId === PLAYER_ID || !!old?.alive;
+    const lt = leaderTitle(sect.id);
+    const best = members.filter((x) => x.role === 'elder').sort((a, b) => b.stage - a.stage)[0];
+    const eligible = p.membership?.sectId === sect.id && p.alive && p.membership.rank >= 2;
+    const playerHeir = eligible && (!best || p.stage >= best.stage);
     if (!leaderAlive) {
-      const p = s.player;
-      const best = members.filter((x) => x.role === 'elder').sort((a, b) => b.stage - a.stage)[0];
-      if (p.membership?.sectId === sect.id && p.alive && p.membership.rank >= 2 && (!best || p.stage >= best.stage)) {
-        becomeLeader(s);
-      } else if (best) {
-        best.role = 'leader'; st.leaderId = best.id;
-        chronicle(s, `${sect.name}의 새 장문인으로 ${best.name}이(가) 올랐다.`);
-        if (p.membership?.sectId === sect.id) notify(s, '장문인 교체', `${sect.name}의 새 장문인으로 ${best.name}이(가) 올랐다.`, 'event');
-      } else st.leaderId = null;
       st.fame = Math.max(0, st.fame - 100);
+      if (playerHeir) {
+        st.leaderId = null;
+        notify(s, `${lt} 계승`, `${sect.name}의 ${lt}${old ? ` ${old.name}` : ''}이(가) 세상을 떠났다. 장로들이 그대를 후계로 추대했다.`, 'event');
+        offerSuccession(s, { sectId: sect.id, kind: 'heir', reason: 'death', prevId: old?.id ?? null, rivalId: best?.id ?? null });
+      } else if (best) {
+        installLeader(s, sect.id, best, old);
+        if (eligible) {
+          notify(s, `${lt} 계승`, `${sect.name}의 새 ${lt}으로 ${best.name}이(가) 올랐다. 따를지, 힘으로 자리를 빼앗을지 정해야 한다.`, 'event');
+          offerSuccession(s, { sectId: sect.id, kind: 'rival', reason: 'death', prevId: old?.id ?? null, rivalId: best.id });
+        } else if (p.membership?.sectId === sect.id) notify(s, `${lt} 교체`, `${sect.name}의 새 ${lt}으로 ${best.name}이(가) 올랐다.`, 'event');
+      } else st.leaderId = null;
+    } else if (old && playerHeir && curMonth(s) >= (p.successionCooldown ?? 0) && ageOf(old, curMonth(s)) >= ABDICATE_AGE && withWorldRng(s, (r) => r.chance(ABDICATE_CHANCE))) {
+      // 노쇠한 우두머리가 살아서 자리를 물려주려 한다
+      notify(s, `${lt} 계승`, `늙은 ${lt} ${old.name}이(가) 그대를 후계로 지명했다.`, 'event');
+      offerSuccession(s, { sectId: sect.id, kind: 'heir', reason: 'abdicate', prevId: old.id, rivalId: null });
     }
     // 세대교체: 인원이 줄면 새 제자를 받는다
     if (members.length < 5) {

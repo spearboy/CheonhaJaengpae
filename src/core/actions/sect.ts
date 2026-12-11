@@ -3,7 +3,7 @@ import { REGION } from '../../data/world';
 import { natureConflict } from '../combat';
 import { canJoin } from '../discipline';
 import { masterWelcome } from '../dialogue';
-import { ART, DAYS_PER_MONTH, SECT, artsOfSect, gradeLabel, realmIndex, realmName, tierOf } from '../rules';
+import { ART, DAYS_PER_MONTH, SECT, artsOfSect, gradeLabel, leaderTitle, realmIndex, realmName, tierOf } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type GameState } from '../types';
 import { PLAYER_ID } from './player';
@@ -53,7 +53,7 @@ export function descend(s: GameState): string | null {
   const p = s.player, m = p.membership;
   if (!m) return '소속 문파가 없다';
   if (m.learnedCore) return '핵심 무공을 배운 뒤에는 스스로 떠날 수 없다. 떠나는 길은 파문뿐이다';
-  if (m.rank >= 3) return '장문인은 하산할 수 없다';
+  if (m.rank >= 3) return `${leaderTitle(m.sectId)}은(는) 하산할 수 없다`;
   const sect = SECT[m.sectId];
   p.pastSects.push(m.sectId);
   p.descents++;

@@ -12,3 +12,24 @@
 .wt-item > .btn { flex: none; }
 .subtabs button svg { vertical-align: -0.2em; }
 .section > h3 { flex-wrap: wrap; } /* ⓘ 설명이 제목 아래 줄로 펼쳐지게 */
+
+/* 지도 + 지역 상세 */
+.map-layout { display: flex; flex-direction: column; }
+.map-side { display: contents; } /* 좁은 화면: 지도 → 상세 → 안내 → 강호 대사 순으로 쌓인다 */
+.map-layout .worldmap { order: 0; }
+.map-detail { order: 1; margin: 8px 0 4px; } /* 예전 블록 흐름의 여백 겹침과 같은 간격 */
+.map-feature { display: none; }
+.map-detail.idle { display: none; }
+.map-hint { order: 2; margin-top: 4px; }
+.map-side > .section { order: 3; margin: 18px 0 0; }
+@media (min-width: 960px) {
+  /* 지도 왼쪽, 상세 오른쪽. 상단 막대(약 86px)·하단 탭(약 58px)·여백을 뺀 높이에 지도를 맞춘다 */
+  .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: 'map side' 'hint side'; gap: 6px 20px; align-items: start; }
+  .map-layout .worldmap { grid-area: map; aspect-ratio: auto; height: calc(100dvh - 280px); min-height: 440px; max-height: none; }
+  .map-hint { grid-area: hint; margin-top: 0; }
+  .map-side { grid-area: side; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 100px; max-height: calc(100dvh - 180px); overflow-y: auto; }
+  .map-detail, .map-detail.idle { display: flex; margin: 0; }
+  .map-side > .section { margin: 0; }
+  .map-detail { align-items: flex-start; }
+  .map-feature { display: block; margin-top: 6px; color: var(--ink-2); } /* 넓은 화면에서는 ⓘ 안의 지역 설명을 바로 펼쳐 둔다 */
+}

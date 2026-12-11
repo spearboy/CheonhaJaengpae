@@ -1,7 +1,7 @@
 import { FAMILY_WEAPON, GRADE_NAMES, WEAPON_TYPES, type WeaponGrade } from '../../data/weapons';
 import { TAG_ALIGN, TAG_NAMES, codeOf, judge } from '../discipline';
 import { ART, SECT, ageOf, artsOfSect } from '../rules';
-import { chronicle, curMonth, notify } from '../state';
+import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type Expulsion, type GameState, type Person, type Player, type Tag, type Weapon } from '../types';
 import { PLAYER_ID } from './player';
 
@@ -46,7 +46,7 @@ export function applyTags(s: GameState, tags: Partial<Record<Tag, number>>, alig
         for (const [ft, th] of Object.entries(code.forbidden) as [Tag, (number | null)[]][]) {
           if (th[3] != null && !th[0] && !th[1] && !th[2]) continue;
           const c = p.membership.tags[ft] ?? 0;
-          if (c > 0 && Math.random() < 0.25) p.membership.tags[ft] = c - 1;
+          if (c > 0 && withWorldRng(s, (r) => r.chance(0.25))) p.membership.tags[ft] = c - 1;
         }
       }
     }

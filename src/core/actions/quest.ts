@@ -1,6 +1,7 @@
 import { LEGEND } from '../../data/weapons';
 import { codeOf } from '../discipline';
 import { applyEventChoice, EVENT } from '../events';
+import { markGuide } from '../guide';
 import { isRefusal, lethalQuest, TWIST_CHOICES } from '../quests';
 import { MISC_ARTS, SECT, SECTS, realmName, statCap } from '../rules';
 import { chronicle, notify, withWorldRng } from '../state';
@@ -18,6 +19,7 @@ export function acceptQuest(s: GameState, q: Quest): string | null {
   if (p.activeQuests.length >= 5) return '맡은 의뢰가 너무 많다';
   if (p.activeQuests.some((x) => x.id === q.id)) return '이미 맡았다';
   p.activeQuests.push(q);
+  markGuide(s, 'accept');
   const board = s.world.boards[q.regionId];
   if (board) board.quests = board.quests.filter((x) => x.id !== q.id);
   return null;
@@ -101,14 +103,16 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   } else res.text.push('의뢰를 이루지 못했다.');
 
   if (q.type === 'mission') {
-    if (isRefusal(choice)) {
-      p.membership!.missionRefused++;
-      if (p.membership!.missionRefused >= 2) { applyTags(s, { disobey: 1 }); p.membership!.missionRefused = 0; notify(s, '태만', '문파 임무를 두 번 연속 거절해 경고를 받았다.', 'warn', true); p.membership!.warnings = Math.max(1, p.membership!.warnings); }
-    } else if (p.membership) p.membership.missionRefused = 0;
+    const m = p.membership; // 임무를 들고 있는 사이 파문됐으면 넘어간다
+    if (isRefusal(choice) && m) {
+      m.missionRefused++;
+      if (m.missionRefused >= 2) { applyTags(s, { disobey: 1 }); m.missionRefused = 0; notify(s, '태만', '문파 임무를 두 번 연속 거절해 경고를 받았다.', 'warn', true); if (p.membership) m.warnings = Math.max(1, m.warnings); } // applyTags에서 파문될 수 있다
+    } else if (m) m.missionRefused = 0;
   }
   applyTags(s, tags, choice.align);
   busy(s, q.days, q.title);
   finishQuest(s, q);
+  markGuide(s, 'resolve');
   return res;
 }
 
@@ -177,7 +181,7 @@ export function questEnemy(s: GameState, q: Quest): Person {
   if (q.enemy) return q.enemy;
   let e = q.eventId ? EVENT_PERSON(s, q) : null;
   if (!e && q.legendId) { e = makeEnemy(s, q.enemyStage, null, 'sword', 'guardian'); e.name = `${LEGEND[q.legendId].name}의 수호자`; }
-  e ??= makeEnemy(s, q.enemyStage, q.enemySectId, q.enemyFamily);
+  e ??= makeEnemy(s, q.enemyStage, q.enemySectId, q.enemyFamily, q.enemyKind === 'beast' ? 'beast' : 'wanderer');
   if (q.enemyKind === 'beast') { e.name = q.target; e.role = 'beast'; }
   q.enemy = e;
   return e;

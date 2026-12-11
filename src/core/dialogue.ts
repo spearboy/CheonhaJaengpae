@@ -2,6 +2,7 @@
 import type { Rng } from './rng';
 import { SECT, realmIndex } from './rules';
 import type { Person, Player } from './types';
+import { BY_FLAVOR, FLAVOR_SECTS, type Flavor } from '../data/barks';
 
 export type Rep = 'nameless' | 'hero' | 'villain' | 'top10' | 'expelled' | 'known';
 export type Speaker = 'civilian' | 'orthodox' | 'evil' | 'demonic' | 'beast' | 'leader' | 'top10' | 'hidden' | 'guardian' | 'origin' | 'ascended' | 'imperial' | 'neutral' | 'outland';
@@ -101,7 +102,7 @@ const OPEN: Record<Speaker, Partial<Record<Rep | 'any', string[]>>> = {
     villain: ['같은 어둠 속에 있어도 왕은 하나다.'],
     any: ['천마께서 보고 계신다!', '마의 길에 들어선 자는 뒤를 돌아보지 않는다.', '네 피로 교의 제단을 적시리라.'],
   },
-  leader: { any: ['장문인으로서 직접 상대해 주지.', '이 자리까지 올라온 것만으로도 칭찬받을 만하다. 허나 여기까지다.', '문파의 이름을 걸고 물러서지 않겠다.'] },
+  leader: { any: ['문파의 주인으로서 직접 상대해 주지.', '이 자리까지 올라온 것만으로도 칭찬받을 만하다. 허나 여기까지다.', '문파의 이름을 걸고 물러서지 않겠다.'] },
   top10: { any: ['천하십대고수의 이름은 거저 얻은 게 아니다.', '오랜만에 손이 근질거리는군.', '덤벼라. 강호의 높이를 보여 주마.'] },
   hidden: { any: ['…이름은 묻지 마라. 검이 대신 답할 테니.', '경지로 강함을 재는 자는 내 초식을 알아보지 못한다.', '(아무 말 없이 검을 뽑는다)'] },
   guardian: { any: ['백 년을 기다렸다. 자격이 있는지 보자.', '이 병기는 주인을 가린다. 증명해라.', '(돌처럼 굳어 있던 수호자가 눈을 뜬다)'] },
@@ -146,13 +147,24 @@ export function battleLines(enemy: Person, p: Player, rep: Rep, top: string[], s
   const table = OPEN[sp];
   const pool = table[rep] ?? table.any ?? OPEN.evil.any!;
   const tone = p.alignment >= 30 ? 'good' : p.alignment <= -30 ? 'evil' : 'neutral';
+  // 문파 기풍(소림·무당·당가·녹림 등)이 있으면 그 말투를 섞는다
+  const f = sp === 'beast' || sp === 'guardian' ? null : flavorOf(enemy.sectId);
+  const fl = f ? BY_FLAVOR[f] : undefined;
+  const mix = (base: readonly string[], extra: readonly string[] | undefined, s: number) => pick(extra?.length ? [...extra, ...extra, ...base] : base, s);
   return {
     speaker: sp,
-    open: pick(pool, seed),
+    open: mix(pool, fl?.open, seed),
     reply: pick(REPLY[tone], seed >> 3),
-    foeLose: pick(WIN_FOE[sp] ?? WIN_FOE.any, seed >> 5),
-    foeWin: pick(LOSE_FOE[sp] ?? LOSE_FOE.any, seed >> 7),
+    foeLose: mix(WIN_FOE[sp] ?? WIN_FOE.any, fl?.defeat, seed >> 5),
+    foeWin: mix(LOSE_FOE[sp] ?? LOSE_FOE.any, fl?.victory, seed >> 7),
   };
+}
+
+/** 문파 이름으로 말투 기풍을 찾는다 (없으면 null) */
+export function flavorOf(sectId: string | null | undefined): Flavor | null {
+  const name = sectId ? SECT[sectId]?.name : undefined;
+  if (!name) return null;
+  return (Object.keys(FLAVOR_SECTS) as Flavor[]).find((k) => FLAVOR_SECTS[k].some((n) => name.includes(n))) ?? null;
 }
 
 const SHOUT = ['받아라, {m}!', '{m}!', '이것이 나의 {m}이다!', '보아라 — {m}!', '마지막이다. {m}!', '{m}… 끝을 보자!'];

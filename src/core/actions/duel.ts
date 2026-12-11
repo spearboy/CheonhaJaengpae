@@ -1,13 +1,15 @@
 import { REGION } from '../../data/world';
-import { DAYS_PER_MONTH, SECT, monthOf } from '../rules';
+import { DAYS_PER_MONTH, SECT, leaderTitle, monthOf } from '../rules';
 import { chronicle, curMonth, notify } from '../state';
 import { type Expulsion, type GameState } from '../types';
 import { computeTop10 } from '../worldgen';
 import { PLAYER_ID } from './player';
 import { addFame, age, applyTags, block, busy, grantTitle, injuredBlock, isInjured } from './common';
 import { type FightOutcome, fight, makeEnemy, recordStrongest, strongestOf } from './battle';
+import { becomeLeader, legendChoice } from './leader';
 
 // ───────── 비무와 도전 ─────────
+
 export function duelNeedFame(rank: number) { return 500 + (10 - rank) * 300; }
 
 /** 천하십대고수나 문파 최강자에게 비무첩을 보낸다 */
@@ -25,6 +27,7 @@ export function challenge(s: GameState, targetId: string): FightOutcome | string
   if (out.won) {
     addFame(s, rank >= 0 ? 300 + (10 - rank) * 50 : 80 + t.stage * 5);
     if (t.sectId) recordStrongest(s, t.sectId, t);
+    legendChoice(s, t, out);
     if (rank >= 0) {
       const myRank = s.world.top10.indexOf(PLAYER_ID);
       if (myRank < 0 || myRank > rank) {
@@ -48,7 +51,7 @@ export function challenge(s: GameState, targetId: string): FightOutcome | string
 export function conquer(s: GameState, sectId: string): FightOutcome | string {
   const b = block(s) ?? injuredBlock(s); if (b) return b;
   const p = s.player;
-  if (p.membership?.rank !== 3) return '문파의 장문인만 다른 문파를 복속시킬 수 있다';
+  if (p.membership?.rank !== 3) return '문파의 우두머리(장문인·교주·가주…)만 다른 문파를 복속시킬 수 있다';
   const st = s.world.sects[sectId];
   if (st.vassalOf === PLAYER_ID) return '이미 복속시켰다';
   if (st.destroyed) return '이미 봉문한 문파다';
@@ -61,37 +64,32 @@ export function conquer(s: GameState, sectId: string): FightOutcome | string {
   if (out.won) {
     st.vassalOf = PLAYER_ID;
     addFame(s, 250);
+    legendChoice(s, leader, out);
     notify(s, '복속', `${SECT[sectId].name}이(가) 그대의 깃발 아래 들어왔다.`, 'good');
     chronicle(s, `${SECT[sectId].name}이(가) ${p.name}에게 복속했다.`, true, true);
   }
   return out;
 }
 
-/** 사파·마교·새외는 장문인에게 도전해 자리를 빼앗을 수 있다 */
+/** 사파·마교·새외는 우두머리(장문인·교주·채주…)에게 도전해 자리를 빼앗을 수 있다 */
 export function challengeLeader(s: GameState): FightOutcome | string {
   const b = block(s) ?? injuredBlock(s); if (b) return b;
   const p = s.player, m = p.membership;
   if (!m) return '소속 문파가 없다';
   const sect = SECT[m.sectId];
-  if (!['unorthodox', 'demonic', 'outland'].includes(sect.align)) return '이 문파에서는 힘으로 장문인 자리를 빼앗을 수 없다';
+  const title = leaderTitle(m.sectId);
+  if (!['unorthodox', 'demonic', 'outland'].includes(sect.align)) return `이 문파에서는 힘으로 ${title} 자리를 빼앗을 수 없다`;
   if (m.sectFame < 600) return '문파 명성 600 이상이어야 도전할 자격이 있다';
   const leader = s.world.sects[m.sectId].leaderId ? s.world.people[s.world.sects[m.sectId].leaderId!] : null;
   if (!leader) { becomeLeader(s); return '빈자리에 올랐다'; }
   const out = fight(s, leader, { lethal: false });
-  busy(s, 15, '장문인 도전');
-  if (out.won) { leader.role = 'elder'; becomeLeader(s); }
+  busy(s, 15, `${title} 도전`);
+  if (out.won) {
+    leader.role = 'elder';
+    out.text += ` ${sect.name}의 ${title} 자리를 빼앗았다.`;
+    becomeLeader(s, leader, out);
+  }
   return out;
-}
-
-export function becomeLeader(s: GameState) {
-  const p = s.player, m = p.membership!;
-  m.rank = 3;
-  s.world.sects[m.sectId].leaderId = PLAYER_ID;
-  const sect = SECT[m.sectId];
-  const title = sect.name === '천마신교' ? '천마' : `${sect.name} 장문인`;
-  grantTitle(s, title);
-  notify(s, '장문인', `${sect.name}의 장문인이 되었다. 이제 다른 문파를 복속시킬 수 있다.`, 'good', true);
-  chronicle(s, `${p.name}이(가) ${sect.name}의 장문인에 올랐다.`, true, true);
 }
 
 // ───────── 재가입 ─────────
