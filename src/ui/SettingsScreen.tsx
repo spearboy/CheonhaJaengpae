@@ -10,7 +10,7 @@ import { EVENT_DEFS } from '../core/events';
 import { exportSaveText, importSaveText, saveGame } from '../core/meta';
 import { moveStats } from '../core/moves';
 import type { EndingId, Tag } from '../core/types';
-import { ALIGN_NAMES, ARTS, FAMILY_NAMES, NATURE_NAMES, REALMS, SECTS, STAGE_MONTHS, gradeLabel, realmName, statCap } from './uiRules';
+import { ALIGN_NAMES, ARTS, FAMILY_NAMES, NATURE_NAMES, REALMS, SECTS, STAGE_MONTHS, gradeLabel, realmName, statCap, TRAITS } from './uiRules';
 import { Emblem, Hint, Modal } from './common';
 import { Icon } from './Icon';
 import './SettingsScreen.css';
@@ -168,11 +168,12 @@ function ArtsGuide() {
       <Hint label="위력 기준">위력: 잡기 0.8 · 기본 1.0 · 핵심 1.2~1.3 · 비전 1.4 (극성 기준, 입문은 85%). 심법은 위력 대신 내공 성장 배율.</Hint>
       {list.slice(0, 120).map((a) => (
         <div key={a.id} className="card click" onClick={() => setOpen(open === a.id ? null : a.id)}>
-          <div className="between"><b>{a.name}</b><span className="muted small">{a.sectId ? SECTS.find((s) => s.id === a.sectId)?.name : '잡기'} · {FAMILY_NAMES[a.family]} · {gradeLabel(a)}</span></div>
+          <div className="between"><b>{a.name}</b><span className="muted small">{a.sectId ? SECTS.find((s) => s.id === a.sectId)?.name : '잡기'} · {FAMILY_NAMES[a.family]} · {gradeLabel(a)}{a.trait ? ` · ${TRAITS[a.trait].name}` : ''}</span></div>
           <div className="small">{a.desc}</div>
           {open === a.id && (
             <div className="small" style={{ marginTop: 4 }}>
               <p>성질: {a.natures.map((n) => NATURE_NAMES[n]).join('·') || '없음'} · {a.family === 'mind' ? `내공 성장 ×${a.power}` : `위력 ${a.power}`}</p>
+              {a.trait && <p>특성 <b>{TRAITS[a.trait].name}</b>: {TRAITS[a.trait].desc}</p>}
               {moveStats(a, 100).map((m) => <p key={m.name}>「{m.name}」 {m.tier === 'move' ? '초식' : m.tier === 'finisher' ? '절초' : '비기'} · 위력 {m.power.toFixed(2)}× · 명중 {Math.round(m.acc * 100)}%</p>)}
             </div>
           )}

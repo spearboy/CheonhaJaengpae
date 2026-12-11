@@ -1,0 +1,8565 @@
+[
+ {
+  "id": "s0x1",
+  "name": "나한십팔수",
+  "sectId": "s0",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "buddhist",
+   "yang",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "나한당 승려가 처음 익히는 손 수법. 묵직한 손바닥이 상대 기혈을 흔든다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "나한탁발",
+    "나한복호",
+    "나한헌과"
+   ],
+   "finishers": [
+    "십팔나한진수"
+   ],
+   "ultimate": "나한귀진"
+  }
+ },
+ {
+  "id": "s0x2",
+  "name": "달마검법",
+  "sectId": "s0",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "buddhist",
+   "yang",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "달마원에서 전하는 무딘 듯 무거운 검. 막는 칼을 통째로 부순다",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "달마면벽",
+    "척리서귀",
+    "구년벽관"
+   ],
+   "finishers": [
+    "달마참마"
+   ],
+   "ultimate": "달마서래"
+  }
+ },
+ {
+  "id": "s0x3",
+  "name": "반야장",
+  "sectId": "s0",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "buddhist",
+   "yang",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "반야당의 장법. 손바닥의 경력이 호신강기 안쪽까지 스민다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "반야심인",
+    "공적무상",
+    "색공불이"
+   ],
+   "finishers": [
+    "대반야벽"
+   ],
+   "ultimate": "반야바라밀"
+  }
+ },
+ {
+  "id": "s0x4",
+  "name": "일위도강",
+  "sectId": "s0",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "갈대 한 줄기를 밟고 강을 건넜다는 달마의 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "답로부평",
+    "갈대일엽"
+   ],
+   "finishers": [
+    "일위도해"
+   ],
+   "ultimate": "도강무흔"
+  }
+ },
+ {
+  "id": "s0x5",
+  "name": "금강부동신공",
+  "sectId": "s0",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "buddhist",
+   "yang",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "움직이지 않는 산처럼 버티는 소림 호체 비전. 몸은 무거워진다",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "금강부동",
+    "반석심"
+   ],
+   "finishers": [],
+   "ultimate": "금강부동신"
+  }
+ },
+ {
+  "id": "s1x1",
+  "name": "무당검 기초",
+  "sectId": "s1",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "무당 제자가 처음 쥐는 검. 빠르지 않지만 헛치지 않는다",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "무당선검",
+    "청풍서래",
+    "학립송정"
+   ],
+   "finishers": [
+    "무당분광"
+   ],
+   "ultimate": "무당일검"
+  }
+ },
+ {
+  "id": "s1x2",
+  "name": "태극도",
+  "sectId": "s1",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "qi",
+  "desc": "원을 그리며 받아 넘기는 도법. 막는 칼을 휘감아 무너뜨린다",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "운수태극",
+    "포호귀산",
+    "사신회도"
+   ],
+   "finishers": [
+    "태극붕도"
+   ],
+   "ultimate": "태극무극도"
+  }
+ },
+ {
+  "id": "s1x3",
+  "name": "진무칠절검",
+  "sectId": "s1",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "진무대제의 일곱 검. 한 번 휘두르면 다음 검이 따라 나온다",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "칠성연환",
+    "진무탕마",
+    "현천일선"
+   ],
+   "finishers": [
+    "칠절연주"
+   ],
+   "ultimate": "진무귀원"
+  }
+ },
+ {
+  "id": "s1x4",
+  "name": "매운종",
+  "sectId": "s1",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "구름을 밟고 두 번 솟는 제운종의 갈래",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "운중답보",
+    "학비충천"
+   ],
+   "finishers": [
+    "매운번신"
+   ],
+   "ultimate": "운상기봉"
+  }
+ },
+ {
+  "id": "s1x5",
+  "name": "태청현공",
+  "sectId": "s1",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "숨이 끊기지 않는 한 몸을 되살리는 무당 장로의 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "태청순환",
+    "무위자연"
+   ],
+   "finishers": [],
+   "ultimate": "생생불식"
+  }
+ },
+ {
+  "id": "s2x1",
+  "name": "매화장",
+  "sectId": "s2",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "매화 꽃잎처럼 손끝이 급소를 찾는 화산 장법",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "매화점설",
+    "낙화유수",
+    "홍매일점"
+   ],
+   "finishers": [
+    "매화난분"
+   ],
+   "ultimate": "매화만개장"
+  }
+ },
+ {
+  "id": "s2x2",
+  "name": "낙화검",
+  "sectId": "s2",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "꽃이 지듯 이어지는 화산 쾌검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "낙영빈분",
+    "화우연천",
+    "일지춘"
+   ],
+   "finishers": [
+    "낙화유정"
+   ],
+   "ultimate": "만화귀일"
+  }
+ },
+ {
+  "id": "s2x3",
+  "name": "매화보",
+  "sectId": "s2",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "매화 가지 사이를 건너뛰는 화산 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "매영번신",
+    "홍매도약"
+   ],
+   "finishers": [
+    "오판매화"
+   ],
+   "ultimate": "매향표표"
+  }
+ },
+ {
+  "id": "s2x4",
+  "name": "자하검기",
+  "sectId": "s2",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "자하신공의 기운을 검끝에 실어 호신강기를 꿰뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "자하일선",
+    "자운동래",
+    "화산귀운"
+   ],
+   "finishers": [
+    "자하만천"
+   ],
+   "ultimate": "자하검강"
+  }
+ },
+ {
+  "id": "s2x5",
+  "name": "암향소혼검",
+  "sectId": "s2",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.4,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "은은한 향처럼 다가와 목숨을 거두는 화산 비전 검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "암향부동",
+    "소혼일점",
+    "매향천리"
+   ],
+   "finishers": [
+    "암향만리"
+   ],
+   "ultimate": "암향소혼"
+  }
+ },
+ {
+  "id": "s3x1",
+  "name": "아미자",
+  "sectId": "s3",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "buddhist",
+   "yin",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "아미 비구니가 소매에 숨기는 쌍침. 가볍지만 정확하다",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "아미쌍침",
+    "금정점혈",
+    "소매낙화"
+   ],
+   "finishers": [
+    "아미연주"
+   ],
+   "ultimate": "금정불광"
+  }
+ },
+ {
+  "id": "s3x2",
+  "name": "금정불광장",
+  "sectId": "s3",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "buddhist",
+   "yin",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "금정산 불빛처럼 은은하게 기혈을 흔드는 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "금정회광",
+    "보현합장",
+    "일념정심"
+   ],
+   "finishers": [
+    "불광보조"
+   ],
+   "ultimate": "금정만광"
+  }
+ },
+ {
+  "id": "s3x3",
+  "name": "청음검",
+  "sectId": "s3",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "buddhist",
+   "yin",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "맑은 소리만 남기는 아미 쾌검. 피하려 해도 따라붙는다",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "청음일현",
+    "운하일점",
+    "아미월영"
+   ],
+   "finishers": [
+    "청음난무"
+   ],
+   "ultimate": "청음무상"
+  }
+ },
+ {
+  "id": "s3x4",
+  "name": "아미보",
+  "sectId": "s3",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "산길을 오르내리며 다듬은 가벼운 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "운봉보",
+    "아미섬신"
+   ],
+   "finishers": [
+    "금정보련"
+   ],
+   "ultimate": "만불조종"
+  }
+ },
+ {
+  "id": "s3x5",
+  "name": "자항보도공",
+  "sectId": "s3",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "buddhist",
+   "yin",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "자비의 배로 중생을 건넌다는 아미 비전 심법. 상처가 절로 아문다",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "자항보도",
+    "연화정심"
+   ],
+   "finishers": [],
+   "ultimate": "보살자항"
+  }
+ },
+ {
+  "id": "s4x1",
+  "name": "곤륜쾌검",
+  "sectId": "s4",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "설산 바람처럼 몰아치는 곤륜 입문 쾌검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "곤륜설섬",
+    "곤륜회풍",
+    "빙곡추성"
+   ],
+   "finishers": [
+    "설봉연검"
+   ],
+   "ultimate": "곤륜일소"
+  }
+ },
+ {
+  "id": "s4x2",
+  "name": "곤륜장",
+  "sectId": "s4",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "산을 미는 듯한 곤륜의 장법",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "곤륜압정",
+    "설산붕괴",
+    "옥허추장"
+   ],
+   "finishers": [
+    "곤륜붕산"
+   ],
+   "ultimate": "곤륜개천"
+  }
+ },
+ {
+  "id": "s4x3",
+  "name": "운룡구현",
+  "sectId": "s4",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "구름 속 용처럼 공중에서 몸을 아홉 번 뒤챈다",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "운룡탐조",
+    "구현번신"
+   ],
+   "finishers": [
+    "운룡출운"
+   ],
+   "ultimate": "구현승천"
+  }
+ },
+ {
+  "id": "s4x4",
+  "name": "양의검진",
+  "sectId": "s4",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "str",
+  "desc": "두 사람이 음양을 이뤄 막는 칼을 깨는 곤륜 검진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "양의합벽",
+    "음양교착",
+    "곤륜쌍검"
+   ],
+   "finishers": [
+    "양의쇄진"
+   ],
+   "ultimate": "양의귀원"
+  }
+ },
+ {
+  "id": "s4x5",
+  "name": "천룡팔식",
+  "sectId": "s4",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "str",
+  "sub": "agi",
+  "desc": "곤륜 장문이 마교와 싸우며 다듬은 여덟 검",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "천룡탐해",
+    "용음설산",
+    "파운참"
+   ],
+   "finishers": [
+    "천룡팔절"
+   ],
+   "ultimate": "천룡귀천"
+  }
+ },
+ {
+  "id": "s5x1",
+  "name": "공동권",
+  "sectId": "s5",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "공동산 바위를 치며 단련한 우직한 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "공동포권",
+    "개산일권",
+    "철벽붕권"
+   ],
+   "finishers": [
+    "공동연타"
+   ],
+   "ultimate": "공동파산권"
+  }
+ },
+ {
+  "id": "s5x2",
+  "name": "칠상검",
+  "sectId": "s5",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "칠상권의 경력을 검에 옮겨 일곱 군데 상처를 남긴다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "칠상일검",
+    "상심참",
+    "상폐참"
+   ],
+   "finishers": [
+    "칠상난무"
+   ],
+   "ultimate": "칠상귀원검"
+  }
+ },
+ {
+  "id": "s5x3",
+  "name": "복호장",
+  "sectId": "s5",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "범을 꿇리는 공동파 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "복호하산",
+    "맹호회두",
+    "공동압산"
+   ],
+   "finishers": [
+    "복호연장"
+   ],
+   "ultimate": "복호귀산"
+  }
+ },
+ {
+  "id": "s5x4",
+  "name": "공동신행보",
+  "sectId": "s5",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "산비탈을 뛰어오르며 익힌 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "공동답석",
+    "신행첩보"
+   ],
+   "finishers": [
+    "공동번신"
+   ],
+   "ultimate": "비천신행"
+  }
+ },
+ {
+  "id": "s5x5",
+  "name": "칠상진기",
+  "sectId": "s5",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "칠상권의 근본. 남을 다치게 하는 만큼 자신도 다친다",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "칠상운기",
+    "역혈상신"
+   ],
+   "finishers": [],
+   "ultimate": "칠상폭기"
+  }
+ },
+ {
+  "id": "s6x1",
+  "name": "점창쾌수",
+  "sectId": "s6",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "손이 칼보다 빠르다는 점창의 수법",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "섬전수",
+    "쾌영장",
+    "일지점창"
+   ],
+   "finishers": [
+    "쾌수연환"
+   ],
+   "ultimate": "점창쾌영"
+  }
+ },
+ {
+  "id": "s6x2",
+  "name": "유성검",
+  "sectId": "s6",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "유성처럼 한 번에 급소를 긋는 쾌검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "유성일섬",
+    "성락천변",
+    "추성탈월"
+   ],
+   "finishers": [
+    "유성우"
+   ],
+   "ultimate": "유성만천"
+  }
+ },
+ {
+  "id": "s6x3",
+  "name": "창산보",
+  "sectId": "s6",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "점창산 열아홉 봉우리를 건너는 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "창산답설",
+    "십구봉보"
+   ],
+   "finishers": [
+    "창산환영"
+   ],
+   "ultimate": "점창비영"
+  }
+ },
+ {
+  "id": "s6x4",
+  "name": "낙안검법",
+  "sectId": "s6",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "기러기 떼가 떨어지듯 검이 연달아 내리꽂힌다",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "낙안회선",
+    "평사낙안",
+    "안행천리"
+   ],
+   "finishers": [
+    "낙안연주"
+   ],
+   "ultimate": "백안귀소"
+  }
+ },
+ {
+  "id": "s6x5",
+  "name": "분광화우검",
+  "sectId": "s6",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "agi",
+  "sub": "str",
+  "desc": "빛을 쪼개 비처럼 뿌리는 점창 비전 쾌검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "분광일섬",
+    "화우천리",
+    "광영난비"
+   ],
+   "finishers": [
+    "분광만천"
+   ],
+   "ultimate": "분광화우"
+  }
+ },
+ {
+  "id": "s7x1",
+  "name": "청성검법",
+  "sectId": "s7",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "청성산 안개 속에서 다듬은 단정한 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "청성낙하",
+    "운무검",
+    "청운직상"
+   ],
+   "finishers": [
+    "청성삼첩"
+   ],
+   "ultimate": "청성귀운"
+  }
+ },
+ {
+  "id": "s7x2",
+  "name": "최심수",
+  "sectId": "s7",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "최심장의 갈래. 손바닥이 닿으면 경력이 심맥까지 스민다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "최심일장",
+    "단맥수",
+    "청성잠경"
+   ],
+   "finishers": [
+    "최심연환"
+   ],
+   "ultimate": "최심탈백"
+  }
+ },
+ {
+  "id": "s7x3",
+  "name": "송풍보",
+  "sectId": "s7",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "소나무 사이 바람을 타는 청성 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "송풍답엽",
+    "청성비운"
+   ],
+   "finishers": [
+    "송도만리"
+   ],
+   "ultimate": "송풍무영"
+  }
+ },
+ {
+  "id": "s7x4",
+  "name": "청성비검",
+  "sectId": "s7",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "int",
+  "desc": "검을 날려 멀리서 목숨을 노리는 청성 비술",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "비검전신",
+    "청성일점",
+    "회선비검"
+   ],
+   "finishers": [
+    "비검연주"
+   ],
+   "ultimate": "청성만검"
+  }
+ },
+ {
+  "id": "s7x5",
+  "name": "현문무상공",
+  "sectId": "s7",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "청성 장로가 닦는 현문의 끝. 몸은 가벼워지고 기감은 날카로워진다",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "현문정좌",
+    "무상무념"
+   ],
+   "finishers": [],
+   "ultimate": "현문통천"
+  }
+ },
+ {
+  "id": "s8x1",
+  "name": "종남장",
+  "sectId": "s8",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "종남산 도인들이 흔히 익히는 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "종남추장",
+    "현천일장",
+    "북두압정"
+   ],
+   "finishers": [
+    "종남연장"
+   ],
+   "ultimate": "종남귀일"
+  }
+ },
+ {
+  "id": "s8x2",
+  "name": "현천검",
+  "sectId": "s8",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "하늘 문을 가르듯 내리치는 종남 검",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "현천벽운",
+    "개천일검",
+    "종남단봉"
+   ],
+   "finishers": [
+    "현천붕검"
+   ],
+   "ultimate": "현천귀원"
+  }
+ },
+ {
+  "id": "s8x3",
+  "name": "종남보",
+  "sectId": "s8",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "종남산 절벽을 오르는 보법",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "종남답벽",
+    "현천번신"
+   ],
+   "finishers": [
+    "종남비상"
+   ],
+   "ultimate": "등천일보"
+  }
+ },
+ {
+  "id": "s8x4",
+  "name": "북두칠성검",
+  "sectId": "s8",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "북두칠성 자리를 차례로 찌르는 일곱 검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "천추일점",
+    "천선연격",
+    "요광귀성"
+   ],
+   "finishers": [
+    "칠성연주"
+   ],
+   "ultimate": "북두귀원"
+  }
+ },
+ {
+  "id": "s8x5",
+  "name": "종남현문검",
+  "sectId": "s8",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "str",
+  "sub": "agi",
+  "desc": "화산을 넘으려 종남 장문이 다듬은 비전 검. 호신을 꿰뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "현문일섬",
+    "종남개천",
+    "무극투검"
+   ],
+   "finishers": [
+    "현문만검"
+   ],
+   "ultimate": "종남천하"
+  }
+ },
+ {
+  "id": "s9x1",
+  "name": "타구권",
+  "sectId": "s9",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "개방 거지들이 들개를 쫓으며 익힌 막무가내 권",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "타구일격",
+    "견폐수",
+    "걸개탁권"
+   ],
+   "finishers": [
+    "타구연타"
+   ],
+   "ultimate": "타구무적"
+  }
+ },
+ {
+  "id": "s9x2",
+  "name": "취팔선보",
+  "sectId": "s9",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "술 취한 여덟 신선처럼 휘청이며 피하는 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "취선요보",
+    "비틀번신"
+   ],
+   "finishers": [
+    "팔선과해"
+   ],
+   "ultimate": "취선무영"
+  }
+ },
+ {
+  "id": "s9x3",
+  "name": "소요장",
+  "sectId": "s9",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "항룡십팔장으로 가기 전 익히는 개방 연환 장법",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "소요일장",
+    "연파삼첩",
+    "걸개추장"
+   ],
+   "finishers": [
+    "소요연장"
+   ],
+   "ultimate": "소요만리"
+  }
+ },
+ {
+  "id": "s9x4",
+  "name": "봉법 타구진",
+  "sectId": "s9",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "str",
+  "desc": "타구봉 여럿이 에워싸 막는 자를 무너뜨리는 개방 진법",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "타구포위",
+    "봉영쇄로",
+    "견진압박"
+   ],
+   "finishers": [
+    "타구대진"
+   ],
+   "ultimate": "천하걸개진"
+  }
+ },
+ {
+  "id": "s9x5",
+  "name": "혼원일기공",
+  "sectId": "s9",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "개방 방주가 대대로 잇는 호체 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "혼원운기",
+    "일기관통"
+   ],
+   "finishers": [],
+   "ultimate": "혼원불괴"
+  }
+ },
+ {
+  "id": "s10x1",
+  "name": "숭산장",
+  "sectId": "s10",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "숭산 고봉처럼 무겁게 내리누르는 장법",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "숭양압정",
+    "태실일장",
+    "소실붕석"
+   ],
+   "finishers": [
+    "숭산붕장"
+   ],
+   "ultimate": "숭악압천"
+  }
+ },
+ {
+  "id": "s10x2",
+  "name": "만악조종검",
+  "sectId": "s10",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "오악을 거느리려는 숭산의 패도 검",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "만악귀종",
+    "숭양개산",
+    "영악참"
+   ],
+   "finishers": [
+    "조종일검"
+   ],
+   "ultimate": "오악독존"
+  }
+ },
+ {
+  "id": "s10x3",
+  "name": "한빙면장",
+  "sectId": "s10",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "한빙진기를 실은 장. 맞으면 몸이 굳어 움직임이 늦다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "한빙일장",
+    "빙결경맥",
+    "설한삼첩"
+   ],
+   "finishers": [
+    "한빙연장"
+   ],
+   "ultimate": "한빙만리"
+  }
+ },
+ {
+  "id": "s10x4",
+  "name": "숭양보",
+  "sectId": "s10",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "숭산 절벽을 오르내리는 보법",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "숭양답운",
+    "태실도약"
+   ],
+   "finishers": [
+    "숭양비상"
+   ],
+   "ultimate": "숭악등천"
+  }
+ },
+ {
+  "id": "s10x5",
+  "name": "숭산패검결",
+  "sectId": "s10",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "str",
+  "sub": "agi",
+  "desc": "오악을 하나로 묶으려던 숭산 장문의 비전 검",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "패검일섬",
+    "숭산독보",
+    "오악일통"
+   ],
+   "finishers": [
+    "패검만천"
+   ],
+   "ultimate": "숭산패천"
+  }
+ },
+ {
+  "id": "s11x1",
+  "name": "태산권",
+  "sectId": "s11",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "태산 바위를 깨며 익힌 묵직한 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "태산압정",
+    "반석일권",
+    "옥황붕권"
+   ],
+   "finishers": [
+    "태산연권"
+   ],
+   "ultimate": "태산붕권"
+  }
+ },
+ {
+  "id": "s11x2",
+  "name": "오대부검",
+  "sectId": "s11",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "태산의 다섯 대부송처럼 버티며 부수는 검",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "대부일검",
+    "송근반석",
+    "태산직하"
+   ],
+   "finishers": [
+    "오송붕검"
+   ],
+   "ultimate": "대부귀근"
+  }
+ },
+ {
+  "id": "s11x3",
+  "name": "반석보",
+  "sectId": "s11",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "바위를 밟듯 단단한 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "반석일보",
+    "태산퇴보"
+   ],
+   "finishers": [
+    "반석연보"
+   ],
+   "ultimate": "태산부동보"
+  }
+ },
+ {
+  "id": "s11x4",
+  "name": "일관천풍검",
+  "sectId": "s11",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "해를 꿰뚫는 듯한 태산의 장대한 한 검",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "일관천풍",
+    "남천문",
+    "옥황정"
+   ],
+   "finishers": [
+    "천풍대검"
+   ],
+   "ultimate": "일관장홍"
+  }
+ },
+ {
+  "id": "s11x5",
+  "name": "태악진산공",
+  "sectId": "s11",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "태산을 등에 진 듯한 호체 비전 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "태악운기",
+    "진산심"
+   ],
+   "finishers": [],
+   "ultimate": "태악불동"
+  }
+ },
+ {
+  "id": "s12x1",
+  "name": "형산장",
+  "sectId": "s12",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "변초를 숨긴 가벼운 장법",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "형산운무",
+    "회안수",
+    "연봉점"
+   ],
+   "finishers": [
+    "형산연장"
+   ],
+   "ultimate": "형산귀운"
+  }
+ },
+ {
+  "id": "s12x2",
+  "name": "소상야우검",
+  "sectId": "s12",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "소상강 밤비처럼 끊이지 않는 검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "야우연편",
+    "소상추월",
+    "상강일점"
+   ],
+   "finishers": [
+    "야우연주"
+   ],
+   "ultimate": "소상만우"
+  }
+ },
+ {
+  "id": "s12x3",
+  "name": "형산운무보",
+  "sectId": "s12",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "안개 속으로 사라졌다 나타나는 보법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "운무잠영",
+    "형봉환보"
+   ],
+   "finishers": [
+    "운무환형"
+   ],
+   "ultimate": "형산무영"
+  }
+ },
+ {
+  "id": "s12x4",
+  "name": "백변귀영검",
+  "sectId": "s12",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "백 번 변하다 귀신처럼 급소를 찌르는 형산 비검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "귀영일섬",
+    "백변탈혼",
+    "환운사"
+   ],
+   "finishers": [
+    "귀영난무"
+   ],
+   "ultimate": "백변무상"
+  }
+ },
+ {
+  "id": "s12x5",
+  "name": "형산현음공",
+  "sectId": "s12",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "거문고 소리처럼 기감을 맑게 하는 형산 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "현음정좌",
+    "금심일현"
+   ],
+   "finishers": [],
+   "ultimate": "현음통령"
+  }
+ },
+ {
+  "id": "s13x1",
+  "name": "항산장",
+  "sectId": "s13",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "상대 기혈을 다스려 제 몸을 추스르는 항산 비구니의 장법",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "자비수",
+    "항산추장",
+    "정심일장"
+   ],
+   "finishers": [
+    "항산연장"
+   ],
+   "ultimate": "대비장"
+  }
+ },
+ {
+  "id": "s13x2",
+  "name": "만화검",
+  "sectId": "s13",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "수많은 꽃처럼 흩어지지만 헛치지 않는 항산 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "만화난영",
+    "백화점설",
+    "불광일선"
+   ],
+   "finishers": [
+    "만화연주"
+   ],
+   "ultimate": "만화귀원"
+  }
+ },
+ {
+  "id": "s13x3",
+  "name": "항산보",
+  "sectId": "s13",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "좁은 산길에서 다듬은 재빠른 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "항산첩보",
+    "정심회보"
+   ],
+   "finishers": [
+    "항산연보"
+   ],
+   "ultimate": "항산비영"
+  }
+ },
+ {
+  "id": "s13x4",
+  "name": "자비검진",
+  "sectId": "s13",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "agi",
+  "desc": "여러 비구니가 둘러싸 칼을 거두게 하는 검진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "자비포위",
+    "연화쇄진",
+    "자비만불"
+   ],
+   "finishers": [
+    "자비대진"
+   ],
+   "ultimate": "자항검진"
+  }
+ },
+ {
+  "id": "s13x5",
+  "name": "정심보리공",
+  "sectId": "s13",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "buddhist",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "맑은 마음이 상처를 다스린다는 항산 비전 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "보리정좌",
+    "정심회원"
+   ],
+   "finishers": [],
+   "ultimate": "보리만개"
+  }
+ },
+ {
+  "id": "s14x1",
+  "name": "전진검 기초",
+  "sectId": "s14",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "전진교 도사들이 처음 배우는 단정한 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "전진일점",
+    "중양직하",
+    "현문검"
+   ],
+   "finishers": [
+    "전진삼첩"
+   ],
+   "ultimate": "전진귀일"
+  }
+ },
+ {
+  "id": "s14x2",
+  "name": "금안공",
+  "sectId": "s14",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "금빛 기러기처럼 높이 솟아 내리치는 권각",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "금안부공",
+    "안락평사",
+    "중양퇴"
+   ],
+   "finishers": [
+    "금안붕권"
+   ],
+   "ultimate": "금안천리"
+  }
+ },
+ {
+  "id": "s14x3",
+  "name": "금안공 신법",
+  "sectId": "s14",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "높이 솟구쳐 몸을 뒤채는 전진의 신법",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "금안번신",
+    "일학충천"
+   ],
+   "finishers": [
+    "금안비상"
+   ],
+   "ultimate": "금안귀천"
+  }
+ },
+ {
+  "id": "s14x4",
+  "name": "일양지",
+  "sectId": "s14",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "int",
+  "desc": "손가락 하나에 순양의 기를 모아 호신을 뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "일양점맥",
+    "순양일지",
+    "양기관혈"
+   ],
+   "finishers": [
+    "일양연지"
+   ],
+   "ultimate": "일양귀원"
+  }
+ },
+ {
+  "id": "s14x5",
+  "name": "선천북두검",
+  "sectId": "s14",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yang"
+  ],
+  "power": 1.4,
+  "main": "str",
+  "sub": "agi",
+  "desc": "선천공과 북두진을 한 사람의 검에 담은 전진 비전",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "선천일검",
+    "북두연환",
+    "중양귀일"
+   ],
+   "finishers": [
+    "선천칠성"
+   ],
+   "ultimate": "선천귀원"
+  }
+ },
+ {
+  "id": "s15x1",
+  "name": "오뢰장",
+  "sectId": "s15",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "손바닥에 뇌기를 실어 상대를 저리게 한다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "오뢰일장",
+    "뇌정압",
+    "천뢰수"
+   ],
+   "finishers": [
+    "오뢰연장"
+   ],
+   "ultimate": "오뢰굉정"
+  }
+ },
+ {
+  "id": "s15x2",
+  "name": "모산도검술",
+  "sectId": "s15",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "agi",
+  "desc": "부적을 붙인 검으로 사기를 쫓는 모산 검술",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "도부일검",
+    "진사검",
+    "모산직하"
+   ],
+   "finishers": [
+    "팔괘검부"
+   ],
+   "ultimate": "모산참사"
+  }
+ },
+ {
+  "id": "s15x3",
+  "name": "축지술",
+  "sectId": "s15",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "땅을 접어 순식간에 등 뒤로 가는 모산 술법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "축지일보",
+    "둔형"
+   ],
+   "finishers": [
+    "축지천리"
+   ],
+   "ultimate": "축지무형"
+  }
+ },
+ {
+  "id": "s15x4",
+  "name": "구천현녀부",
+  "sectId": "s15",
+  "grade": "core",
+  "family": "craft",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "qi",
+  "desc": "부적 불꽃이 살을 태워 상처를 남긴다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "현녀부화",
+    "소혼부",
+    "금광주"
+   ],
+   "finishers": [
+    "구천부진"
+   ],
+   "ultimate": "현녀강림"
+  }
+ },
+ {
+  "id": "s15x5",
+  "name": "상청대동공",
+  "sectId": "s15",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "모산 장로가 닦는 상청파의 심법. 기감이 귀신같아진다",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "대동정좌",
+    "상청존사"
+   ],
+   "finishers": [],
+   "ultimate": "상청통천"
+  }
+ },
+ {
+  "id": "s16x1",
+  "name": "해남장",
+  "sectId": "s16",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "파도처럼 연달아 몰아치는 섬 사람의 장법",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "파랑일장",
+    "해조연파",
+    "노도추장"
+   ],
+   "finishers": [
+    "해조연장"
+   ],
+   "ultimate": "해남노도"
+  }
+ },
+ {
+  "id": "s16x2",
+  "name": "해남쾌검",
+  "sectId": "s16",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "바닷바람처럼 순식간에 지나가는 쾌검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "해풍일섬",
+    "파두점",
+    "비어참"
+   ],
+   "finishers": [
+    "해풍연검"
+   ],
+   "ultimate": "해남일섬"
+  }
+ },
+ {
+  "id": "s16x3",
+  "name": "답파보",
+  "sectId": "s16",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "파도 위를 밟고 달리는 해남 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "답파비행",
+    "해연번신"
+   ],
+   "finishers": [
+    "만리답파"
+   ],
+   "ultimate": "해상비천"
+  }
+ },
+ {
+  "id": "s16x4",
+  "name": "노도검법",
+  "sectId": "s16",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "성난 파도처럼 무겁게 덮치는 검",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "노도일검",
+    "해일참",
+    "경파"
+   ],
+   "finishers": [
+    "노도만리"
+   ],
+   "ultimate": "해일천붕"
+  }
+ },
+ {
+  "id": "s16x5",
+  "name": "해천벽력공",
+  "sectId": "s16",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "바다의 노기를 품은 해남 장문의 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "벽력운기",
+    "해천노조"
+   ],
+   "finishers": [],
+   "ultimate": "해천벽력"
+  }
+ },
+ {
+  "id": "s17x1",
+  "name": "빙설장",
+  "sectId": "s17",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "눈보라처럼 차가운 기운을 실은 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "빙설일장",
+    "한풍추",
+    "설편장"
+   ],
+   "finishers": [
+    "빙설연장"
+   ],
+   "ultimate": "천산빙설"
+  }
+ },
+ {
+  "id": "s17x2",
+  "name": "한월비도",
+  "sectId": "s17",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "달빛처럼 차가운 비도. 멀리서도 정확하다",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "한월일도",
+    "빙광표",
+    "설영비도"
+   ],
+   "finishers": [
+    "한월연주"
+   ],
+   "ultimate": "한월천리"
+  }
+ },
+ {
+  "id": "s17x3",
+  "name": "천산답설보",
+  "sectId": "s17",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "눈 위에 발자국을 남기지 않는 천산 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "답설무흔",
+    "설령비"
+   ],
+   "finishers": [
+    "천산비설"
+   ],
+   "ultimate": "설봉무영"
+  }
+ },
+ {
+  "id": "s17x4",
+  "name": "빙백한검",
+  "sectId": "s17",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "칼날의 한기가 호신강기를 얼려 꿰뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "빙백일선",
+    "한광참",
+    "설봉직하"
+   ],
+   "finishers": [
+    "빙백만천"
+   ],
+   "ultimate": "빙백귀원"
+  }
+ },
+ {
+  "id": "s17x5",
+  "name": "천산설련공",
+  "sectId": "s17",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "taoist",
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "설련처럼 추위 속에서 되살아나는 천산 비전 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "설련정좌",
+    "한중생기"
+   ],
+   "finishers": [],
+   "ultimate": "설련만개"
+  }
+ },
+ {
+  "id": "s18x1",
+  "name": "신검장",
+  "sectId": "s18",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "검을 놓쳤을 때를 대비한 신검문의 손 수법",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "검지일점",
+    "수도참",
+    "신검수"
+   ],
+   "finishers": [
+    "신검연수"
+   ],
+   "ultimate": "검심수"
+  }
+ },
+ {
+  "id": "s18x2",
+  "name": "직검오식",
+  "sectId": "s18",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "곧게만 찌르는 다섯 검. 단순하지만 무겁다",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "직검관일",
+    "직검투석",
+    "직검단류"
+   ],
+   "finishers": [
+    "직검쌍관"
+   ],
+   "ultimate": "직검귀일"
+  }
+ },
+ {
+  "id": "s18x3",
+  "name": "검영보",
+  "sectId": "s18",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "검을 따라 몸이 미끄러지는 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "검영전신",
+    "일검일보"
+   ],
+   "finishers": [
+    "검영연보"
+   ],
+   "ultimate": "검영무흔"
+  }
+ },
+ {
+  "id": "s18x4",
+  "name": "일섬파천검",
+  "sectId": "s18",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "한 번 번쩍이면 하늘이 갈린다는 신검문 쾌검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "일섬파운",
+    "섬광단",
+    "천일선"
+   ],
+   "finishers": [
+    "일섬쌍천"
+   ],
+   "ultimate": "일섬파천"
+  }
+ },
+ {
+  "id": "s18x5",
+  "name": "신검무극",
+  "sectId": "s18",
+  "grade": "secret",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "str",
+  "sub": "agi",
+  "desc": "검 하나만 판 끝에 닿는다는 신검문의 극의",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "무극일검",
+    "검심통천",
+    "무아일섬"
+   ],
+   "finishers": [
+    "무극검강"
+   ],
+   "ultimate": "신검무극"
+  }
+ },
+ {
+  "id": "s19x1",
+  "name": "청운각",
+  "sectId": "s19",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "평민 제자도 쉽게 익히는 날랜 발차기",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "청운연각",
+    "회선퇴",
+    "소운척"
+   ],
+   "finishers": [
+    "청운삼각"
+   ],
+   "ultimate": "청운비각"
+  }
+ },
+ {
+  "id": "s19x2",
+  "name": "청운장",
+  "sectId": "s19",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "정직하게 정면을 치는 청운 무관의 장법",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "청운추장",
+    "호연일장",
+    "정기수"
+   ],
+   "finishers": [
+    "청운연장"
+   ],
+   "ultimate": "청운귀정"
+  }
+ },
+ {
+  "id": "s19x3",
+  "name": "청운보",
+  "sectId": "s19",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "도장 마당을 누비며 익힌 가벼운 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "청운연보",
+    "소운번신"
+   ],
+   "finishers": [
+    "청운비보"
+   ],
+   "ultimate": "청운만리"
+  }
+ },
+ {
+  "id": "s19x4",
+  "name": "호연검",
+  "sectId": "s19",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "호연지기를 실어 막는 칼을 꺾는 검",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "호연일검",
+    "정기관일",
+    "청운단봉"
+   ],
+   "finishers": [
+    "호연붕검"
+   ],
+   "ultimate": "호연정기검"
+  }
+ },
+ {
+  "id": "s19x5",
+  "name": "청운정기공",
+  "sectId": "s19",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "바른 기운으로 몸을 지키는 청운 관주의 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "정기운행",
+    "호연수신"
+   ],
+   "finishers": [],
+   "ultimate": "정기불괴"
+  }
+ },
+ {
+  "id": "s20x1",
+  "name": "남궁장",
+  "sectId": "s20",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "검가의 손님이 무례할 때 쓰는 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "남궁추장",
+    "창궁일장",
+    "세가압"
+   ],
+   "finishers": [
+    "남궁연장"
+   ],
+   "ultimate": "남궁붕장"
+  }
+ },
+ {
+  "id": "s20x2",
+  "name": "창궁검",
+  "sectId": "s20",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "하늘을 찌르는 듯한 남궁의 검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "창궁일점",
+    "창천직상",
+    "궁륭참"
+   ],
+   "finishers": [
+    "창궁연검"
+   ],
+   "ultimate": "창궁무애"
+  }
+ },
+ {
+  "id": "s20x3",
+  "name": "남궁신행보",
+  "sectId": "s20",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "세가 자제가 어려서부터 익히는 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "남궁첩보",
+    "신행회신"
+   ],
+   "finishers": [
+    "남궁비영"
+   ],
+   "ultimate": "남궁만리보"
+  }
+ },
+ {
+  "id": "s20x4",
+  "name": "제왕검결",
+  "sectId": "s20",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "제왕검형을 깊이 판 남궁 가주 직전 검결",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "제왕결검",
+    "군림천하",
+    "남면칭존"
+   ],
+   "finishers": [
+    "제왕붕천"
+   ],
+   "ultimate": "제왕검결"
+  }
+ },
+ {
+  "id": "s20x5",
+  "name": "창궁신공",
+  "sectId": "s20",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "검가의 자존심을 기운으로 바꾸는 남궁 비전 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "창궁운기",
+    "검기충천"
+   ],
+   "finishers": [],
+   "ultimate": "창궁무량"
+  }
+ },
+ {
+  "id": "s21x1",
+  "name": "모용검",
+  "sectId": "s21",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "상대 수를 읽어 비켜 찌르는 모용 가전 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "이수환수",
+    "모용일점",
+    "고소직입"
+   ],
+   "finishers": [
+    "모용연검"
+   ],
+   "ultimate": "이피지도"
+  }
+ },
+ {
+  "id": "s21x2",
+  "name": "두전보",
+  "sectId": "s21",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "상대 기세를 비틀어 등 뒤로 도는 보법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "두전환위",
+    "성이회보"
+   ],
+   "finishers": [
+    "두전무형"
+   ],
+   "ultimate": "두전성이보"
+  }
+ },
+ {
+  "id": "s21x3",
+  "name": "이피지도",
+  "sectId": "s21",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "상대의 힘을 그대로 되돌려 흔드는 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "이피반수",
+    "환경수",
+    "반장"
+   ],
+   "finishers": [
+    "이피연장"
+   ],
+   "ultimate": "환시피신"
+  }
+ },
+ {
+  "id": "s21x4",
+  "name": "참합검결",
+  "sectId": "s21",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "참합지의 원리를 검에 옮긴 연환 검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "참합일선",
+    "연환삼검",
+    "고소세우"
+   ],
+   "finishers": [
+    "참합연주"
+   ],
+   "ultimate": "참합귀원"
+  }
+ },
+ {
+  "id": "s21x5",
+  "name": "두전신공",
+  "sectId": "s21",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "남의 무공을 꿰뚫어 보는 모용 가주의 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "두전관심",
+    "만법귀종"
+   ],
+   "finishers": [],
+   "ultimate": "두전성이공"
+  }
+ },
+ {
+  "id": "s22x1",
+  "name": "제갈권",
+  "sectId": "s22",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "수를 계산해 빈틈만 치는 권",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "산권",
+    "연수산",
+    "계략권"
+   ],
+   "finishers": [
+    "제갈연권"
+   ],
+   "ultimate": "일권천산"
+  }
+ },
+ {
+  "id": "s22x2",
+  "name": "팔괘장",
+  "sectId": "s22",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "int",
+  "desc": "팔괘를 밟으며 돌아 치는 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "팔괘회장",
+    "감리교착",
+    "건곤수"
+   ],
+   "finishers": [
+    "팔괘연환장"
+   ],
+   "ultimate": "팔괘귀원"
+  }
+ },
+ {
+  "id": "s22x3",
+  "name": "칠성검진",
+  "sectId": "s22",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "str",
+  "desc": "일곱 자리에 서서 방어를 깨는 제갈 검진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "칠성포위",
+    "북두쇄로",
+    "성진압박"
+   ],
+   "finishers": [
+    "칠성대진"
+   ],
+   "ultimate": "칠성귀진"
+  }
+ },
+ {
+  "id": "s22x4",
+  "name": "목우유마",
+  "sectId": "s22",
+  "grade": "core",
+  "family": "craft",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "str",
+  "desc": "나무 소와 말 기관을 부려 들이받는 제갈 기관술",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "목우돌진",
+    "유마쇄",
+    "기관연격"
+   ],
+   "finishers": [
+    "목우만마"
+   ],
+   "ultimate": "목우유마진"
+  }
+ },
+ {
+  "id": "s22x5",
+  "name": "와룡심경",
+  "sectId": "s22",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "int",
+  "sub": "qi",
+  "desc": "와룡의 지혜를 담은 제갈 가주의 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "와룡정관",
+    "천시지리"
+   ],
+   "finishers": [],
+   "ultimate": "와룡승천"
+  }
+ },
+ {
+  "id": "s23x1",
+  "name": "당가비침",
+  "sectId": "s23",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "righteous",
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "가늘어 보이지 않는 독 없는 비침. 상처가 오래 간다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "비침일점",
+    "쌍침연주",
+    "매화침"
+   ],
+   "finishers": [
+    "비침난우"
+   ],
+   "ultimate": "당문비침"
+  }
+ },
+ {
+  "id": "s23x2",
+  "name": "당가추혼표",
+  "sectId": "s23",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "righteous",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "도망치는 자를 끝까지 쫓아 맞히는 당가 비표",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "추혼일표",
+    "회선표",
+    "혼비백산"
+   ],
+   "finishers": [
+    "추혼연주"
+   ],
+   "ultimate": "추혼탈명"
+  }
+ },
+ {
+  "id": "s23x3",
+  "name": "칠보단장산",
+  "sectId": "s23",
+  "grade": "core",
+  "family": "poison",
+  "natures": [
+   "righteous",
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "agi",
+  "desc": "일곱 걸음 안에 창자를 끊는다는 당가 독. 상처로 스민다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "단장일산",
+    "독무폭",
+    "칠보추혼"
+   ],
+   "finishers": [
+    "칠보연산"
+   ],
+   "ultimate": "칠보단장"
+  }
+ },
+ {
+  "id": "s23x4",
+  "name": "당가귀영보",
+  "sectId": "s23",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "암기를 던지고 등 뒤로 숨는 당가 보법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "귀영잠행",
+    "당문환영"
+   ],
+   "finishers": [
+    "귀영무흔"
+   ],
+   "ultimate": "당문귀영보"
+  }
+ },
+ {
+  "id": "s23x5",
+  "name": "폭우이화침",
+  "sectId": "s23",
+  "grade": "secret",
+  "family": "hidden",
+  "natures": [
+   "righteous",
+   "yin"
+  ],
+  "power": 1.4,
+  "main": "agi",
+  "sub": "int",
+  "desc": "한 번 쏘면 비처럼 쏟아지는 당가 최고의 암기",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "이화일발",
+    "폭우만천",
+    "이화쌍발"
+   ],
+   "finishers": [
+    "폭우연발"
+   ],
+   "ultimate": "폭우이화"
+  }
+ },
+ {
+  "id": "s24x1",
+  "name": "팽가권",
+  "sectId": "s24",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "도를 놓쳐도 호쾌하게 치는 팽가 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "맹호권",
+    "팽가직권",
+    "산중호"
+   ],
+   "finishers": [
+    "팽가연권"
+   ],
+   "ultimate": "팽가붕권"
+  }
+ },
+ {
+  "id": "s24x2",
+  "name": "오호단혼도",
+  "sectId": "s24",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "다섯 범이 혼을 빼놓듯 내리치는 도",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "단혼일도",
+    "호후산림",
+    "단혼회두"
+   ],
+   "finishers": [
+    "단혼연도"
+   ],
+   "ultimate": "오호단혼"
+  }
+ },
+ {
+  "id": "s24x3",
+  "name": "팽가쌍도",
+  "sectId": "s24",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "양손 도를 번갈아 내리치는 팽가 쌍도",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "좌호우룡",
+    "쌍도연참",
+    "교차참"
+   ],
+   "finishers": [
+    "쌍도난무"
+   ],
+   "ultimate": "쌍도분천"
+  }
+ },
+ {
+  "id": "s24x4",
+  "name": "벽력도결",
+  "sectId": "s24",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "벼락처럼 한 번에 쪼개는 팽가 가주의 도결",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "벽력일도",
+    "뇌정참",
+    "천붕도"
+   ],
+   "finishers": [
+    "벽력연참"
+   ],
+   "ultimate": "벽력개천"
+  }
+ },
+ {
+  "id": "s24x5",
+  "name": "맹호신공",
+  "sectId": "s24",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "범의 기세로 싸우는 팽가 비전 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "맹호기혈",
+    "호후일성"
+   ],
+   "finishers": [],
+   "ultimate": "맹호광기"
+  }
+ },
+ {
+  "id": "s25x1",
+  "name": "황보장",
+  "sectId": "s25",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "산동 사내들의 거친 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "황보추장",
+    "파석장",
+    "압산수"
+   ],
+   "finishers": [
+    "황보연장"
+   ],
+   "ultimate": "황보붕장"
+  }
+ },
+ {
+  "id": "s25x2",
+  "name": "파천권",
+  "sectId": "s25",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "하늘을 깨뜨린다는 황보 가문의 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "파천일권",
+    "개산권",
+    "붕운권"
+   ],
+   "finishers": [
+    "파천연권"
+   ],
+   "ultimate": "파천권격"
+  }
+ },
+ {
+  "id": "s25x3",
+  "name": "금강각",
+  "sectId": "s25",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "금강처럼 단단한 다리로 연달아 차는 각법",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "금강연각",
+    "쇄골퇴",
+    "선풍각"
+   ],
+   "finishers": [
+    "금강연환각"
+   ],
+   "ultimate": "금강천각"
+  }
+ },
+ {
+  "id": "s25x4",
+  "name": "철혈장",
+  "sectId": "s25",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "철과 피로 단련한 손바닥이 호신을 뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "철혈일장",
+    "관골수",
+    "혈맥장"
+   ],
+   "finishers": [
+    "철혈연장"
+   ],
+   "ultimate": "철혈파천"
+  }
+ },
+ {
+  "id": "s25x5",
+  "name": "황보보",
+  "sectId": "s25",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "권장을 치며 파고드는 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "황보첩보",
+    "돌입보"
+   ],
+   "finishers": [
+    "황보연보"
+   ],
+   "ultimate": "황보비영"
+  }
+ },
+ {
+  "id": "s26x1",
+  "name": "악가권",
+  "sectId": "s26",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "군문에서 다듬은 실전 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "군권",
+    "직충권",
+    "갑병권"
+   ],
+   "finishers": [
+    "악가연권"
+   ],
+   "ultimate": "악가파진권"
+  }
+ },
+ {
+  "id": "s26x2",
+  "name": "악가궁술",
+  "sectId": "s26",
+  "grade": "core",
+  "family": "craft",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "말 위에서도 맞힌다는 악가 궁술",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "일시관심",
+    "연주전",
+    "기사"
+   ],
+   "finishers": [
+    "악가연사"
+   ],
+   "ultimate": "백보천양"
+  }
+ },
+ {
+  "id": "s26x3",
+  "name": "보국창진",
+  "sectId": "s26",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "str",
+  "desc": "창병을 엮어 적진을 깨는 군문 창진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "보국창림",
+    "장사진",
+    "철벽진"
+   ],
+   "finishers": [
+    "보국대진"
+   ],
+   "ultimate": "만리장성진"
+  }
+ },
+ {
+  "id": "s26x4",
+  "name": "정충창결 비전",
+  "sectId": "s26",
+  "grade": "core",
+  "family": "spear",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "정충보국창결의 끝. 갑옷째 꿰뚫는 창",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "정충관일",
+    "관갑창",
+    "파진돌"
+   ],
+   "finishers": [
+    "정충연창"
+   ],
+   "ultimate": "정충보국"
+  }
+ },
+ {
+  "id": "s26x5",
+  "name": "만인적공",
+  "sectId": "s26",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "만 명을 상대한다는 악가 장수의 호체 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "만인운기",
+    "철갑심"
+   ],
+   "finishers": [],
+   "ultimate": "만인불패"
+  }
+ },
+ {
+  "id": "s27x1",
+  "name": "언가장",
+  "sectId": "s27",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "금강권과 짝을 이루는 언가 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "언가추장",
+    "금강일장",
+    "진주수"
+   ],
+   "finishers": [
+    "언가연장"
+   ],
+   "ultimate": "언가붕장"
+  }
+ },
+ {
+  "id": "s27x2",
+  "name": "금강철권",
+  "sectId": "s27",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "쇠처럼 단련한 주먹으로 정면을 깬다",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "철권일격",
+    "금강붕석",
+    "쇄갑권"
+   ],
+   "finishers": [
+    "철권연타"
+   ],
+   "ultimate": "금강파산"
+  }
+ },
+ {
+  "id": "s27x3",
+  "name": "철포삼 상승",
+  "sectId": "s27",
+  "grade": "core",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "con",
+  "sub": "qi",
+  "desc": "철포삼을 한 단계 더 닦은 언가 호체 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "철포운기",
+    "금종수신"
+   ],
+   "finishers": [],
+   "ultimate": "철포금강"
+  }
+ },
+ {
+  "id": "s27x4",
+  "name": "진주연환퇴",
+  "sectId": "s27",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "진주알처럼 끊이지 않는 언가 발차기",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "연주퇴",
+    "진주탄",
+    "선풍퇴"
+   ],
+   "finishers": [
+    "진주연환"
+   ],
+   "ultimate": "진주만천"
+  }
+ },
+ {
+  "id": "s27x5",
+  "name": "언가보",
+  "sectId": "s27",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "권각을 치며 밀고 들어가는 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "언가첩보",
+    "진주보"
+   ],
+   "finishers": [
+    "언가연보"
+   ],
+   "ultimate": "언가비영"
+  }
+ },
+ {
+  "id": "s28x1",
+  "name": "진가표",
+  "sectId": "s28",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "금전표를 배우기 전 익히는 쇠표",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "철표일점",
+    "쌍표",
+    "진가회선"
+   ],
+   "finishers": [
+    "진가연표"
+   ],
+   "ultimate": "진가탈혼표"
+  }
+ },
+ {
+  "id": "s28x2",
+  "name": "금전쌍도",
+  "sectId": "s28",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "장사꾼의 셈처럼 빈틈없이 이어지는 쌍도",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "금전연참",
+    "좌우개산",
+    "쌍도분"
+   ],
+   "finishers": [
+    "쌍도연환"
+   ],
+   "ultimate": "금전만관"
+  }
+ },
+ {
+  "id": "s28x3",
+  "name": "무한보",
+  "sectId": "s28",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "장강 부두를 누비며 익힌 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "부두첩보",
+    "무한회신"
+   ],
+   "finishers": [
+    "무한연보"
+   ],
+   "ultimate": "무한비영"
+  }
+ },
+ {
+  "id": "s28x4",
+  "name": "금전탈명도",
+  "sectId": "s28",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "빚을 받아 내듯 끝까지 쫓아 목숨을 거두는 도",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "탈명일도",
+    "수금참",
+    "결산도"
+   ],
+   "finishers": [
+    "탈명연도"
+   ],
+   "ultimate": "금전탈명"
+  }
+ },
+ {
+  "id": "s28x5",
+  "name": "금전심공",
+  "sectId": "s28",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "righteous",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "int",
+  "sub": "qi",
+  "desc": "셈에 밝은 진가 가주의 심법. 상대의 수가 보인다",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "금전운산",
+    "정관심"
+   ],
+   "finishers": [],
+   "ultimate": "금전통신"
+  }
+ },
+ {
+  "id": "s29x1",
+  "name": "산적권",
+  "sectId": "s29",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "산채에서 몸으로 배우는 거친 주먹",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "산적일권",
+    "박치기",
+    "멱살권"
+   ],
+   "finishers": [
+    "산적연타"
+   ],
+   "ultimate": "산채권"
+  }
+ },
+ {
+  "id": "s29x2",
+  "name": "녹림추혼도",
+  "sectId": "s29",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "쓰러지는 자를 놓치지 않는 녹림 도",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "추혼일도",
+    "낙마참",
+    "산중살"
+   ],
+   "finishers": [
+    "추혼연도"
+   ],
+   "ultimate": "녹림추혼"
+  }
+ },
+ {
+  "id": "s29x3",
+  "name": "산채진",
+  "sectId": "s29",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "str",
+  "desc": "산길을 막고 에워싸는 녹림 진법",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "산채포위",
+    "협곡쇄로",
+    "낙석진"
+   ],
+   "finishers": [
+    "산채대진"
+   ],
+   "ultimate": "녹림대진"
+  }
+ },
+ {
+  "id": "s29x4",
+  "name": "개산대부",
+  "sectId": "s29",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "도끼로 산을 쪼갠다는 녹림 총채주의 부법",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "개산부",
+    "열석참",
+    "붕산부"
+   ],
+   "finishers": [
+    "개산연부"
+   ],
+   "ultimate": "개산천붕"
+  }
+ },
+ {
+  "id": "s29x5",
+  "name": "녹림패왕공",
+  "sectId": "s29",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "산적 왕의 기세를 기운으로 바꾸는 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "패왕운기",
+    "산왕일갈"
+   ],
+   "finishers": [],
+   "ultimate": "녹림패왕"
+  }
+ },
+ {
+  "id": "s30x1",
+  "name": "분수자",
+  "sectId": "s30",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "물속에서 던지는 작살촉. 상처가 깊다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "분수일자",
+    "작살투",
+    "수중표"
+   ],
+   "finishers": [
+    "분수연자"
+   ],
+   "ultimate": "분수탈혼"
+  }
+ },
+ {
+  "id": "s30x2",
+  "name": "수로창",
+  "sectId": "s30",
+  "grade": "core",
+  "family": "spear",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "배 위에서 찌르는 짧은 창",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "수로일창",
+    "선상직자",
+    "노창"
+   ],
+   "finishers": [
+    "수로연창"
+   ],
+   "ultimate": "장강일창"
+  }
+ },
+ {
+  "id": "s30x3",
+  "name": "어룡보",
+  "sectId": "s30",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "물 위를 미끄러지듯 달리는 수적의 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "어룡답수",
+    "수상비"
+   ],
+   "finishers": [
+    "어룡번신"
+   ],
+   "ultimate": "어룡만리"
+  }
+ },
+ {
+  "id": "s30x4",
+  "name": "장강노도장",
+  "sectId": "s30",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "장강의 성난 물결처럼 밀어붙이는 장",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "노도일장",
+    "와류수",
+    "탁랑장"
+   ],
+   "finishers": [
+    "노도연장"
+   ],
+   "ultimate": "장강노도"
+  }
+ },
+ {
+  "id": "s30x5",
+  "name": "수왕심법",
+  "sectId": "s30",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "물속에서 숨을 오래 참는 수로채 비전. 몸이 빨리 회복된다",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "수왕운기",
+    "잠수호흡"
+   ],
+   "finishers": [],
+   "ultimate": "수왕불사"
+  }
+ },
+ {
+  "id": "s31x1",
+  "name": "하오수",
+  "sectId": "s31",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "뒷골목 싸움에서 급소만 치는 손",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "안목수",
+    "인후수",
+    "하오일점"
+   ],
+   "finishers": [
+    "하오연수"
+   ],
+   "ultimate": "하오탈명수"
+  }
+ },
+ {
+  "id": "s31x2",
+  "name": "미혼향",
+  "sectId": "s31",
+  "grade": "core",
+  "family": "poison",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "agi",
+  "desc": "향을 피워 상대 정신을 흐리게 한다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "미혼일훈",
+    "연기산",
+    "몽혼향"
+   ],
+   "finishers": [
+    "미혼대훈"
+   ],
+   "ultimate": "미혼천리"
+  }
+ },
+ {
+  "id": "s31x3",
+  "name": "하오잠영보",
+  "sectId": "s31",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "인파 속으로 스며드는 하오문 보법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "인파잠영",
+    "골목회신"
+   ],
+   "finishers": [
+    "잠영무형"
+   ],
+   "ultimate": "하오무영"
+  }
+ },
+ {
+  "id": "s31x4",
+  "name": "매혼비침",
+  "sectId": "s31",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "int",
+  "desc": "기루 여인들이 머리꽂이에 숨기는 비침",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "매혼일침",
+    "쌍침낙화",
+    "소매침"
+   ],
+   "finishers": [
+    "매혼연주"
+   ],
+   "ultimate": "매혼탈백"
+  }
+ },
+ {
+  "id": "s31x5",
+  "name": "천면정보술",
+  "sectId": "s31",
+  "grade": "secret",
+  "family": "craft",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.4,
+  "main": "int",
+  "sub": "agi",
+  "desc": "약점을 다 알고 마지막 숨통을 끊는 하오문주의 술수",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "정보일수",
+    "약점공략",
+    "천면암수"
+   ],
+   "finishers": [
+    "천면연수"
+   ],
+   "ultimate": "천면탈명"
+  }
+ },
+ {
+  "id": "s32x1",
+  "name": "사도권",
+  "sectId": "s32",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "사파 맹에서 흔히 쓰는 우악스러운 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "사도일권",
+    "맹타",
+    "흑권"
+   ],
+   "finishers": [
+    "사도연타"
+   ],
+   "ultimate": "사도붕권"
+  }
+ },
+ {
+  "id": "s32x2",
+  "name": "흑살장",
+  "sectId": "s32",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "손바닥에 독기 없는 살기를 실어 내상을 남긴다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "흑살일장",
+    "상맥수",
+    "흑풍장"
+   ],
+   "finishers": [
+    "흑살연장"
+   ],
+   "ultimate": "흑살귀원"
+  }
+ },
+ {
+  "id": "s32x3",
+  "name": "사도보",
+  "sectId": "s32",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "싸움판을 휘젓는 사파 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "사도첩보",
+    "난전회보"
+   ],
+   "finishers": [
+    "사도연보"
+   ],
+   "ultimate": "사도비영"
+  }
+ },
+ {
+  "id": "s32x4",
+  "name": "패왕도",
+  "sectId": "s32",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "사도련 맹주가 쓰는 패도의 도",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "패왕일도",
+    "군림참",
+    "독존도"
+   ],
+   "finishers": [
+    "패왕연도"
+   ],
+   "ultimate": "패왕천하"
+  }
+ },
+ {
+  "id": "s32x5",
+  "name": "흡혈마공",
+  "sectId": "s32",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "피를 보면 기운이 끓는 사도련의 금기 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "흡혈운기",
+    "혈기충천"
+   ],
+   "finishers": [],
+   "ultimate": "혈기폭주"
+  }
+ },
+ {
+  "id": "s33x1",
+  "name": "흑룡장",
+  "sectId": "s33",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "항구 깡패들이 쓰는 묵직한 장",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "흑룡일장",
+    "파두장",
+    "선창압"
+   ],
+   "finishers": [
+    "흑룡연장"
+   ],
+   "ultimate": "흑룡붕장"
+  }
+ },
+ {
+  "id": "s33x2",
+  "name": "흑룡편",
+  "sectId": "s33",
+  "grade": "core",
+  "family": "spear",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "쇠사슬 채찍을 휘감듯 연달아 친다",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "흑룡편",
+    "쇄룡회",
+    "탐조편"
+   ],
+   "finishers": [
+    "흑룡연편"
+   ],
+   "ultimate": "흑룡만리편"
+  }
+ },
+ {
+  "id": "s33x3",
+  "name": "밀수보",
+  "sectId": "s33",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "단속을 피해 사라지는 밀수꾼의 걸음",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "밀수잠영",
+    "창고회신"
+   ],
+   "finishers": [
+    "밀수무형"
+   ],
+   "ultimate": "흑룡잠영"
+  }
+ },
+ {
+  "id": "s33x4",
+  "name": "흑룡파진도",
+  "sectId": "s33",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "막는 자를 짓밟는 흑룡방 두령의 도",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "파진일도",
+    "흑룡참",
+    "해벽도"
+   ],
+   "finishers": [
+    "파진연도"
+   ],
+   "ultimate": "흑룡파진"
+  }
+ },
+ {
+  "id": "s33x5",
+  "name": "도박신수",
+  "sectId": "s33",
+  "grade": "secret",
+  "family": "craft",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "luck",
+  "sub": "agi",
+  "desc": "운을 끌어다 급소를 찌르는 방주의 손",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "도박일수",
+    "패뒤집기",
+    "일확천금"
+   ],
+   "finishers": [
+    "도박연수"
+   ],
+   "ultimate": "도신강림"
+  }
+ },
+ {
+  "id": "s34x1",
+  "name": "살막단검",
+  "sectId": "s34",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "목을 노리는 짧은 칼. 살막 살수의 기본",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "인후일검",
+    "배후찌르기",
+    "무성검"
+   ],
+   "finishers": [
+    "단검연살"
+   ],
+   "ultimate": "살막일검"
+  }
+ },
+ {
+  "id": "s34x2",
+  "name": "암살보",
+  "sectId": "s34",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "그림자처럼 등 뒤에 붙는 살수 보법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "암영보",
+    "배후잠입"
+   ],
+   "finishers": [
+    "암살무형"
+   ],
+   "ultimate": "살막귀영"
+  }
+ },
+ {
+  "id": "s34x3",
+  "name": "절명수",
+  "sectId": "s34",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "숨이 붙은 자의 마지막 숨을 끊는 손",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "절명일수",
+    "절맥수",
+    "쇄후수"
+   ],
+   "finishers": [
+    "절명연수"
+   ],
+   "ultimate": "절명탈혼"
+  }
+ },
+ {
+  "id": "s34x4",
+  "name": "혈영비검",
+  "sectId": "s34",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "피 흔적만 남기는 살막 비검",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "혈영일검",
+    "비검탈명",
+    "혈선"
+   ],
+   "finishers": [
+    "혈영연주"
+   ],
+   "ultimate": "혈영만천"
+  }
+ },
+ {
+  "id": "s34x5",
+  "name": "무영살심공",
+  "sectId": "s34",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "살기를 감추고 기감만 남기는 살막주의 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "무영정심",
+    "살기은닉"
+   ],
+   "finishers": [],
+   "ultimate": "무영살심"
+  }
+ },
+ {
+  "id": "s35x1",
+  "name": "추혼표",
+  "sectId": "s35",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "쫓는 자를 놓치지 않는 혈영문 표",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "혈영추표",
+    "표적참",
+    "혈영쌍표"
+   ],
+   "finishers": [
+    "추혼연표"
+   ],
+   "ultimate": "추혼탈백"
+  }
+ },
+ {
+  "id": "s35x2",
+  "name": "혈영조",
+  "sectId": "s35",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "손톱에 날을 세워 살을 찢는다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "혈영일조",
+    "찢는손",
+    "혈조수"
+   ],
+   "finishers": [
+    "혈조연환"
+   ],
+   "ultimate": "혈영귀조"
+  }
+ },
+ {
+  "id": "s35x3",
+  "name": "혈영검",
+  "sectId": "s35",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "약해진 먹잇감을 끝장내는 추적자의 검",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "혈영일섬",
+    "탈명검",
+    "추살"
+   ],
+   "finishers": [
+    "혈영연검"
+   ],
+   "ultimate": "혈영탈명"
+  }
+ },
+ {
+  "id": "s35x4",
+  "name": "천리추종보",
+  "sectId": "s35",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "int",
+  "desc": "천 리를 쫓아가 숨 돌릴 틈을 주지 않는 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "추종연보",
+    "회신추격"
+   ],
+   "finishers": [
+    "천리추적"
+   ],
+   "ultimate": "천리혈추"
+  }
+ },
+ {
+  "id": "s35x5",
+  "name": "혈영마공",
+  "sectId": "s35",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "사냥할수록 기운이 날뛰는 혈영문 비전",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "혈영운기",
+    "살의충천"
+   ],
+   "finishers": [],
+   "ultimate": "혈영폭주"
+  }
+ },
+ {
+  "id": "s36x1",
+  "name": "흑풍도",
+  "sectId": "s36",
+  "grade": "basic",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "전장에서 휘두르는 큰 칼",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "흑풍일도",
+    "돌격참",
+    "마두참"
+   ],
+   "finishers": [
+    "흑풍연도"
+   ],
+   "ultimate": "흑풍참"
+  }
+ },
+ {
+  "id": "s36x2",
+  "name": "흑풍노",
+  "sectId": "s36",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "여럿이 한꺼번에 쏘는 쇠뇌",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "흑풍일시",
+    "일제사격",
+    "관갑시"
+   ],
+   "finishers": [
+    "흑풍연노"
+   ],
+   "ultimate": "흑풍만노"
+  }
+ },
+ {
+  "id": "s36x3",
+  "name": "흑풍돌격보",
+  "sectId": "s36",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "진을 뚫고 들어가는 돌격 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "돌격첩보",
+    "흑풍돌"
+   ],
+   "finishers": [
+    "흑풍연돌"
+   ],
+   "ultimate": "흑풍만리"
+  }
+ },
+ {
+  "id": "s36x4",
+  "name": "흑풍파갑창",
+  "sectId": "s36",
+  "grade": "core",
+  "family": "spear",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "갑옷을 꿰뚫는 흑풍대 창술",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "파갑일창",
+    "관심창",
+    "돌진창"
+   ],
+   "finishers": [
+    "파갑연창"
+   ],
+   "ultimate": "흑풍파갑"
+  }
+ },
+ {
+  "id": "s36x5",
+  "name": "흑풍귀살진",
+  "sectId": "s36",
+  "grade": "secret",
+  "family": "formation",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "int",
+  "sub": "str",
+  "desc": "사방을 막고 한꺼번에 덮치는 흑풍대 비전 진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "귀살포위",
+    "흑풍쇄",
+    "사면초가"
+   ],
+   "finishers": [
+    "귀살대진"
+   ],
+   "ultimate": "귀살멸진"
+  }
+ },
+ {
+  "id": "s37x1",
+  "name": "강시권",
+  "sectId": "s37",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "강시처럼 뻣뻣하게 내지르는 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "강시일권",
+    "직권",
+    "시체도"
+   ],
+   "finishers": [
+    "강시연권"
+   ],
+   "ultimate": "강시붕권"
+  }
+ },
+ {
+  "id": "s37x2",
+  "name": "시독조",
+  "sectId": "s37",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "시독 묻은 손톱이 살을 썩게 한다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "시독일조",
+    "부육수",
+    "귀조"
+   ],
+   "finishers": [
+    "시독연조"
+   ],
+   "ultimate": "시독만조"
+  }
+ },
+ {
+  "id": "s37x3",
+  "name": "귀영보",
+  "sectId": "s37",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "귀신처럼 사라졌다 뒤에서 나타나는 걸음",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "귀왕잠행",
+    "음풍회신"
+   ],
+   "finishers": [
+    "귀영무형"
+   ],
+   "ultimate": "귀왕귀영"
+  }
+ },
+ {
+  "id": "s37x4",
+  "name": "흡혼음공",
+  "sectId": "s37",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "상대 생기를 빨아들이는 귀왕곡 장법",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "흡혼일장",
+    "음풍수",
+    "생기탈취"
+   ],
+   "finishers": [
+    "흡혼연장"
+   ],
+   "ultimate": "흡혼대법"
+  }
+ },
+ {
+  "id": "s37x5",
+  "name": "귀왕시혼공",
+  "sectId": "s37",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "죽어도 일어나는 강시를 본뜬 귀왕곡주의 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "시혼운기",
+    "불사음기"
+   ],
+   "finishers": [],
+   "ultimate": "귀왕불사"
+  }
+ },
+ {
+  "id": "s38x1",
+  "name": "오독침",
+  "sectId": "s38",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "독충의 독을 바른 침. 상처가 곪는다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "오독일침",
+    "사침",
+    "지네침"
+   ],
+   "finishers": [
+    "오독연침"
+   ],
+   "ultimate": "오독탈명"
+  }
+ },
+ {
+  "id": "s38x2",
+  "name": "금사수",
+  "sectId": "s38",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "뱀처럼 휘감아 마비시키는 손",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "금사전",
+    "사형수",
+    "마비장"
+   ],
+   "finishers": [
+    "금사연수"
+   ],
+   "ultimate": "금사만전"
+  }
+ },
+ {
+  "id": "s38x3",
+  "name": "독지주망",
+  "sectId": "s38",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "agi",
+  "desc": "거미줄처럼 둘러쳐 빠져나갈 틈을 막는 진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "지주망",
+    "독사포위",
+    "실그물"
+   ],
+   "finishers": [
+    "지주대망"
+   ],
+   "ultimate": "만독지망"
+  }
+ },
+ {
+  "id": "s38x4",
+  "name": "합마공",
+  "sectId": "s38",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "con",
+  "desc": "두꺼비처럼 웅크렸다 터뜨리는 오독문 장",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "합마일장",
+    "웅크림",
+    "폭발장"
+   ],
+   "finishers": [
+    "합마연장"
+   ],
+   "ultimate": "합마천붕"
+  }
+ },
+ {
+  "id": "s38x5",
+  "name": "오독보",
+  "sectId": "s38",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "독충처럼 기어 다니며 피하는 보법",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "사행보",
+    "독충회신"
+   ],
+   "finishers": [
+    "오독연보"
+   ],
+   "ultimate": "만독비영"
+  }
+ },
+ {
+  "id": "s39x1",
+  "name": "마영검",
+  "sectId": "s39",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "demonic",
+   "yang",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "천마검법으로 가는 마교 입문 검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "마영일섬",
+    "흑광참",
+    "마도직하"
+   ],
+   "finishers": [
+    "마영연검"
+   ],
+   "ultimate": "마영귀원"
+  }
+ },
+ {
+  "id": "s39x2",
+  "name": "탈혼마조",
+  "sectId": "s39",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yang",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "상대 생기를 빼앗는 마교 장로의 손",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "탈혼일조",
+    "흡정수",
+    "마조"
+   ],
+   "finishers": [
+    "탈혼연조"
+   ],
+   "ultimate": "탈혼마조"
+  }
+ },
+ {
+  "id": "s39x3",
+  "name": "천마파천권",
+  "sectId": "s39",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "demonic",
+   "yang",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "천마의 기세로 하늘을 깨는 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "천마일권",
+    "파천권",
+    "마왕추"
+   ],
+   "finishers": [
+    "천마연권"
+   ],
+   "ultimate": "천마파천"
+  }
+ },
+ {
+  "id": "s39x4",
+  "name": "혈천마도",
+  "sectId": "s39",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "demonic",
+   "yang",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "피바람을 일으키는 마교 호법의 도",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "혈천일도",
+    "혈풍참",
+    "마혈도"
+   ],
+   "finishers": [
+    "혈천연도"
+   ],
+   "ultimate": "혈천마도"
+  }
+ },
+ {
+  "id": "s39x5",
+  "name": "천마해체대법",
+  "sectId": "s39",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "demonic",
+   "yang",
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "몸을 깎아 힘을 얻는 마교 금기 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "해체운기",
+    "마기폭발"
+   ],
+   "finishers": [],
+   "ultimate": "천마해체"
+  }
+ },
+ {
+  "id": "s40x1",
+  "name": "혈영장",
+  "sectId": "s40",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "피를 빨아들이는 혈교 입문 장",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "혈영일장",
+    "흡혈수",
+    "혈수"
+   ],
+   "finishers": [
+    "혈영연장"
+   ],
+   "ultimate": "혈영귀원"
+  }
+ },
+ {
+  "id": "s40x2",
+  "name": "혈하검",
+  "sectId": "s40",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "demonic",
+   "yin",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "핏물이 강처럼 흐른다는 혈교 검",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "혈하일검",
+    "혈류참",
+    "적하"
+   ],
+   "finishers": [
+    "혈하연검"
+   ],
+   "ultimate": "혈하적류"
+  }
+ },
+ {
+  "id": "s40x3",
+  "name": "혈영신법",
+  "sectId": "s40",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "demonic",
+   "yin",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "핏빛 그림자로 사라지는 신법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "혈영잠행",
+    "혈안회신"
+   ],
+   "finishers": [
+    "혈영무형"
+   ],
+   "ultimate": "혈교귀영"
+  }
+ },
+ {
+  "id": "s40x4",
+  "name": "혈마조",
+  "sectId": "s40",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin",
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "피를 많이 흘린 자를 끝장내는 혈마의 손",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "혈마일조",
+    "쇄심수",
+    "탈백조"
+   ],
+   "finishers": [
+    "혈마연조"
+   ],
+   "ultimate": "혈마탈혼"
+  }
+ },
+ {
+  "id": "s40x5",
+  "name": "혈신강림",
+  "sectId": "s40",
+  "grade": "secret",
+  "family": "craft",
+  "natures": [
+   "demonic",
+   "yin",
+   "hard"
+  ],
+  "power": 1.4,
+  "main": "qi",
+  "sub": "int",
+  "desc": "피를 바쳐 혈신을 부르는 혈교 최고의 술",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "혈신일격",
+    "혈해",
+    "혈제"
+   ],
+   "finishers": [
+    "혈신만혈"
+   ],
+   "ultimate": "혈신강림"
+  }
+ },
+ {
+  "id": "s41x1",
+  "name": "환혼장",
+  "sectId": "s41",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin",
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "혼을 흔들어 움직임을 늦추는 배교 장",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "환혼일장",
+    "미혼수",
+    "섭백"
+   ],
+   "finishers": [
+    "환혼연장"
+   ],
+   "ultimate": "환혼대장"
+  }
+ },
+ {
+  "id": "s41x2",
+  "name": "구유귀화",
+  "sectId": "s41",
+  "grade": "core",
+  "family": "craft",
+  "natures": [
+   "demonic",
+   "yin",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "int",
+  "sub": "qi",
+  "desc": "저승 불꽃이 살을 태운다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "귀화일점",
+    "유명화",
+    "음화"
+   ],
+   "finishers": [
+    "귀화연소"
+   ],
+   "ultimate": "구유귀화"
+  }
+ },
+ {
+  "id": "s41x3",
+  "name": "환영검",
+  "sectId": "s41",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "demonic",
+   "yin",
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "환영 속에서 진짜 검이 날아든다",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "환영일검",
+    "허실검",
+    "분영"
+   ],
+   "finishers": [
+    "환영연검"
+   ],
+   "ultimate": "천환만영"
+  }
+ },
+ {
+  "id": "s41x4",
+  "name": "장루대법",
+  "sectId": "s41",
+  "grade": "core",
+  "family": "craft",
+  "natures": [
+   "demonic",
+   "yin",
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "qi",
+  "desc": "사람을 꼭두각시로 부려 생기를 빼앗는 배교 술",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "장루조종",
+    "혼사",
+    "괴뢰"
+   ],
+   "finishers": [
+    "장루대진"
+   ],
+   "ultimate": "만장루"
+  }
+ },
+ {
+  "id": "s41x5",
+  "name": "배교천환심법",
+  "sectId": "s41",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "demonic",
+   "yin",
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "천 가지 환상을 다루는 배교주의 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "천환정심",
+    "허실통찰"
+   ],
+   "finishers": [],
+   "ultimate": "천환통령"
+  }
+ },
+ {
+  "id": "s42x1",
+  "name": "성화권",
+  "sectId": "s42",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "demonic",
+   "yang"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "불처럼 맹렬한 명교 입문 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "성화일권",
+    "열권",
+    "화염권"
+   ],
+   "finishers": [
+    "성화연권"
+   ],
+   "ultimate": "성화붕권"
+  }
+ },
+ {
+  "id": "s42x2",
+  "name": "광명검",
+  "sectId": "s42",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "demonic",
+   "yang"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "어둠을 가르는 명교 광명우사의 검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "광명일섬",
+    "서광참",
+    "일출검"
+   ],
+   "finishers": [
+    "광명연검"
+   ],
+   "ultimate": "광명천하"
+  }
+ },
+ {
+  "id": "s42x3",
+  "name": "성화보",
+  "sectId": "s42",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "demonic",
+   "yang"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "불길 사이를 누비는 명교 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "화중첩보",
+    "열풍보"
+   ],
+   "finishers": [
+    "성화연보"
+   ],
+   "ultimate": "성화비영"
+  }
+ },
+ {
+  "id": "s42x4",
+  "name": "성화열양장",
+  "sectId": "s42",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yang"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "맞은 자리에 불길이 남아 타들어 간다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "열양일장",
+    "화상장",
+    "염화수"
+   ],
+   "finishers": [
+    "열양연장"
+   ],
+   "ultimate": "성화열양"
+  }
+ },
+ {
+  "id": "s42x5",
+  "name": "성화령 비전",
+  "sectId": "s42",
+  "grade": "secret",
+  "family": "fist",
+  "natures": [
+   "demonic",
+   "yang"
+  ],
+  "power": 1.4,
+  "main": "str",
+  "sub": "agi",
+  "desc": "성화령에 새겨진 기이한 연환 무공",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "성화령일",
+    "성화연격",
+    "서역기권"
+   ],
+   "finishers": [
+    "성화령연"
+   ],
+   "ultimate": "성화령귀원"
+  }
+ },
+ {
+  "id": "s43x1",
+  "name": "일월검",
+  "sectId": "s43",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "해와 달처럼 번갈아 비추는 일월교 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "일월일검",
+    "음양검",
+    "월광참"
+   ],
+   "finishers": [
+    "일월연검"
+   ],
+   "ultimate": "일월교휘"
+  }
+ },
+ {
+  "id": "s43x2",
+  "name": "흑목애수",
+  "sectId": "s43",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "흑목애에서 다듬은 생기를 빼앗는 손",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "흑목일수",
+    "흡기수",
+    "애수"
+   ],
+   "finishers": [
+    "흑목연수"
+   ],
+   "ultimate": "흑목귀원"
+  }
+ },
+ {
+  "id": "s43x3",
+  "name": "일월보",
+  "sectId": "s43",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "해와 달이 바뀌듯 사라지는 보법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "일월환위",
+    "음양보"
+   ],
+   "finishers": [
+    "일월무형"
+   ],
+   "ultimate": "일월귀영"
+  }
+ },
+ {
+  "id": "s43x4",
+  "name": "일월신침",
+  "sectId": "s43",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "수놓는 바늘로 급소를 꿰는 일월교의 침",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "신침일점",
+    "수침",
+    "비침천리"
+   ],
+   "finishers": [
+    "신침연주"
+   ],
+   "ultimate": "일월신침"
+  }
+ },
+ {
+  "id": "s43x5",
+  "name": "일월천하공",
+  "sectId": "s43",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "천하를 일월 아래 두려는 교주의 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "일월운기",
+    "패기충천"
+   ],
+   "finishers": [],
+   "ultimate": "일월천하"
+  }
+ },
+ {
+  "id": "s44x1",
+  "name": "빙마권",
+  "sectId": "s44",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "얼음 같은 주먹으로 몸을 굳게 한다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "빙마일권",
+    "동결권",
+    "한권"
+   ],
+   "finishers": [
+    "빙마연권"
+   ],
+   "ultimate": "빙마붕권"
+  }
+ },
+ {
+  "id": "s44x2",
+  "name": "북명빙검",
+  "sectId": "s44",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "얼음 칼날이 호신을 얼려 꿰뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "빙검일선",
+    "한광",
+    "설검"
+   ],
+   "finishers": [
+    "빙검연환"
+   ],
+   "ultimate": "북명빙검"
+  }
+ },
+ {
+  "id": "s44x3",
+  "name": "빙원신법",
+  "sectId": "s44",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "빙원을 미끄러져 달리는 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "빙원활보",
+    "설원비행"
+   ],
+   "finishers": [
+    "빙원만리"
+   ],
+   "ultimate": "빙원무흔"
+  }
+ },
+ {
+  "id": "s44x4",
+  "name": "한마흡정공",
+  "sectId": "s44",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "한기로 생기를 얼려 빨아들이는 장",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "한마일장",
+    "한마흡수",
+    "동혈장"
+   ],
+   "finishers": [
+    "한마연장"
+   ],
+   "ultimate": "한마흡정"
+  }
+ },
+ {
+  "id": "s44x5",
+  "name": "북명빙혼대법",
+  "sectId": "s44",
+  "grade": "secret",
+  "family": "craft",
+  "natures": [
+   "demonic",
+   "yin"
+  ],
+  "power": 1.4,
+  "main": "qi",
+  "sub": "int",
+  "desc": "얼어붙은 자의 혼을 깨뜨리는 북명마궁 비전",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "빙혼일격",
+    "혼쇄",
+    "한옥"
+   ],
+   "finishers": [
+    "빙혼대진"
+   ],
+   "ultimate": "북명빙혼"
+  }
+ },
+ {
+  "id": "s45x1",
+  "name": "표사권",
+  "sectId": "s45",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "표행 길에서 다듬은 실전 권",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "표사일권",
+    "호송권",
+    "직충"
+   ],
+   "finishers": [
+    "표사연권"
+   ],
+   "ultimate": "표사붕권"
+  }
+ },
+ {
+  "id": "s45x2",
+  "name": "철쇄창",
+  "sectId": "s45",
+  "grade": "core",
+  "family": "spear",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "짐수레를 지키며 막는 자를 쓸어내는 창",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "철쇄일창",
+    "횡소창",
+    "수레창"
+   ],
+   "finishers": [
+    "철쇄연창"
+   ],
+   "ultimate": "철쇄천리"
+  }
+ },
+ {
+  "id": "s45x3",
+  "name": "표행보",
+  "sectId": "s45",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "짐을 지고도 빠른 표사의 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "표행첩보",
+    "호송회보"
+   ],
+   "finishers": [
+    "표행연보"
+   ],
+   "ultimate": "천리표행"
+  }
+ },
+ {
+  "id": "s45x4",
+  "name": "천리비표",
+  "sectId": "s45",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "천 리 길 매복을 먼저 맞히는 표국 비표",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "비표일점",
+    "연주표",
+    "호송표"
+   ],
+   "finishers": [
+    "비표연주"
+   ],
+   "ultimate": "천리비표"
+  }
+ },
+ {
+  "id": "s45x5",
+  "name": "철벽호표공",
+  "sectId": "s45",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "con",
+  "sub": "qi",
+  "desc": "어떤 표물도 잃지 않는다는 총표두의 호체 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "철벽운기",
+    "호표수신"
+   ],
+   "finishers": [],
+   "ultimate": "철벽호표"
+  }
+ },
+ {
+  "id": "s46x1",
+  "name": "상단호위검",
+  "sectId": "s46",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "상단 호위가 쓰는 단정한 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "호위일검",
+    "수비검",
+    "직자"
+   ],
+   "finishers": [
+    "호위연검"
+   ],
+   "ultimate": "상단호위"
+  }
+ },
+ {
+  "id": "s46x2",
+  "name": "금사편",
+  "sectId": "s46",
+  "grade": "core",
+  "family": "spear",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "비단실처럼 휘감는 채찍",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "금사일편",
+    "비단휘감기",
+    "연편"
+   ],
+   "finishers": [
+    "금사연편"
+   ],
+   "ultimate": "금사만리"
+  }
+ },
+ {
+  "id": "s46x3",
+  "name": "홍운보",
+  "sectId": "s46",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "장터를 누비는 상단 사람의 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "홍운첩보",
+    "장터회신"
+   ],
+   "finishers": [
+    "홍운연보"
+   ],
+   "ultimate": "홍운비영"
+  }
+ },
+ {
+  "id": "s46x4",
+  "name": "천금매수",
+  "sectId": "s46",
+  "grade": "core",
+  "family": "craft",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "luck",
+  "desc": "돈으로 사람을 사서 끝장내는 상단 수법",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "매수일수",
+    "천금공략",
+    "계약"
+   ],
+   "finishers": [
+    "매수연환"
+   ],
+   "ultimate": "천금매명"
+  }
+ },
+ {
+  "id": "s46x5",
+  "name": "홍운복록공",
+  "sectId": "s46",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "soft"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "luck",
+  "desc": "복과 녹을 부른다는 상단주의 양생 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "복록운기",
+    "홍운양생"
+   ],
+   "finishers": [],
+   "ultimate": "복록만당"
+  }
+ },
+ {
+  "id": "s47x1",
+  "name": "조방갈고리",
+  "sectId": "s47",
+  "grade": "basic",
+  "family": "spear",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "짐을 끄는 갈고리로 걸어 넘어뜨린다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "갈고리걸기",
+    "끌어당기기",
+    "짐걸이"
+   ],
+   "finishers": [
+    "갈고리연환"
+   ],
+   "ultimate": "조방철구"
+  }
+ },
+ {
+  "id": "s47x2",
+  "name": "운하장",
+  "sectId": "s47",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "배를 미는 힘으로 치는 장법",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "운하일장",
+    "선박압",
+    "파도장"
+   ],
+   "finishers": [
+    "운하연장"
+   ],
+   "ultimate": "운하만리"
+  }
+ },
+ {
+  "id": "s47x3",
+  "name": "선부보",
+  "sectId": "s47",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "배 위를 오가는 뱃사람의 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "선상첩보",
+    "돛대오르기"
+   ],
+   "finishers": [
+    "선부연보"
+   ],
+   "ultimate": "운하비영"
+  }
+ },
+ {
+  "id": "s47x4",
+  "name": "대운하권",
+  "sectId": "s47",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "운하 노동자 수천 명이 함께 다듬은 연환 권",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "운하연권",
+    "노동권",
+    "밀물권"
+   ],
+   "finishers": [
+    "운하연타"
+   ],
+   "ultimate": "대운하권"
+  }
+ },
+ {
+  "id": "s47x5",
+  "name": "조방결속공",
+  "sectId": "s47",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "con",
+  "sub": "qi",
+  "desc": "형제들이 서로 지키며 버티는 조방 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "결속운기",
+    "의형수신"
+   ],
+   "finishers": [],
+   "ultimate": "결속불패"
+  }
+ },
+ {
+  "id": "s48x1",
+  "name": "염도 상승",
+  "sectId": "s48",
+  "grade": "basic",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "소금 묻은 칼이 상처를 쓰리게 한다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "염도일참",
+    "소금칼",
+    "염상"
+   ],
+   "finishers": [
+    "염도연참"
+   ],
+   "ultimate": "염도귀원"
+  }
+ },
+ {
+  "id": "s48x2",
+  "name": "염전보",
+  "sectId": "s48",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "소금밭을 달리며 익힌 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "염전첩보",
+    "백사보"
+   ],
+   "finishers": [
+    "염전연보"
+   ],
+   "ultimate": "염전비영"
+  }
+ },
+ {
+  "id": "s48x3",
+  "name": "백염산",
+  "sectId": "s48",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "눈을 노리는 소금 가루 암기",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "백염일산",
+    "눈뿌리기",
+    "소금비"
+   ],
+   "finishers": [
+    "백염연산"
+   ],
+   "ultimate": "백염만천"
+  }
+ },
+ {
+  "id": "s48x4",
+  "name": "염왕참",
+  "sectId": "s48",
+  "grade": "core",
+  "family": "blade",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "소금길 배신자를 끝장내는 염방주의 도",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "염왕일도",
+    "배신참",
+    "단죄"
+   ],
+   "finishers": [
+    "염왕연도"
+   ],
+   "ultimate": "염왕참"
+  }
+ },
+ {
+  "id": "s48x5",
+  "name": "염방철골공",
+  "sectId": "s48",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "con",
+  "sub": "qi",
+  "desc": "소금 짐을 지며 다진 뼈를 지키는 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "철골운기",
+    "염신수신"
+   ],
+   "finishers": [],
+   "ultimate": "철골불괴"
+  }
+ },
+ {
+  "id": "s49x1",
+  "name": "천기수",
+  "sectId": "s49",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "int",
+  "desc": "상대의 다음 수를 읽고 치는 손",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "천기일수",
+    "독심수",
+    "선수"
+   ],
+   "finishers": [
+    "천기연수"
+   ],
+   "ultimate": "천기선견"
+  }
+ },
+ {
+  "id": "s49x2",
+  "name": "천기보",
+  "sectId": "s49",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "정보원이 미행을 따돌리는 걸음",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "천기잠행",
+    "미행회피"
+   ],
+   "finishers": [
+    "천기무형"
+   ],
+   "ultimate": "천기무영"
+  }
+ },
+ {
+  "id": "s49x3",
+  "name": "기밀비도",
+  "sectId": "s49",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "숨겨 둔 비도로 급소를 노린다",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "기밀일도",
+    "소매비도",
+    "암살도"
+   ],
+   "finishers": [
+    "기밀연도"
+   ],
+   "ultimate": "기밀탈명"
+  }
+ },
+ {
+  "id": "s49x4",
+  "name": "천기산법",
+  "sectId": "s49",
+  "grade": "core",
+  "family": "craft",
+  "natures": [],
+  "power": 1.3,
+  "main": "int",
+  "sub": "qi",
+  "desc": "상대 방어의 허점을 계산해 무너뜨린다",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "천기일산",
+    "허점공략",
+    "계산수"
+   ],
+   "finishers": [
+    "천기연산"
+   ],
+   "ultimate": "천기대산"
+  }
+ },
+ {
+  "id": "s49x5",
+  "name": "천기통신공",
+  "sectId": "s49",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "int",
+  "sub": "qi",
+  "desc": "천하의 일을 다 안다는 각주의 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "천기정관",
+    "통신"
+   ],
+   "finishers": [],
+   "ultimate": "천기통신"
+  }
+ },
+ {
+  "id": "s50x1",
+  "name": "침구점혈",
+  "sectId": "s50",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "혈도를 찔러 움직임을 늦추는 의선문 침",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "점혈일침",
+    "마혈침",
+    "정혈"
+   ],
+   "finishers": [
+    "점혈연침"
+   ],
+   "ultimate": "침구봉혈"
+  }
+ },
+ {
+  "id": "s50x2",
+  "name": "회춘장",
+  "sectId": "s50",
+  "grade": "core",
+  "family": "palm",
+  "natures": [],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "int",
+  "desc": "상대 기혈을 빌려 자신을 다스리는 의선문 장",
+  "trait": "drain",
+  "moves": {
+   "moves": [
+    "회춘일장",
+    "차기수",
+    "양생장"
+   ],
+   "finishers": [
+    "회춘연장"
+   ],
+   "ultimate": "회춘만생"
+  }
+ },
+ {
+  "id": "s50x3",
+  "name": "약선보",
+  "sectId": "s50",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "약초를 캐러 산을 누비는 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "약선첩보",
+    "채약회신"
+   ],
+   "finishers": [
+    "약선연보"
+   ],
+   "ultimate": "약선비영"
+  }
+ },
+ {
+  "id": "s50x4",
+  "name": "해혈신침",
+  "sectId": "s50",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "int",
+  "desc": "혈도 깊숙이 꽂혀 호신을 무너뜨리는 침",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "해혈일침",
+    "관혈침",
+    "심맥침"
+   ],
+   "finishers": [
+    "해혈연침"
+   ],
+   "ultimate": "해혈신침"
+  }
+ },
+ {
+  "id": "s50x5",
+  "name": "만수회춘공",
+  "sectId": "s50",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "만 명을 살린다는 의선문주의 심법. 상처가 절로 아문다",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "만수운기",
+    "회춘양생"
+   ],
+   "finishers": [],
+   "ultimate": "만수회춘"
+  }
+ },
+ {
+  "id": "s51x1",
+  "name": "잡권",
+  "sectId": "s51",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "이 문파 저 문파에서 주워 배운 권",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "잡권일격",
+    "남의권",
+    "아무권"
+   ],
+   "finishers": [
+    "잡권연타"
+   ],
+   "ultimate": "백가잡권"
+  }
+ },
+ {
+  "id": "s51x2",
+  "name": "유랑도",
+  "sectId": "s51",
+  "grade": "core",
+  "family": "blade",
+  "natures": [],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "떠돌며 싸워 익힌 투박한 도",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "유랑일도",
+    "노숙참",
+    "객잔참"
+   ],
+   "finishers": [
+    "유랑연도"
+   ],
+   "ultimate": "유랑천리"
+  }
+ },
+ {
+  "id": "s51x3",
+  "name": "유랑보",
+  "sectId": "s51",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "강호를 떠돌며 다진 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "유랑첩보",
+    "도망보"
+   ],
+   "finishers": [
+    "유랑연보"
+   ],
+   "ultimate": "유랑만리"
+  }
+ },
+ {
+  "id": "s51x4",
+  "name": "백가검",
+  "sectId": "s51",
+  "grade": "core",
+  "family": "sword",
+  "natures": [],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "여러 문파 검의 장점만 모은 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "백가일검",
+    "잡검",
+    "혼합검"
+   ],
+   "finishers": [
+    "백가연검"
+   ],
+   "ultimate": "백가쟁명"
+  }
+ },
+ {
+  "id": "s51x5",
+  "name": "낭인심법",
+  "sectId": "s51",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "잃을 것 없는 낭인의 독기를 기운으로 바꾸는 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "낭인운기",
+    "독기"
+   ],
+   "finishers": [],
+   "ultimate": "낭인광기"
+  }
+ },
+ {
+  "id": "s52x1",
+  "name": "빙백검",
+  "sectId": "s52",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "칼끝의 한기가 호신을 얼린다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "빙백일검",
+    "빙궁한광",
+    "빙선"
+   ],
+   "finishers": [
+    "빙백연검"
+   ],
+   "ultimate": "빙궁귀원"
+  }
+ },
+ {
+  "id": "s52x2",
+  "name": "설화장",
+  "sectId": "s52",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "눈꽃처럼 흩날리며 몸을 굳게 하는 장",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "설화일장",
+    "빙결",
+    "설분"
+   ],
+   "finishers": [
+    "설화연장"
+   ],
+   "ultimate": "설화만천"
+  }
+ },
+ {
+  "id": "s52x3",
+  "name": "빙궁보",
+  "sectId": "s52",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "얼음 위를 미끄러지는 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "빙상활보",
+    "빙해비행"
+   ],
+   "finishers": [
+    "빙궁비설"
+   ],
+   "ultimate": "빙궁무흔"
+  }
+ },
+ {
+  "id": "s52x4",
+  "name": "현빙지",
+  "sectId": "s52",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "손가락 하나에 북해의 한기를 모은다",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "현빙일지",
+    "빙침지",
+    "동맥지"
+   ],
+   "finishers": [
+    "현빙연지"
+   ],
+   "ultimate": "현빙귀원"
+  }
+ },
+ {
+  "id": "s52x5",
+  "name": "북해빙심공",
+  "sectId": "s52",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "얼음처럼 몸을 굳혀 지키는 빙궁주의 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "빙심운기",
+    "한옥수신"
+   ],
+   "finishers": [],
+   "ultimate": "빙심불괴"
+  }
+ },
+ {
+  "id": "s53x1",
+  "name": "야수조",
+  "sectId": "s53",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "맹수 발톱처럼 살을 찢는 손",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "야수일조",
+    "호조",
+    "표조"
+   ],
+   "finishers": [
+    "야수연조"
+   ],
+   "ultimate": "백수조"
+  }
+ },
+ {
+  "id": "s53x2",
+  "name": "맹수돌",
+  "sectId": "s53",
+  "grade": "core",
+  "family": "fist",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "코끼리처럼 들이받는 권",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "상돌",
+    "맹수충",
+    "저돌"
+   ],
+   "finishers": [
+    "맹수연돌"
+   ],
+   "ultimate": "만수돌진"
+  }
+ },
+ {
+  "id": "s53x3",
+  "name": "밀림보",
+  "sectId": "s53",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "나무 위를 뛰어다니는 남만 신법",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "밀림도약",
+    "나무타기"
+   ],
+   "finishers": [
+    "밀림비상"
+   ],
+   "ultimate": "밀림무영"
+  }
+ },
+ {
+  "id": "s53x4",
+  "name": "만수진",
+  "sectId": "s53",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "str",
+  "desc": "맹수 떼를 풀어 에워싸는 진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "만수포위",
+    "야수쇄",
+    "사냥몰이"
+   ],
+   "finishers": [
+    "만수대진"
+   ],
+   "ultimate": "백수진"
+  }
+ },
+ {
+  "id": "s53x5",
+  "name": "야수왕공",
+  "sectId": "s53",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "hard"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "야수의 광기를 끌어올리는 궁주의 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "야수운기",
+    "광포"
+   ],
+   "finishers": [],
+   "ultimate": "야수왕"
+  }
+ },
+ {
+  "id": "s54x1",
+  "name": "금강저법",
+  "sectId": "s54",
+  "grade": "basic",
+  "family": "spear",
+  "natures": [
+   "buddhist",
+   "hard"
+  ],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "금강저를 휘두르는 라마승의 봉법",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "금강저일격",
+    "항마저",
+    "법륜타"
+   ],
+   "finishers": [
+    "금강저연타"
+   ],
+   "ultimate": "금강항마"
+  }
+ },
+ {
+  "id": "s54x2",
+  "name": "밀종대수인",
+  "sectId": "s54",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "buddhist",
+   "hard"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "대수인의 갈래. 손바닥 경력이 호신을 꿰뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "밀종일인",
+    "수인압",
+    "법인"
+   ],
+   "finishers": [
+    "밀종연인"
+   ],
+   "ultimate": "대수인"
+  }
+ },
+ {
+  "id": "s54x3",
+  "name": "라마보",
+  "sectId": "s54",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "buddhist"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "설산 사원을 오르내리는 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "라마첩보",
+    "사원회신"
+   ],
+   "finishers": [
+    "라마연보"
+   ],
+   "ultimate": "설산라마보"
+  }
+ },
+ {
+  "id": "s54x4",
+  "name": "화염장",
+  "sectId": "s54",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "buddhist",
+   "yang"
+  ],
+  "power": 1.3,
+  "main": "qi",
+  "sub": "str",
+  "desc": "손바닥 불길이 살을 태우는 밀종 장법",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "화염일장",
+    "화상수",
+    "염장"
+   ],
+   "finishers": [
+    "화염연장"
+   ],
+   "ultimate": "화염대장"
+  }
+ },
+ {
+  "id": "s54x5",
+  "name": "대일여래공",
+  "sectId": "s54",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "buddhist",
+   "yang"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "대일여래의 빛으로 몸을 되살리는 밀종 비전 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "여래운기",
+    "광명관"
+   ],
+   "finishers": [],
+   "ultimate": "대일여래"
+  }
+ },
+ {
+  "id": "s55x1",
+  "name": "기마창",
+  "sectId": "s55",
+  "grade": "basic",
+  "family": "spear",
+  "natures": [],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "말 위에서 내지르는 창",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "기마일창",
+    "돌격창",
+    "낙마창"
+   ],
+   "finishers": [
+    "기마연창"
+   ],
+   "ultimate": "기마돌격"
+  }
+ },
+ {
+  "id": "s55x2",
+  "name": "사막쌍도",
+  "sectId": "s55",
+  "grade": "core",
+  "family": "blade",
+  "natures": [],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "사막 모래바람처럼 몰아치는 쌍도",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "사풍연참",
+    "쌍도회선",
+    "모래참"
+   ],
+   "finishers": [
+    "사풍연도"
+   ],
+   "ultimate": "사막쌍도"
+  }
+ },
+ {
+  "id": "s55x3",
+  "name": "신기보",
+  "sectId": "s55",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "말처럼 빨리 달리는 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "신기질주",
+    "사막비행"
+   ],
+   "finishers": [
+    "신기만리"
+   ],
+   "ultimate": "신기천리"
+  }
+ },
+ {
+  "id": "s55x4",
+  "name": "마승비도",
+  "sectId": "s55",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "말 위에서도 정확하게 던지는 비도",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "마승일도",
+    "기마투",
+    "연비도"
+   ],
+   "finishers": [
+    "마승연도"
+   ],
+   "ultimate": "마승비도"
+  }
+ },
+ {
+  "id": "s55x5",
+  "name": "사막풍공",
+  "sectId": "s55",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "모래 폭풍 속에서도 길을 찾는 문주의 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "사풍정심",
+    "사막관"
+   ],
+   "finishers": [],
+   "ultimate": "사막풍령"
+  }
+ },
+ {
+  "id": "s56x1",
+  "name": "초원궁술",
+  "sectId": "s56",
+  "grade": "basic",
+  "family": "craft",
+  "natures": [],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "초원 아이들이 말보다 먼저 배우는 활",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "일시",
+    "연사",
+    "기마사"
+   ],
+   "finishers": [
+    "초원연사"
+   ],
+   "ultimate": "초원명궁"
+  }
+ },
+ {
+  "id": "s56x2",
+  "name": "낭아봉",
+  "sectId": "s56",
+  "grade": "core",
+  "family": "spear",
+  "natures": [],
+  "power": 1.2,
+  "main": "str",
+  "sub": "con",
+  "desc": "이리 이빨 박힌 몽둥이로 후려친다",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "낭아일격",
+    "낭아타",
+    "이리몽둥이"
+   ],
+   "finishers": [
+    "낭아연타"
+   ],
+   "ultimate": "낭아만타"
+  }
+ },
+ {
+  "id": "s56x3",
+  "name": "천리마보",
+  "sectId": "s56",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "초원을 달리며 익힌 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "천리질주",
+    "기마보"
+   ],
+   "finishers": [
+    "천리연보"
+   ],
+   "ultimate": "천리비영"
+  }
+ },
+ {
+  "id": "s56x4",
+  "name": "사조궁",
+  "sectId": "s56",
+  "grade": "core",
+  "family": "craft",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "독수리를 쏘아 떨어뜨린다는 강궁. 갑옷을 꿰뚫는다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "사조일시",
+    "사조관갑",
+    "장궁"
+   ],
+   "finishers": [
+    "사조연시"
+   ],
+   "ultimate": "사조영웅"
+  }
+ },
+ {
+  "id": "s56x5",
+  "name": "창천랑공",
+  "sectId": "s56",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "str",
+  "desc": "푸른 하늘 이리의 기세를 품은 문주의 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "창천운기",
+    "이리울음"
+   ],
+   "finishers": [],
+   "ultimate": "창천랑"
+  }
+ },
+ {
+  "id": "s57x1",
+  "name": "쿠나이술",
+  "sectId": "s57",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "던져서 살을 찢는 동영 암기",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "쿠나이일투",
+    "쌍투",
+    "사각투"
+   ],
+   "finishers": [
+    "쿠나이연투"
+   ],
+   "ultimate": "쿠나이난무"
+  }
+ },
+ {
+  "id": "s57x2",
+  "name": "인자도",
+  "sectId": "s57",
+  "grade": "core",
+  "family": "blade",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "칼집에서 뽑는 순간 끝나는 동영 도",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "발도일섬",
+    "역발도",
+    "횡일문자"
+   ],
+   "finishers": [
+    "발도연섬"
+   ],
+   "ultimate": "인자일섬"
+  }
+ },
+ {
+  "id": "s57x3",
+  "name": "둔갑술",
+  "sectId": "s57",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "연기와 함께 사라졌다 등 뒤에 나타나는 인술",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "연막둔",
+    "목둔",
+    "화둔"
+   ],
+   "finishers": [
+    "둔갑무형"
+   ],
+   "ultimate": "둔갑천변"
+  }
+ },
+ {
+  "id": "s57x4",
+  "name": "그림자 베기",
+  "sectId": "s57",
+  "grade": "core",
+  "family": "blade",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "약해진 적을 그림자처럼 끝장내는 인자 비술",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "영참",
+    "영살",
+    "목베기"
+   ],
+   "finishers": [
+    "영참연환"
+   ],
+   "ultimate": "그림자살"
+  }
+ },
+ {
+  "id": "s57x5",
+  "name": "인술오의",
+  "sectId": "s57",
+  "grade": "secret",
+  "family": "craft",
+  "natures": [],
+  "power": 1.4,
+  "main": "agi",
+  "sub": "int",
+  "desc": "분신과 둔갑을 한데 엮은 인자문 최고 비전",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "분신연격",
+    "둔갑참",
+    "오의일섬"
+   ],
+   "finishers": [
+    "오의연환"
+   ],
+   "ultimate": "인술오의"
+  }
+ },
+ {
+  "id": "s58x1",
+  "name": "요가권",
+  "sectId": "s58",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "con",
+  "desc": "몸을 꺾어 예상 못 한 각도로 치는 권",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "요가연권",
+    "꺾기",
+    "회전권"
+   ],
+   "finishers": [
+    "요가연타"
+   ],
+   "ultimate": "요가만변"
+  }
+ },
+ {
+  "id": "s58x2",
+  "name": "반야지",
+  "sectId": "s58",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "buddhist"
+  ],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "int",
+  "desc": "손가락 하나에 반야의 기를 모은다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "반야일지",
+    "관혈지",
+    "법지"
+   ],
+   "finishers": [
+    "반야연지"
+   ],
+   "ultimate": "반야지"
+  }
+ },
+ {
+  "id": "s58x3",
+  "name": "유가보",
+  "sectId": "s58",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "몸을 접었다 펴듯 솟는 보법",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "유가도약",
+    "연체번신"
+   ],
+   "finishers": [
+    "유가비상"
+   ],
+   "ultimate": "유가승천"
+  }
+ },
+ {
+  "id": "s58x4",
+  "name": "천축나한진",
+  "sectId": "s58",
+  "grade": "core",
+  "family": "formation",
+  "natures": [
+   "buddhist"
+  ],
+  "power": 1.3,
+  "main": "int",
+  "sub": "str",
+  "desc": "나한상처럼 둘러서 방어를 깨는 진",
+  "trait": "breaker",
+  "moves": {
+   "moves": [
+    "나한포위",
+    "법륜쇄",
+    "천축진"
+   ],
+   "finishers": [
+    "나한대진"
+   ],
+   "ultimate": "천축나한진"
+  }
+ },
+ {
+  "id": "s58x5",
+  "name": "삼매진화공",
+  "sectId": "s58",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "buddhist"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "삼매의 불로 몸을 다시 빚는 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "삼매운기",
+    "진화양생"
+   ],
+   "finishers": [],
+   "ultimate": "삼매진화"
+  }
+ },
+ {
+  "id": "s59x1",
+  "name": "해룡장",
+  "sectId": "s59",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "바다 용의 힘을 흉내 낸 장법",
+  "trait": "heavy",
+  "moves": {
+   "moves": [
+    "해룡장격",
+    "파도압",
+    "용추"
+   ],
+   "finishers": [
+    "해룡연장"
+   ],
+   "ultimate": "해룡붕장"
+  }
+ },
+ {
+  "id": "s59x2",
+  "name": "삼도검",
+  "sectId": "s59",
+  "grade": "core",
+  "family": "sword",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "세 섬의 검을 하나로 엮은 연환 검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "삼도연검",
+    "해풍검",
+    "도섬"
+   ],
+   "finishers": [
+    "삼도연환"
+   ],
+   "ultimate": "삼도귀일"
+  }
+ },
+ {
+  "id": "s59x3",
+  "name": "만파보",
+  "sectId": "s59",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "만 갈래 파도를 타는 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "만파답랑",
+    "해상비행"
+   ],
+   "finishers": [
+    "만파비천"
+   ],
+   "ultimate": "만파무흔"
+  }
+ },
+ {
+  "id": "s59x4",
+  "name": "복해검결",
+  "sectId": "s59",
+  "grade": "core",
+  "family": "sword",
+  "natures": [],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "바다를 뒤집는다는 삼도의 검결",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "복해검",
+    "해저관",
+    "노도직하"
+   ],
+   "finishers": [
+    "복해연검"
+   ],
+   "ultimate": "복해천붕"
+  }
+ },
+ {
+  "id": "s59x5",
+  "name": "동해신공",
+  "sectId": "s59",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "바다처럼 마르지 않는 기운을 기르는 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "동해운기",
+    "조수양생"
+   ],
+   "finishers": [],
+   "ultimate": "동해불갈"
+  }
+ },
+ {
+  "id": "s60x1",
+  "name": "금의권",
+  "sectId": "s60",
+  "grade": "basic",
+  "family": "fist",
+  "natures": [],
+  "power": 1.0,
+  "main": "str",
+  "sub": "con",
+  "desc": "금의위가 죄인을 제압하는 권",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "제압권",
+    "포박수",
+    "관절꺾기"
+   ],
+   "finishers": [
+    "금의연권"
+   ],
+   "ultimate": "금의제압"
+  }
+ },
+ {
+  "id": "s60x2",
+  "name": "수춘쌍도",
+  "sectId": "s60",
+  "grade": "core",
+  "family": "blade",
+  "natures": [],
+  "power": 1.2,
+  "main": "str",
+  "sub": "agi",
+  "desc": "수춘도 두 자루로 연달아 벤다",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "수춘연참",
+    "수춘교차",
+    "수춘비어"
+   ],
+   "finishers": [
+    "수춘연도"
+   ],
+   "ultimate": "수춘쌍절"
+  }
+ },
+ {
+  "id": "s60x3",
+  "name": "비어보",
+  "sectId": "s60",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "비어복을 입고도 날랜 금의위 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "비어첩보",
+    "추포보"
+   ],
+   "finishers": [
+    "비어연보"
+   ],
+   "ultimate": "비어비영"
+  }
+ },
+ {
+  "id": "s60x4",
+  "name": "금의탈명창",
+  "sectId": "s60",
+  "grade": "core",
+  "family": "spear",
+  "natures": [],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "도망치는 죄인을 끝장내는 금의위 창",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "탈명일창",
+    "추포창",
+    "처형창"
+   ],
+   "finishers": [
+    "탈명연창"
+   ],
+   "ultimate": "금의탈명"
+  }
+ },
+ {
+  "id": "s60x5",
+  "name": "황명호체공",
+  "sectId": "s60",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "con",
+  "sub": "qi",
+  "desc": "황제의 명을 받든 자가 쓰러지지 않게 하는 심법",
+  "trait": "guard",
+  "moves": {
+   "moves": [
+    "황명운기",
+    "호체"
+   ],
+   "finishers": [],
+   "ultimate": "황명불패"
+  }
+ },
+ {
+  "id": "s61x1",
+  "name": "동창비침",
+  "sectId": "s61",
+  "grade": "basic",
+  "family": "hidden",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "int",
+  "desc": "환관이 소매에 숨긴 바늘",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "동창일침",
+    "규침",
+    "동창소매"
+   ],
+   "finishers": [
+    "비침연주"
+   ],
+   "ultimate": "동창비침"
+  }
+ },
+ {
+  "id": "s61x2",
+  "name": "섬영검",
+  "sectId": "s61",
+  "grade": "core",
+  "family": "sword",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "번개처럼 빠른 동창의 검",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "섬영일검",
+    "쾌섬",
+    "연섬"
+   ],
+   "finishers": [
+    "섬영연검"
+   ],
+   "ultimate": "섬영무형"
+  }
+ },
+ {
+  "id": "s61x3",
+  "name": "동창형벌수",
+  "sectId": "s61",
+  "grade": "core",
+  "family": "palm",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "고문에 쓰이는 손. 상처가 오래 간다",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "형벌일수",
+    "근골착",
+    "혈맥절"
+   ],
+   "finishers": [
+    "형벌연수"
+   ],
+   "ultimate": "동창형벌"
+  }
+ },
+ {
+  "id": "s61x4",
+  "name": "규화신법",
+  "sectId": "s61",
+  "grade": "core",
+  "family": "movement",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "귀신같이 빠른 규화보전의 신법",
+  "trait": "blink",
+  "moves": {
+   "moves": [
+    "규화잠영",
+    "섬광보"
+   ],
+   "finishers": [
+    "규화무형"
+   ],
+   "ultimate": "규화귀영"
+  }
+ },
+ {
+  "id": "s61x5",
+  "name": "동창독존공",
+  "sectId": "s61",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [
+   "yin"
+  ],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "권력을 쥔 독존의 기세를 기운으로 바꾸는 독주의 심법",
+  "trait": "fury",
+  "moves": {
+   "moves": [
+    "독존운기",
+    "음기충천"
+   ],
+   "finishers": [],
+   "ultimate": "동창독존"
+  }
+ },
+ {
+  "id": "s62x1",
+  "name": "황실검술",
+  "sectId": "s62",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [],
+  "power": 1.0,
+  "main": "str",
+  "sub": "agi",
+  "desc": "황족이 예법으로 배우는 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "황실일검",
+    "예검",
+    "궁정검"
+   ],
+   "finishers": [
+    "황실연검"
+   ],
+   "ultimate": "황실정검"
+  }
+ },
+ {
+  "id": "s62x2",
+  "name": "천자장",
+  "sectId": "s62",
+  "grade": "core",
+  "family": "palm",
+  "natures": [],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "str",
+  "desc": "천자의 위엄으로 누르는 장",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "천자일장",
+    "위압수",
+    "용안장"
+   ],
+   "finishers": [
+    "천자연장"
+   ],
+   "ultimate": "천자위엄"
+  }
+ },
+ {
+  "id": "s62x3",
+  "name": "용보",
+  "sectId": "s62",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "궁궐 회랑을 걷는 황족의 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "용보첩보",
+    "회랑보"
+   ],
+   "finishers": [
+    "용보연보"
+   ],
+   "ultimate": "용행천하"
+  }
+ },
+ {
+  "id": "s62x4",
+  "name": "구룡창",
+  "sectId": "s62",
+  "grade": "core",
+  "family": "spear",
+  "natures": [],
+  "power": 1.3,
+  "main": "str",
+  "sub": "agi",
+  "desc": "아홉 용이 꿰뚫는다는 무고의 창",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "구룡일창",
+    "용관",
+    "천룡창"
+   ],
+   "finishers": [
+    "구룡연창"
+   ],
+   "ultimate": "구룡귀일"
+  }
+ },
+ {
+  "id": "s62x5",
+  "name": "만세불후공",
+  "sectId": "s62",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "만세를 누리라는 뜻으로 만든 황실 양생 비전",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "만세운기",
+    "장생"
+   ],
+   "finishers": [],
+   "ultimate": "만세불후"
+  }
+ },
+ {
+  "id": "s63x1",
+  "name": "소요검",
+  "sectId": "s63",
+  "grade": "basic",
+  "family": "sword",
+  "natures": [],
+  "power": 1.0,
+  "main": "agi",
+  "sub": "str",
+  "desc": "마음 가는 대로 휘둘러도 맞는다는 검",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "소요일검",
+    "유유검",
+    "자재검"
+   ],
+   "finishers": [
+    "소요연검"
+   ],
+   "ultimate": "소요자재"
+  }
+ },
+ {
+  "id": "s63x2",
+  "name": "천산육양장",
+  "sectId": "s63",
+  "grade": "core",
+  "family": "palm",
+  "natures": [],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "천산에서 전해진 여섯 양의 장",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "육양일장",
+    "양가장",
+    "춘풍장"
+   ],
+   "finishers": [
+    "육양연장"
+   ],
+   "ultimate": "천산육양"
+  }
+ },
+ {
+  "id": "s63x3",
+  "name": "생사부",
+  "sectId": "s63",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "agi",
+  "desc": "얼음 조각에 기를 실어 상처를 남기는 암기",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "생사일부",
+    "빙편",
+    "혈맥부"
+   ],
+   "finishers": [
+    "생사연부"
+   ],
+   "ultimate": "생사부"
+  }
+ },
+ {
+  "id": "s63x4",
+  "name": "소요어풍",
+  "sectId": "s63",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "바람을 타고 노니는 소요파의 신법",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "어풍비행",
+    "소요답공"
+   ],
+   "finishers": [
+    "어풍만리"
+   ],
+   "ultimate": "소요어풍"
+  }
+ },
+ {
+  "id": "s63x5",
+  "name": "소요무하공",
+  "sectId": "s63",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "장자의 소요를 따르는 비전 심법. 몸은 가볍고 감각은 맑다",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "소요정좌",
+    "무하유"
+   ],
+   "finishers": [],
+   "ultimate": "소요무극"
+  }
+ },
+ {
+  "id": "s64x1",
+  "name": "고묘장",
+  "sectId": "s64",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "세상과 끊긴 고묘에서 다듬은 단정한 장",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "고묘일장",
+    "옥녀수",
+    "묘중장"
+   ],
+   "finishers": [
+    "고묘연장"
+   ],
+   "ultimate": "고묘귀원"
+  }
+ },
+ {
+  "id": "s64x2",
+  "name": "옥봉침",
+  "sectId": "s64",
+  "grade": "core",
+  "family": "hidden",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "int",
+  "desc": "옥봉의 독침처럼 따끔한 침",
+  "trait": "bleed",
+  "moves": {
+   "moves": [
+    "옥봉일침",
+    "봉침",
+    "쌍침"
+   ],
+   "finishers": [
+    "옥봉연침"
+   ],
+   "ultimate": "옥봉만침"
+  }
+ },
+ {
+  "id": "s64x3",
+  "name": "고묘보",
+  "sectId": "s64",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "좁은 묘실을 누비는 걸음",
+  "trait": "chain",
+  "moves": {
+   "moves": [
+    "묘중첩보",
+    "회랑회신"
+   ],
+   "finishers": [
+    "고묘연보"
+   ],
+   "ultimate": "고묘비영"
+  }
+ },
+ {
+  "id": "s64x4",
+  "name": "옥녀소심검",
+  "sectId": "s64",
+  "grade": "core",
+  "family": "sword",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "str",
+  "desc": "두 사람이 마음을 맞춰 휘두르던 검을 혼자서 잇는다",
+  "trait": "combo",
+  "moves": {
+   "moves": [
+    "소심일검",
+    "쌍검합벽",
+    "월하소심"
+   ],
+   "finishers": [
+    "소심연검"
+   ],
+   "ultimate": "옥녀소심"
+  }
+ },
+ {
+  "id": "s64x5",
+  "name": "한옥상공",
+  "sectId": "s64",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "한옥상 위에서 닦은 고묘 비전 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "한옥운기",
+    "냉심"
+   ],
+   "finishers": [],
+   "ultimate": "한옥상"
+  }
+ },
+ {
+  "id": "s65x1",
+  "name": "천외장",
+  "sectId": "s65",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "이름 모를 고수가 남긴 장법",
+  "trait": "stagger",
+  "moves": {
+   "moves": [
+    "천외일장",
+    "무명수",
+    "공수"
+   ],
+   "finishers": [
+    "천외연장"
+   ],
+   "ultimate": "천외귀원"
+  }
+ },
+ {
+  "id": "s65x2",
+  "name": "구중천보",
+  "sectId": "s65",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "아홉 하늘을 오르는 신법",
+  "trait": "leap",
+  "moves": {
+   "moves": [
+    "구중도약",
+    "운상보"
+   ],
+   "finishers": [
+    "구중비상"
+   ],
+   "ultimate": "구중천"
+  }
+ },
+ {
+  "id": "s65x3",
+  "name": "천외일지",
+  "sectId": "s65",
+  "grade": "core",
+  "family": "palm",
+  "natures": [],
+  "power": 1.2,
+  "main": "qi",
+  "sub": "int",
+  "desc": "손가락 하나로 하늘 밖을 가리킨다",
+  "trait": "pierce",
+  "moves": {
+   "moves": [
+    "천외점",
+    "무형지",
+    "관천지"
+   ],
+   "finishers": [
+    "천외연지"
+   ],
+   "ultimate": "천외일지"
+  }
+ },
+ {
+  "id": "s65x4",
+  "name": "만상검",
+  "sectId": "s65",
+  "grade": "core",
+  "family": "sword",
+  "natures": [],
+  "power": 1.3,
+  "main": "agi",
+  "sub": "int",
+  "desc": "만상을 꿰뚫어 급소만 긋는 검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "만상일섬",
+    "무형검",
+    "귀일검"
+   ],
+   "finishers": [
+    "만상연검"
+   ],
+   "ultimate": "만상무형"
+  }
+ },
+ {
+  "id": "s65x5",
+  "name": "천외무극공",
+  "sectId": "s65",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "int",
+  "desc": "천외천 고수들이 공유하는 심법",
+  "trait": "insight",
+  "moves": {
+   "moves": [
+    "무극정좌",
+    "천외관"
+   ],
+   "finishers": [],
+   "ultimate": "천외무극"
+  }
+ },
+ {
+  "id": "s66x1",
+  "name": "무명장",
+  "sectId": "s66",
+  "grade": "basic",
+  "family": "palm",
+  "natures": [],
+  "power": 1.0,
+  "main": "qi",
+  "sub": "str",
+  "desc": "이름을 버린 자의 손",
+  "trait": "sure",
+  "moves": {
+   "moves": [
+    "무명일장",
+    "무명공수",
+    "허수"
+   ],
+   "finishers": [
+    "무명연장"
+   ],
+   "ultimate": "무명귀원"
+  }
+ },
+ {
+  "id": "s66x2",
+  "name": "은자검",
+  "sectId": "s66",
+  "grade": "core",
+  "family": "sword",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "str",
+  "desc": "은자가 단 한 번만 뽑는 검",
+  "trait": "keen",
+  "moves": {
+   "moves": [
+    "은자일섬",
+    "은검",
+    "숨은검"
+   ],
+   "finishers": [
+    "은자연검"
+   ],
+   "ultimate": "은자일검"
+  }
+ },
+ {
+  "id": "s66x3",
+  "name": "산중보",
+  "sectId": "s66",
+  "grade": "core",
+  "family": "movement",
+  "natures": [],
+  "power": 1.2,
+  "main": "agi",
+  "sub": "qi",
+  "desc": "깊은 산을 오가는 은자의 걸음",
+  "trait": "glide",
+  "moves": {
+   "moves": [
+    "산중답엽",
+    "운무보"
+   ],
+   "finishers": [
+    "산중비행"
+   ],
+   "ultimate": "산중무흔"
+  }
+ },
+ {
+  "id": "s66x4",
+  "name": "무명도",
+  "sectId": "s66",
+  "grade": "core",
+  "family": "blade",
+  "natures": [],
+  "power": 1.3,
+  "main": "str",
+  "sub": "con",
+  "desc": "이름 없는 자가 끝을 맺는 도",
+  "trait": "execute",
+  "moves": {
+   "moves": [
+    "무명일도",
+    "종결참",
+    "무상참"
+   ],
+   "finishers": [
+    "무명연도"
+   ],
+   "ultimate": "무명귀일"
+  }
+ },
+ {
+  "id": "s66x5",
+  "name": "망아심공",
+  "sectId": "s66",
+  "grade": "secret",
+  "family": "mind",
+  "natures": [],
+  "power": 1.5,
+  "main": "qi",
+  "sub": "con",
+  "desc": "나를 잊으니 상처도 잊는다는 무명곡 심법",
+  "trait": "regen",
+  "moves": {
+   "moves": [
+    "망아정좌",
+    "무심"
+   ],
+   "finishers": [],
+   "ultimate": "망아무상"
+  }
+ }
+]

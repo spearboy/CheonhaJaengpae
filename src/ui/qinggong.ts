@@ -1,6 +1,9 @@
 // 액션 전투의 경공: 장착한 경공마다 대시·점프·이동이 달라진다 (ActionBattle이 쓴다, 화면과 떨어진 순수 로직)
 // 판단 근거: 무공 설명(arts.json의 desc)과 무협 매체의 일반적인 묘사. guess=true는 설명이 짧아 추정으로 정한 것.
 
+import { ART } from '../core/rules';
+import type { ArtTrait } from '../core/types';
+
 export type StepKind = 'dash' | 'chain' | 'blink' | 'glide' | 'leap' | 'march';
 
 export interface Qinggong {
@@ -59,8 +62,17 @@ export const QINGGONG: Record<string, Spec> = {
 };
 
 /** 장착한 경공(없으면 null)과 숙련도로 특성을 만든다. 숙련도가 높을수록 재사용이 빠르다 */
+/** 표에 없는 경공은 무공 특성(arts.json trait)으로 동작을 정한다 */
+const BY_TRAIT: Partial<Record<ArtTrait, Spec>> = {
+  chain: { kind: 'chain', label: 'Shift로 두 번 연달아 대시', charges: 2 },
+  blink: { kind: 'blink', label: 'Shift로 가까운 적의 등 뒤로 숨어든다', blink: 6, dashCd: 2.4 },
+  leap: { kind: 'leap', label: '공중에서 Space로 한 번 더 뛴다', airJumps: 1, jumpV: 6.8 },
+  glide: { kind: 'glide', label: '공중에서 Space를 누르고 있으면 활강, 달리기가 빠르다', glide: true, runMult: 1.08 },
+};
+
 export function qinggongOf(art: { id: string; name: string } | null, mastery = 0): Qinggong {
-  const spec = art ? QINGGONG[art.id] : undefined;
+  const tr = art ? ART[art.id]?.trait : undefined;
+  const spec = art ? QINGGONG[art.id] ?? (tr ? BY_TRAIT[tr] : undefined) : undefined;
   const q: Qinggong = { ...BASE, artId: art?.id ?? null, name: art?.name ?? '', kind: 'dash', label: '', guess: false, ...(spec ?? {}) };
   if (!spec) q.label = art ? '기본 대시' : '경공 없음: 기본 대시';
   q.guess = !!spec?.guess;

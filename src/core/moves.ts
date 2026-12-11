@@ -1,5 +1,6 @@
 // 무공별 초식·절초·비기. 이름은 src/data/moves.json(조사·창작), 없으면 계열별 기본 초식으로 채운다
 import movesJson from '../data/moves.json';
+import artsExtra from '../data/arts-extra.json';
 import type { ArtData, Family } from './types';
 
 export interface MoveSet {
@@ -8,7 +9,10 @@ export interface MoveSet {
   ultimate: string;
 }
 
-const DATA = movesJson as Record<string, Partial<MoveSet>>;
+const DATA: Record<string, Partial<MoveSet>> = {
+  ...(movesJson as Record<string, Partial<MoveSet>>),
+  ...Object.fromEntries((artsExtra as { name: string; moves: MoveSet }[]).map((a) => [a.name, a.moves])),
+};
 
 const POOL: Record<Family, { m: string[]; f: string[]; u: string[] }> = {
   sword: { m: ['직자일검', '횡소천군', '백학량시', '유성간월', '청풍서래', '추풍낙엽', '선인지로'], f: ['만검귀종', '검기종횡'], u: ['심검합일', '이기어검'] },
