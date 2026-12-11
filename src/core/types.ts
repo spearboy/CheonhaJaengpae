@@ -226,8 +226,21 @@ export interface Item {
   count: number;
 }
 
+/** 우두머리 자리가 비었거나 물려받을 때 플레이어에게 오는 제안 */
+export interface SuccessionOffer {
+  sectId: string;
+  /** heir: 내가 후계로 추대·지명됨 (수락/거절), rival: 다른 장로가 자리를 이음 (따름/힘으로 제압) */
+  kind: 'heir' | 'rival';
+  reason: 'death' | 'abdicate';
+  prevId: string | null; // 전임 우두머리
+  rivalId: string | null; // 내가 아니면 자리를 이을 장로
+}
+
 export interface Player extends Person {
   regionId: string;
+  succession?: SuccessionOffer | null;
+  /** 이 달까지는 살아 있는 우두머리가 다시 후계 지명을 하지 않는다 (거절한 뒤) */
+  successionCooldown?: number;
   silver: number; // 은자
   membership: Membership | null;
   pastSects: string[]; // 하산·파문한 문파

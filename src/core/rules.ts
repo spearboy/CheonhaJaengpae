@@ -8,6 +8,20 @@ export const ARTS = artsJson as ArtData[];
 export const SECT = Object.fromEntries(SECTS.map((s) => [s.id, s])) as Record<string, SectData>;
 export const ART = Object.fromEntries(ARTS.map((a) => [a.id, a])) as Record<string, ArtData>;
 export const sectByName = (name: string) => SECTS.find((s) => s.name === name || s.name.replace(/\(.*\)/, '') === name);
+/** 문파 우두머리의 호칭. 천마신교는 교주, 세가는 가주 식으로 문파마다 다르다 (없으면 장문인) */
+export function leaderTitle(sectId: string | null | undefined): string {
+  const sect = sectId ? SECT[sectId] : null;
+  if (!sect) return '장문인';
+  const name = sect.name.replace(/\(.*\)/, '');
+  const fixed: Record<string, string> = {
+    소림사: '방장', 전진교: '장교', 녹림: '총채주', 장강수로채: '총채주', 사도련: '련주', 천하표국: '총표두',
+    금의위: '지휘사', 동창: '제독', 해외삼도: '도주', 수리도장: '관주', 청운검관: '관주',
+  };
+  if (fixed[name]) return fixed[name];
+  if (sect.group === 'clan') return '가주';
+  const suffix: [string, string][] = [['교', '교주'], ['방', '방주'], ['궁', '궁주'], ['곡', '곡주'], ['막', '막주'], ['각', '각주'], ['단', '단주'], ['대', '대주'], ['문', '문주']];
+  return suffix.find(([s]) => name.endsWith(s))?.[1] ?? '장문인';
+}
 export const artsOfSect = (sectId: string) => ARTS.filter((a) => a.sectId === sectId);
 export const MISC_ARTS = ARTS.filter((a) => a.grade === 'misc');
 

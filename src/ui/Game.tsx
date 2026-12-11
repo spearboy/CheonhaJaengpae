@@ -1,16 +1,16 @@
 // 게임 본 화면: 상단 막대, 시간 루프, 하단 탭, 알림·전투 모달
 import { useEffect, useRef, useState } from 'react';
 import { codeOf, judge, nextThreshold } from '../core/discipline';
-import { age, isInjured } from '../core/game';
+import { age, isInjured, resolveSuccession, successionChoices, withPreset } from '../core/game';
 import { guideView, hideGuide } from '../core/guide';
-import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, monthOf } from '../core/rules';
+import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, leaderTitle, monthOf } from '../core/rules';
 import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
 import { BattleView } from './BattleView';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
-import { act, closeResult, fastForward, refresh, saveNow, saveStatus, toast, toasts, ui, useGame } from './store';
+import { act, closeResult, fastForward, openBattle, refresh, saveNow, saveStatus, showResult, toast, toasts, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { QuestTab } from './tabs/QuestTab';
@@ -76,7 +76,8 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
           <button className="btn block" style={{ marginTop: 10 }} onClick={closeResult}>확인</button>
         </Modal>
       )}
-      {!ui.battle && !ui.modal && notice && (
+      {!ui.battle && !ui.modal && g.player.succession && <SuccessionModal g={g} />}
+      {!ui.battle && !ui.modal && !g.player.succession && notice && (
         <Modal kind={notice.kind === 'event' ? 'event' : notice.kind} onClose={() => dismiss(notice.id)}>
           <h2>{notice.title}</h2>
           <p>{notice.body}</p>
@@ -120,10 +121,54 @@ function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: T
   );
 }
 
+/** 우두머리 계승 제안: 수락·거절 또는 따름·힘으로 제압. 고를 때까지 닫을 수 없다 */
+function SuccessionModal({ g }: { g: GameState }) {
+  const o = g.player.succession!;
+  const sect = SECT[o.sectId], lt = leaderTitle(o.sectId);
+  const prev = o.prevId ? g.world.people[o.prevId] : null;
+  const rival = o.rivalId ? g.world.people[o.rivalId] : null;
+  const lead = o.kind === 'heir'
+    ? o.reason === 'abdicate'
+      ? `늙은 ${lt} ${prev?.name ?? ''}이(가) 그대를 불러 자리를 물려주겠다고 한다.`
+      : `${lt}${prev ? ` ${prev.name}` : ''}이(가) 세상을 떠났다. 장로들이 그대를 후계로 추대했다.`
+    : `${lt}${prev ? ` ${prev.name}` : ''}이(가) 세상을 떠나고, ${rival?.name ?? '다른 장로'}(${rival ? personRealm(rival) : '?'})이(가) 자리를 이었다.`;
+  const choose = (id: 'accept' | 'decline' | 'force') => {
+    if (id === 'force' && rival) {
+      openBattle({
+        enemy: rival, title: `${lt} 자리 다툼`,
+        onDone: (r) => {
+          const out = act((s) => withPreset(r, () => resolveSuccession(s, 'force')));
+          if (typeof out === 'string') toast(out, 'warn');
+          else showResult(`${lt} 자리 다툼`, [out.text], out.won ? 'good' : 'bad');
+          resume();
+        },
+      });
+      return;
+    }
+    const out = act((s) => resolveSuccession(s, id));
+    if (typeof out === 'string') showResult(`${sect.name} ${lt} 계승`, [out], 'event');
+    resume();
+  };
+  const resume = () => act((s) => { if (!s.notices.some((n) => n.pause) && !ui.userPaused) s.settings.paused = false; });
+  return (
+    <Modal kind="event">
+      <div className="row" style={{ gap: 10, alignItems: 'center' }}><Emblem sectId={o.sectId} size={40} /><h2 style={{ margin: 0 }}>{sect.name} {lt} 계승</h2></div>
+      <p>{lead}</p>
+      <div className="stack" style={{ marginTop: 8 }}>
+        {successionChoices(g).map((c) => (
+          <button key={c.id} className={`btn ${c.id === 'force' ? 'seal' : c.id === 'accept' ? '' : 'ghost'}`} style={{ textAlign: 'left', whiteSpace: 'normal' }} onClick={() => choose(c.id)}>
+            <div>{c.label}</div><div className="small" style={{ opacity: 0.8 }}>{c.desc}</div>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 function dismiss(id: number) {
   act((s) => {
     s.notices = s.notices.filter((n) => n.id !== id);
-    if (!s.notices.some((n) => n.pause) && !ui.userPaused) s.settings.paused = false;
+    if (!s.notices.some((n) => n.pause) && !s.player.succession && !ui.userPaused) s.settings.paused = false;
   });
 }
 
@@ -138,7 +183,7 @@ function useClock(g: GameState, menuOpen: boolean) {
       last.current = now;
       const s = g;
       s.playMs += dt * 1000;
-      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
+      const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
       if (halted) { acc.current = 0; return; }
       acc.current += (dt * s.settings.speed) / REAL_SECONDS_PER_DAY;
       let stepped = false;
