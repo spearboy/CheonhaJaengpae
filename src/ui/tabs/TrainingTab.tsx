@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { natureConflict } from '../../core/combat';
-import { ITEMS, descend, isInjured, learnArt, learnInfo, unlockOf, useItem } from '../../core/game';
+import { ITEMS, descend, isInjured, learnArt, learnInfo, unlockOf, consumeItem } from '../../core/game';
 import { moveStats } from '../../core/moves';
 import { endSeclusion, startSeclusion } from '../../core/sim';
 import type { Player } from '../../core/types';
@@ -98,7 +98,7 @@ export function TrainingTab() {
               <div className="art-main">
                 <div className="art-head"><b>{ITEMS[i.id].name}</b> <Chip icon="bag">×{i.count}</Chip> <Hint>{ITEMS[i.id].desc}</Hint></div>
               </div>
-              <button className="btn sm" onClick={() => tryAct((s) => useItem(s, i.id))}>쓴다</button>
+              <button className="btn sm" onClick={() => tryAct((s) => consumeItem(s, i.id))}>쓴다</button>
             </div>
           ))}
         </div>

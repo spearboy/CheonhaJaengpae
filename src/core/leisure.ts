@@ -4,7 +4,7 @@ import { makeQuest } from './quests';
 import { REGION } from '../data/world';
 import { SECT, artsOfSect } from './rules';
 import { boardOf } from './sim';
-import { chronicle, useRng } from './state';
+import { chronicle, withWorldRng } from './state';
 import type { GameState, QuestType } from './types';
 
 export type LeisureId = 'tavern' | 'teahouse' | 'gamble' | 'brothel';
@@ -39,20 +39,20 @@ export function leisure(s: GameState, id: LeisureId): { text: string[]; good: bo
   const text: string[] = [`${REGION[p.regionId].name}의 ${L.name}에서 시간을 보냈다. (은자 −${L.cost})`];
   let good = false;
   if (id === 'gamble') {
-    const win = useRng(s, (r) => r.chance(Math.min(0.75, 0.35 + p.stats.luck / 100)));
-    const gain = win ? useRng(s, (r) => r.int(15, 40)) : 0;
+    const win = withWorldRng(s, (r) => r.chance(Math.min(0.75, 0.35 + p.stats.luck / 100)));
+    const gain = win ? withWorldRng(s, (r) => r.int(15, 40)) : 0;
     p.silver += gain;
     text.push(win ? `패가 잘 붙었다. 은자 ${gain}냥을 땄다.` : '판돈을 모두 잃었다.');
     good = win;
   }
   // 소문: 들을 수도, 못 들을 수도 있다. 들으면 이 지역 의뢰판에 숨은 사건이 붙는다
-  if (useRng(s, (r) => r.chance(Math.min(0.8, L.rumor + p.stats.luck / 400)))) {
+  if (withWorldRng(s, (r) => r.chance(Math.min(0.8, L.rumor + p.stats.luck / 400)))) {
     const board = boardOf(s, p.regionId);
-    const q = useRng(s, (r) => makeQuest(s.world, r, p, p.regionId, r.pick(RUMOR_TYPES)));
+    const q = withWorldRng(s, (r) => makeQuest(s.world, r, p, p.regionId, r.pick(RUMOR_TYPES)));
     q.silver = Math.round(q.silver * 1.5); q.fame = Math.round(q.fame * 1.3);
     q.title = `[소문] ${q.title}`;
     board.push(q);
-    text.push(`${useRng(s, (r) => r.pick(RUMOR_LINES))} “${q.title.replace('[소문] ', '')}” — 새 사건이 의뢰판에 붙었다. (보상이 넉넉하다)`);
+    text.push(`${withWorldRng(s, (r) => r.pick(RUMOR_LINES))} “${q.title.replace('[소문] ', '')}” — 새 사건이 의뢰판에 붙었다. (보상이 넉넉하다)`);
     good = true;
   } else text.push('쓸 만한 소문은 듣지 못했다.');
   const pen = leisurePenalty(s, id);
