@@ -11,7 +11,7 @@ import type { Rng } from './rng';
 import {
   ART, DAYS_PER_MONTH, MISC_ARTS, SECT, SECTS, STAGE_MONTHS, ageOf, artsOfSect, gradeLabel, masteryCap, monthOf, realmIndex, realmName, statCap, tierOf,
 } from './rules';
-import { chronicle, curMonth, notify, useRng } from './state';
+import { chronicle, curMonth, notify, withWorldRng } from './state';
 import type { ArtData, Expulsion, Fighter, GameState, Person, Player, Quest, QuestChoice, Tag, Weapon } from './types';
 import { computeTop10 } from './worldgen';
 
@@ -347,7 +347,7 @@ export function learnArt(s: GameState, artId: string): string | null {
     // 판정은 시드로 고정 (불러오기로 바꿀 수 없음)
     const pill = p.items.find((i) => i.id === 'qipill' && i.count > 0);
     if (pill) pill.count--;
-    const ok = useRng(s, (r) => r.chance(info.conflict!.chance));
+    const ok = withWorldRng(s, (r) => r.chance(info.conflict!.chance));
     if (!ok) { qiDeviation(s, a.name); return null; }
     notify(s, '상반 심법 성공', `성질이 상반되는 ${a.name}을(를) 몸에 받아들였다.`, 'good', true);
   }
@@ -364,7 +364,7 @@ export function learnArt(s: GameState, artId: string): string | null {
 /** 주화입마: 경상 70%(내상 3개월), 중상 25%(경지 1단계 하락), 폐인 5%(내공 절반 상실) */
 export function qiDeviation(s: GameState, artName: string) {
   const p = s.player;
-  const roll = useRng(s, (r) => r.next());
+  const roll = withWorldRng(s, (r) => r.next());
   let text: string;
   if (roll < 0.7) { p.injuryUntil = curMonth(s) + 3; text = '내상을 입었다. 석 달 동안 수련과 싸움을 할 수 없다.'; }
   else if (roll < 0.95) { p.stage = Math.max(1, p.stage - 1); p.enlightenProgress = 0; p.injuryUntil = curMonth(s) + 6; text = `경지가 한 단계 떨어졌다. (${realmName(p.stage)})`; }
@@ -439,7 +439,7 @@ export function addItem(p: Player, id: string, n = 1) {
   if (it) it.count += n; else p.items.push({ id, count: n });
 }
 
-export function useItem(s: GameState, id: string): string | null {
+export function consumeItem(s: GameState, id: string): string | null {
   const p = s.player;
   const it = p.items.find((i) => i.id === id && i.count > 0);
   if (!it) return '가진 것이 없다';
@@ -524,7 +524,7 @@ export interface FightOutcome {
 }
 
 export function makeEnemy(s: GameState, stage: number, sectId: string | null, family?: ArtData['family'], role: Person['role'] = 'wanderer'): Person {
-  return useRng(s, (r) => {
+  return withWorldRng(s, (r) => {
     const e = makePerson(r, `x${s.world.nextId++}`, { stage, sectId, role, age: r.int(20, 55), month: curMonth(s) });
     if (!sectId && family) {
       const art = MISC_ARTS.find((a) => a.family === family);
@@ -545,7 +545,7 @@ export function withPreset<T>(result: BattleResult | BattleResult[], fn: () => T
 export const battleItems = (p: Player) => Object.fromEntries(p.items.filter((i) => BATTLE_ITEMS[i.id] && i.count > 0).map((i) => [i.id, i.count]));
 /** 화면에서 수동 전투를 시작할 때 쓰는 전투 객체 */
 export function startBattle(s: GameState, enemy: Person, self?: Fighter, hp0?: number) {
-  return useRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player), hp0 }));
+  return withWorldRng(s, (r) => new Battle(self ?? s.player, enemy, r, { items: battleItems(s.player), hp0 }));
 }
 /** 연전에서 이긴 뒤 다음 판 체력: 남은 체력 + 최대 체력의 10% */
 export const TOURNEY_HEAL = 0.1;
@@ -553,7 +553,7 @@ export const nextRoundHp = (r: BattleResult) => Math.min(r.maxHp[0], r.hpLeft[0]
 
 export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; duel?: boolean; label?: string; hp0?: number } = {}): FightOutcome {
   const p = s.player;
-  const result = presets.shift() ?? useRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p), hp0: opts.hp0 }).runAuto());
+  const result = presets.shift() ?? withWorldRng(s, (r) => new Battle(p, enemy, r, { items: battleItems(p), hp0: opts.hp0 }).runAuto());
   for (const [id, n] of Object.entries(result.itemsUsed)) { const it = p.items.find((x) => x.id === id); if (it) it.count = Math.max(0, it.count - n); }
   p.items = p.items.filter((x) => x.count > 0);
   if (result.itemsUsed.poison) applyTags(s, { poison: result.itemsUsed.poison });
@@ -576,7 +576,7 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
       died = true;
       text = `${enemy.name}에게 패해 목숨을 잃었다.`;
     } else {
-      const months = useRng(s, (r) => r.int(1, 6));
+      const months = withWorldRng(s, (r) => r.int(1, 6));
       p.injuryUntil = curMonth(s) + months;
       text = `${enemy.name}에게 패해 중상을 입고 기절했다. 회복에 ${months}개월이 걸린다.`;
     }
@@ -622,7 +622,7 @@ function statCheck(s: GameState, q: Quest, kind: NonNullable<QuestChoice['check'
   const v = p.stats[kind === 'luck' ? 'luck' : kind];
   const need = kind === 'luck' ? 30 : statCap(q.enemyStage) * 0.6;
   const chance = Math.max(0.2, Math.min(0.95, 0.5 * (v / need) + (kind === 'luck' ? 0.3 : 0.1)));
-  return useRng(s, (r) => r.chance(chance));
+  return withWorldRng(s, (r) => r.chance(chance));
 }
 
 export function resolveQuest(s: GameState, questId: string, choiceIdx: number, twistChoice = false): QuestResult | string {
@@ -637,7 +637,7 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
 
   // 반전 확인: 20% 확률로 산적이 굶주린 농민이었다
   if (choice.twist) {
-    const twist = useRng(s, (r) => r.chance(0.2));
+    const twist = withWorldRng(s, (r) => r.chance(0.2));
     if (twist) { res.twist = true; res.text.push('캐보니 산적들은 굶주린 농민이었다. 새 선택지가 열렸다.'); return res; }
     res.text.push('딱히 사연은 없었다. 그냥 도적일 뿐이다.');
     return res;
@@ -681,7 +681,7 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
     if (res.silver) res.text.push(`은자 ${res.silver}냥과 강호 명성 ${res.fame}을 얻었다.`);
     // 기연 확률 = 2% + 행운÷50 (%), 탐색은 3배
     const luckChance = (0.02 + p.stats.luck / 5000) * (q.type === 'explore' ? 3 : 1);
-    if (useRng(s, (r) => r.chance(luckChance))) res.text.push(fortune(s));
+    if (withWorldRng(s, (r) => r.chance(luckChance))) res.text.push(fortune(s));
   } else res.text.push('의뢰를 이루지 못했다.');
 
   if (q.type === 'mission') {
@@ -700,7 +700,7 @@ export const ROUND_NAMES = ['예선', '준결승', '결승'];
 /** 무림대회 상대 셋: 한 번 정하면 의뢰에 붙여 두어 직접 싸울 때와 결과가 같다 */
 export function tournamentBracket(s: GameState, q: Quest): Person[] {
   const p = s.player;
-  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, Math.max(1, p.stage + round - 1 + useRng(s, (r) => r.int(0, 1))), useRng(s, (r) => r.pick(SECTS).id)));
+  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, Math.max(1, p.stage + round - 1 + withWorldRng(s, (r) => r.int(0, 1))), withWorldRng(s, (r) => r.pick(SECTS).id)));
   return q.bracket;
 }
 
@@ -789,13 +789,13 @@ export function abandonQuest(s: GameState, questId: string) {
 // ───────── 기연 ─────────
 export function fortune(s: GameState): string {
   const p = s.player;
-  const roll = useRng(s, (r) => r.next());
+  const roll = withWorldRng(s, (r) => r.next());
   if (roll < 0.3) { addItem(p, 'qipill'); return '기연! 동굴 속 옥함에서 선단 한 알을 얻었다.'; }
-  if (roll < 0.45) { const k = useRng(s, (r) => r.pick(['sense', 'intuition', 'aura', 'alert', 'bone'] as const)); p.special[k] = Math.min(300, p.special[k] + 20); return '기연! 은거 고수에게 한 수 가르침을 받아 깨달음을 얻었다.'; }
+  if (roll < 0.45) { const k = withWorldRng(s, (r) => r.pick(['sense', 'intuition', 'aura', 'alert', 'bone'] as const)); p.special[k] = Math.min(300, p.special[k] + 20); return '기연! 은거 고수에게 한 수 가르침을 받아 깨달음을 얻었다.'; }
   if (roll < 0.6) {
     const missing = Object.entries(s.world.legendOwner).filter(([id, o]) => !o && (p.legendClues[id] ?? 0) < 3).map(([id]) => id);
     if (missing.length) {
-      const id = useRng(s, (r) => r.pick(missing));
+      const id = withWorldRng(s, (r) => r.pick(missing));
       p.legendClues[id] = (p.legendClues[id] ?? 0) + 1;
       if (!p.legendHeard.includes(id)) p.legendHeard.push(id);
       return `기연! 전설 병기 ${LEGEND[id].name}의 단서를 얻었다. (${p.legendClues[id]}/3)`;
@@ -807,7 +807,7 @@ export function fortune(s: GameState): string {
   }
   if (roll < 0.8) { addItem(p, 'greatpill'); return '기연! 고인의 유해 곁에서 대환단을 얻었다.'; }
   if (roll < 0.9) {
-    const art = useRng(s, (r) => r.pick(MISC_ARTS.filter((a) => !p.arts.some((k) => k.artId === a.id))));
+    const art = withWorldRng(s, (r) => r.pick(MISC_ARTS.filter((a) => !p.arts.some((k) => k.artId === a.id))));
     if (art) { learnRaw(s, art.id, 30); return `기연! 떠돌이 고수의 비급으로 ${art.name}을(를) 익혔다.`; }
   }
   p.silver += 300;

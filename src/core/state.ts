@@ -19,7 +19,7 @@ export function chronicle(s: GameState, text: string, major = false, player = fa
 export function rngOf(s: GameState) {
   return new Rng(s.world.rng);
 }
-export function useRng<T>(s: GameState, fn: (r: Rng) => T): T {
+export function withWorldRng<T>(s: GameState, fn: (r: Rng) => T): T {
   const r = new Rng(s.world.rng);
   const out = fn(r);
   s.world.rng = r.state;

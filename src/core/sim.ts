@@ -13,7 +13,7 @@ import {
   ART, BODY, DAYS_PER_MONTH, MASTERY_MONTHS, affinity, SECT, SECTS, STAGE_MONTHS, agingCoef, ageOf, effectiveLifespan, enlightenChance, masteryCap, masteryFactor,
   monthOf, realmIndex, realmName, statCap, tierOf,
 } from './rules';
-import { chronicle, curMonth, notify, useRng } from './state';
+import { chronicle, curMonth, notify, withWorldRng } from './state';
 import type { GameState, Person, Player, Quest } from './types';
 import { populateSect } from './worldgen';
 
@@ -67,23 +67,23 @@ function dayTravel(s: GameState) {
     p.regionId = t.to;
     p.travel = null;
     const r = REGION[t.to];
-    notify(s, '도착', `${r.name}에 도착했다. ${useRng(s, (x) => arrivalLine(t.to, x))}`, 'info', true);
+    notify(s, '도착', `${r.name}에 도착했다. ${withWorldRng(s, (x) => arrivalLine(t.to, x))}`, 'info', true);
     return;
   }
   // 이동 중 사건: 하루마다 중원 2%, 새외 4%
   const progress = (s.world.day - t.fromDay) / Math.max(1, t.arriveDay - t.fromDay);
   const cur = t.path[Math.min(t.path.length - 1, Math.floor(progress * t.path.length))];
   const chance = REGION[cur].outland ? 0.04 : 0.02;
-  if (!useRng(s, (r) => r.chance(chance))) return;
+  if (!withWorldRng(s, (r) => r.chance(chance))) return;
   const luckShare = Math.min(0.4, 0.1 + p.stats.luck / 200);
-  if (useRng(s, (r) => r.chance(luckShare))) {
+  if (withWorldRng(s, (r) => r.chance(luckShare))) {
     notify(s, '이동 중 기연', fortune(s), 'good', true);
     return;
   }
   if (isInjured(s)) return;
-  const beast = useRng(s, (r) => r.chance(0.4));
-  const enemy = makeEnemy(s, Math.max(1, p.stage + useRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade');
-  enemy.name = beast ? useRng(s, (r) => r.pick(['굶주린 이리', '흑곰', '호랑이', '독사 떼'])) : `${enemy.name}(산적)`;
+  const beast = withWorldRng(s, (r) => r.chance(0.4));
+  const enemy = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(-2, 0))), null, beast ? 'fist' : 'blade');
+  enemy.name = beast ? withWorldRng(s, (r) => r.pick(['굶주린 이리', '흑곰', '호랑이', '독사 떼'])) : `${enemy.name}(산적)`;
   const out = fight(s, enemy);
   s.lastBattle = { out, title: '이동 중 습격' };
   if (out.won) { p.silver += Math.round(5 * Math.pow(1.15, enemy.stage)); if (!beast) p.tagTotals.kill_evil = (p.tagTotals.kill_evil ?? 0) + 1; }
@@ -113,7 +113,7 @@ function stepMonth(s: GameState) {
     if ((m - p.birthMonth) % 12 === 0) birthday(s);
     if (p.membership && m >= p.membership.missionMonth) {
       p.membership.missionMonth = m + 3;
-      const q = useRng(s, (r) => makeMission(s.world, r, p));
+      const q = withWorldRng(s, (r) => makeMission(s.world, r, p));
       if (p.activeQuests.length < 6) { p.activeQuests.push(q); notify(s, '문파 임무', q.text, 'info'); }
     }
     if (p.membership?.warnings === 2 && m - p.membership.joinedMonth > 0 && m % 6 === 0) p.membership.warnings = 1; // 근신은 반년 뒤 풀린다
@@ -121,7 +121,7 @@ function stepMonth(s: GameState) {
     tournament(s);
     grantEndings(s, checkEndings(s));
   }
-  useRng(s, (r) => endEvents(s, r));
+  withWorldRng(s, (r) => endEvents(s, r));
   // 오래된 의뢰판은 다음에 볼 때 새로 만든다
 }
 
@@ -141,7 +141,7 @@ export function trainMonth(s: GameState, factor: number) {
       if (!crossing) stageUp(s, false);
       else {
         if (!p.breakthroughReady) { p.breakthroughReady = true; notify(s, '벽', `${realmName(p.stage + 1)}의 문턱에 닿았다. 깨달음이 오면 경지가 오른다.`, 'info'); }
-        if (useRng(s, (r) => r.chance(enlightenChance(p.stats.int, p.stage)))) stageUp(s, true);
+        if (withWorldRng(s, (r) => r.chance(enlightenChance(p.stats.int, p.stage)))) stageUp(s, true);
         else p.enlightenProgress = Math.min(p.enlightenProgress, 1.5);
       }
     }
@@ -172,9 +172,9 @@ function stageUp(s: GameState, realmCross: boolean) {
   p.stage++;
   p.enlightenProgress = 0;
   p.breakthroughReady = false;
-  const gain = realmCross ? useRng(s, (r) => r.int(10, 20)) : 2;
+  const gain = realmCross ? withWorldRng(s, (r) => r.int(10, 20)) : 2;
   const keys = ['sense', 'intuition', 'aura', 'alert', 'bone'] as const;
-  if (realmCross) { const k = useRng(s, (r) => r.pick(keys)); p.special[k] = Math.min(300, p.special[k] + gain); for (const x of keys) p.special[x] = Math.min(300, p.special[x] + 3); }
+  if (realmCross) { const k = withWorldRng(s, (r) => r.pick(keys)); p.special[k] = Math.min(300, p.special[k] + gain); for (const x of keys) p.special[x] = Math.min(300, p.special[x] + 3); }
   else for (const x of keys) p.special[x] = Math.min(300, p.special[x] + 1);
   p.fame = Math.min(10000, p.fame + (realmCross ? p.stage * 8 : 0));
   const sectName = p.sectId ? SECT[p.sectId].name : null;
@@ -190,11 +190,11 @@ function spawnAscended(s: GameState) {
   const p = s.player;
   const exclude = p.membership?.sectId ?? p.pastSects[p.pastSects.length - 1] ?? null;
   const pool = SECTS.filter((x) => x.id !== exclude && !s.world.sects[x.id].destroyed);
-  const n = Math.min(pool.length, useRng(s, (r) => r.int(5, 10)));
-  const chosen = useRng(s, (r) => r.shuffle([...pool]).slice(0, n));
+  const n = Math.min(pool.length, withWorldRng(s, (r) => r.int(5, 10)));
+  const chosen = withWorldRng(s, (r) => r.shuffle([...pool]).slice(0, n));
   for (const sect of chosen) {
     const id = `n${s.world.nextId++}`;
-    const person = useRng(s, (r) => makePerson(r, id, { stage: r.int(25, 27), sectId: sect.id, role: 'ascended', age: r.int(90, 160), month: curMonth(s), alignment: 0 }));
+    const person = withWorldRng(s, (r) => makePerson(r, id, { stage: r.int(25, 27), sectId: sect.id, role: 'ascended', age: r.int(90, 160), month: curMonth(s), alignment: 0 }));
     person.fame = 9000;
     s.world.people[id] = person;
   }
@@ -239,7 +239,7 @@ function stepYear(s: GameState) {
   const w = s.world;
   const m = curMonth(s);
   w.tension = Math.min(100, w.tension + 2);
-  w.wanderingRegion = useRng(s, (r) => r.pick(REGIONS).id);
+  w.wanderingRegion = withWorldRng(s, (r) => r.pick(REGIONS).id);
   for (const p of Object.values(w.people)) {
     if (!p.alive) continue;
     const a = ageOf(p, m);
@@ -250,7 +250,7 @@ function stepYear(s: GameState) {
       continue;
     }
     // NPC 성장: 젊을수록, 재능이 있을수록
-    if (p.stage < 24 && a < 65 && p.role !== 'ascended' && useRng(s, (r) => r.chance(Math.min(0.9, (12 * p.talent) / STAGE_MONTHS[realmIndex(p.stage)] * 0.6)))) {
+    if (p.stage < 24 && a < 65 && p.role !== 'ascended' && withWorldRng(s, (r) => r.chance(Math.min(0.9, (12 * p.talent) / STAGE_MONTHS[realmIndex(p.stage)] * 0.6)))) {
       p.stage++;
       const cap = statCap(p.stage);
       for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) p.stats[k] = Math.min(cap, p.stats[k] * 1.02);
@@ -259,7 +259,7 @@ function stepYear(s: GameState) {
   }
   succession(s);
   refreshTop10(s);
-  useRng(s, (r) => rollEvents(s, r));
+  withWorldRng(s, (r) => rollEvents(s, r));
 }
 
 function succession(s: GameState) {
@@ -283,12 +283,12 @@ function succession(s: GameState) {
     }
     // 세대교체: 인원이 줄면 새 제자를 받는다
     if (members.length < 5) {
-      useRng(s, (r) => {
+      withWorldRng(s, (r) => {
         const id = `n${w.nextId++}`;
         const np = makePerson(r, id, { stage: r.int(3, 9), sectId: sect.id, role: 'disciple', age: r.int(18, 28), month: curMonth(s) });
         w.people[id] = np;
       });
-      if (members.length === 0) useRng(s, (r) => populateSect(w, r, sect, curMonth(s)));
+      if (members.length === 0) withWorldRng(s, (r) => populateSect(w, r, sect, curMonth(s)));
     }
     st.fame = Math.min(1000, st.fame + 10);
   }
@@ -330,7 +330,7 @@ function tournament(s: GameState) {
 export function boardOf(s: GameState, regionId: string): Quest[] {
   const m = curMonth(s);
   const b = s.world.boards[regionId];
-  if (!b || b.month !== m) s.world.boards[regionId] = { month: m, quests: useRng(s, (r) => makeBoard(s.world, r, s.player, regionId)) };
+  if (!b || b.month !== m) s.world.boards[regionId] = { month: m, quests: withWorldRng(s, (r) => makeBoard(s.world, r, s.player, regionId)) };
   return s.world.boards[regionId].quests;
 }
 export function eventBoard(s: GameState): Quest[] {
@@ -338,7 +338,7 @@ export function eventBoard(s: GameState): Quest[] {
   const b = s.world.boards[key];
   if (b) return b.quests.filter((q) => s.world.events.some((e) => e.uid === q.eventId && !e.joined));
   for (const k of Object.keys(s.world.boards)) if (k.startsWith('__events_')) delete s.world.boards[k];
-  const quests = useRng(s, (r) => eventQuests(s, r));
+  const quests = withWorldRng(s, (r) => eventQuests(s, r));
   s.world.boards[key] = { month: curMonth(s), quests };
   return quests;
 }
