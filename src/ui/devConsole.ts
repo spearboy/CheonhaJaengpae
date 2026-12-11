@@ -1,5 +1,5 @@
 // 브라우저 콘솔 디버그 명령. window.dev 로 쓴다 (도움말: dev.help())
-import { MAX_DEBUG_AGE, debugSetAge, debugSetRealm, realmChoices } from '../core/debug';
+import { MAX_DEBUG_AGE, debugGiveLegend, debugSetAge, debugSetRealm, legendRows, realmChoices } from '../core/debug';
 import { SECT, ageOf, monthOf, realmName } from '../core/rules';
 import { act, getGame, saveNow } from './store';
 
@@ -8,9 +8,12 @@ const HELP = `[천하쟁패 디버그 콘솔]
                          예) dev.realm('절정'), dev.realm('초절정 완숙'), dev.realm('화경 3'), dev.realm(16)
                          천마신교·혈교 이름도 됨: dev.realm('마왕 2성'), dev.realm('혈마 3환')
   dev.age(40)            나이 설정 (15~${MAX_DEBUG_AGE})
+  dev.legends()          전설 병기 목록 (번호·효과·봉인 해제 경지·지금 주인·얻는 법)
+  dev.legend('천마검')   전설 병기 획득. 이름(한자 생략 가능)·번호 1~15·id
+                         NPC가 들고 있으면 빼앗아 온다. 소지품에 들어가니 인물 탭에서 장착
   dev.status()           지금 경지·나이 보기
   dev.help()             이 도움말
-  한글 별칭: dev.경지('화경 극'), dev.나이(40)
+  한글 별칭: dev.경지('화경 극'), dev.나이(40), dev.전설목록(), dev.전설('천마검')
 경지 이름: ${realmChoices()}
 ※ 디버그용 기능이다. 바꾸면 바로 저장된다.`;
 
@@ -33,8 +36,15 @@ function status(): string {
 export function installDevConsole() {
   const realm = (v: string | number) => run((s) => debugSetRealm(s, v));
   const age = (v: number) => run((s) => debugSetAge(s, v));
+  const legend = (v: string | number) => run((s) => debugGiveLegend(s, v));
+  const legends = () => {
+    const g = getGame();
+    if (!g) { console.warn('진행 중인 게임이 없다.'); return '게임 없음'; }
+    console.table(legendRows(g));
+    return `전설 병기 ${legendRows(g).length}종`;
+  };
   const help = () => { console.info(HELP); return '위 도움말 참고'; };
-  const dev = { realm, age, status, help, 경지: realm, 나이: age, 도움말: help };
+  const dev = { realm, age, legend, legends, status, help, 경지: realm, 나이: age, 전설: legend, 전설목록: legends, 도움말: help };
   (window as unknown as { dev: typeof dev }).dev = dev;
   console.info('[천하쟁패] 디버그 콘솔: dev.help() 로 사용법을 본다.');
 }

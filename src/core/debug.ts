@@ -1,7 +1,10 @@
 // 디버그(치트) 도구: 브라우저 콘솔에서 경지·나이를 바로 바꾼다. 게임 규칙과 어긋나지 않게 딸린 값도 함께 맞춘다.
 import { ART, REALMS, SECT, START_AGE, STEPS, ageOf, effectiveLifespan, masteryCap, realmName, statCap } from './rules';
 import { ascend, spawnAscended } from './sim';
-import { curMonth } from './state';
+import { LEGEND, LEGENDS, WEAPON_TYPES } from '../data/weapons';
+import { moveLegend } from './actions/leader';
+import { PLAYER_ID } from './actions/player';
+import { curMonth, notify } from './state';
 import type { GameState } from './types';
 
 export const MAX_STAGE = 27;
@@ -73,4 +76,69 @@ export function debugSetAge(s: GameState, input: number | string): { ok: boolean
   const life = effectiveLifespan(p);
   if (a >= life) notes.push(`주의: 수명 ${life}세 이상이라 다음 생일에 죽는다`);
   return { ok: true, text: `나이 ${before}세 → ${a}세${notes.length ? ` · ${notes.join(' · ')}` : ''}` };
+}
+
+// ───────── 전설 병기 ─────────
+
+/** 전설 병기 id·이름(한자 빼도 됨)·번호(1~15)를 id로 */
+export function parseLegend(input: string | number): string | null {
+  if (typeof input === 'number' || /^\d+$/.test(String(input).trim())) {
+    const i = Number(input);
+    return Number.isInteger(i) && i >= 1 && i <= LEGENDS.length ? LEGENDS[i - 1].id : null;
+  }
+  const t = String(input).replace(/\s+/g, '').toLowerCase();
+  if (!t) return null;
+  const strip = (n: string) => n.replace(/\(.*\)/, '');
+  return (
+    LEGENDS.find((l) => l.id === t || l.name.replace(/\s+/g, '') === t || strip(l.name) === t)?.id ??
+    LEGENDS.find((l) => strip(l.name).startsWith(t))?.id ??
+    null
+  );
+}
+
+/** 지금 누가 들고 있는지 */
+export function legendHolderText(s: GameState, id: string): string {
+  const o = s.world.legendOwner[id];
+  if (!o) return '행방불명';
+  if (o === PLAYER_ID) return '플레이어';
+  const p = s.world.people[o];
+  if (!p) return '행방불명';
+  return `${p.sectId ? SECT[p.sectId]?.name + ' ' : ''}${p.name}${p.alive ? '' : '(사망)'}`;
+}
+
+/** 전설 병기 목록 (콘솔 표용) */
+export function legendRows(s: GameState) {
+  return LEGENDS.map((l, i) => ({
+    번호: i + 1, 이름: l.name, 종류: WEAPON_TYPES[l.kind].name, 봉인해제: realmName(l.reqStage), 효과: l.effectText, 주인: legendHolderText(s, l.id), 얻는법: l.howTo,
+  }));
+}
+
+/** 전설 병기를 플레이어 소지품에 넣는다. NPC가 들고 있으면 빼앗아 오고, 그 NPC는 평범한 병기를 든다 */
+export function debugGiveLegend(s: GameState, input: string | number): { ok: boolean; text: string } {
+  const id = parseLegend(input);
+  if (!id) return { ok: false, text: `알 수 없는 전설 병기: ${String(input)} (dev.legends()로 목록 확인)` };
+  const l = LEGEND[id];
+  const p = s.player;
+  const mine = [p.weapon, p.shield, ...p.inventory].some((w) => w?.legendId === id);
+  if (mine) { s.world.legendOwner[id] = PLAYER_ID; return { ok: false, text: `${l.name}은(는) 이미 가지고 있다` }; }
+  const notes: string[] = [];
+  const owner = s.world.legendOwner[id];
+  const holder = owner && owner !== PLAYER_ID ? s.world.people[owner] : undefined;
+  const moved = holder ? moveLegend(s, holder, id, p) : null;
+  if (moved) notes.push(`${holder!.name}에게서 가져옴`);
+  else {
+    p.inventory.push({ uid: `w${s.world.nextId++}`, kind: l.kind, grade: 4, legendId: id, name: l.name });
+    s.world.legendOwner[id] = PLAYER_ID;
+    if (!p.legendsSeen.includes(id)) p.legendsSeen.push(id);
+  }
+  if (!p.legendHeard.includes(id)) p.legendHeard.push(id);
+  // 이미 얻었으니 진행 중이던 그 병기의 시련 의뢰는 거둔다
+  const before = p.activeQuests.length;
+  p.activeQuests = p.activeQuests.filter((q) => q.legendId !== id);
+  if (p.activeQuests.length < before) notes.push('진행 중이던 시련 의뢰 정리');
+  notes.push('소지품에 넣음(인물 탭에서 장착)');
+  if (p.stage < l.reqStage) notes.push(`${realmName(l.reqStage)}부터 봉인 해제`);
+  if (l.effect.type === 'demonsword') notes.push('공격력 +8%는 마공 심법을 써야 붙는다');
+  notify(s, '전설 병기', `${l.name}을(를) 손에 넣었다. (디버그)`, 'good');
+  return { ok: true, text: `${l.name} 획득 · ${notes.join(' · ')}` };
 }
