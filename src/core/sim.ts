@@ -8,6 +8,7 @@ import {
   PLAYER_ID, age, fight, installLeader, offerSuccession, fortune, grantTitle, isInjured, killPlayer, makeEnemy, refreshTop10,
 } from './game';
 import { CONSTITUTION, enlightenMult, masteryMult, mindTrainMult, revealCheck } from './constitution';
+import { makeAffair } from './actions/affairs';
 import { makePerson } from './people';
 import { makeBoard, makeMission } from './quests';
 import {
@@ -116,8 +117,9 @@ function stepMonth(s: GameState) {
     if (revealed) { notify(s, '히든 체질', revealed, 'event', true); chronicle(s, `${p.name}의 숨은 체질 ${CONSTITUTION[p.constitution!].name}이(가) 드러났다.`, false, true); }
     if (p.membership && m >= p.membership.missionMonth) {
       p.membership.missionMonth = m + 3;
-      const q = withWorldRng(s, (r) => makeMission(s.world, r, p));
-      if (p.activeQuests.length < 6) { p.activeQuests.push(q); notify(s, '문파 임무', q.text, 'info'); }
+      // 우두머리는 명을 받지 않고, 문파 대사를 직접 처리한다
+      const q = p.membership.rank === 3 ? makeAffair(s) : withWorldRng(s, (r) => makeMission(s.world, r, p));
+      if (q && p.activeQuests.length < 6) { p.activeQuests.push(q); notify(s, q.type === 'affair' ? q.title : '문파 임무', q.text, q.type === 'affair' ? 'event' : 'info', q.type === 'affair'); }
     }
     if (p.membership?.warnings === 2 && m - p.membership.joinedMonth > 0 && m % 6 === 0) p.membership.warnings = 1; // 근신은 반년 뒤 풀린다
     legendQuest(s);

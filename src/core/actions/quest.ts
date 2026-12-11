@@ -9,6 +9,7 @@ import { type GameState, type Person, type Quest, type QuestChoice, type Tag, ty
 import { PLAYER_ID } from './player';
 import { addFame, applyTags, block, busy, grantTitle, injuredBlock, isInjured, updateRank } from './common';
 import { learnRaw } from './sect';
+import { applyAffair } from './affairs';
 import { addItem } from './equipment';
 import { type FightOutcome, TOURNEY_HEAL, fight, killPlayer, makeEnemy, nextRoundHp, recordStrongest } from './battle';
 
@@ -78,6 +79,7 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   }
 
   if (q.eventId) applyEventChoice(s, q.eventId, choiceIdx, res.success);
+  if (q.affair && !twistChoice) res.text.push(...applyAffair(s, q, choiceIdx, res.success));
 
   // 실패해도 선택 자체의 태그는 붙는다 (싸우다 진 것은 살생이 아니다)
   const tags = { ...choice.tags };
