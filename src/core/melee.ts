@@ -76,6 +76,8 @@ export class Melee {
 
   // ── Battle과 같은 모양 (턴제 화면용). 1번 쪽은 지금 차례인 적, 아니면 노리는 적
   private get front(): Battle { return this.fights[this.actor]; }
+  /** 지금 1번 쪽에 선 적의 번호 */
+  get frontIdx() { return this.actor; }
   get S(): [Side, Side] { return [this.me, this.front.S[1]]; }
   get maxHp(): [number, number] { return [this.playerMax, this.front.maxHp[1]]; }
   get intent(): [Intent | null, Intent | null] { return this.front.intent; }
@@ -137,7 +139,7 @@ export class Melee {
   }
 
   /** 각 Battle에 새로 쌓인 기록을 모은다 */
-  private collect() {
+  collect() {
     this.fights.forEach((b, k) => {
       for (; this.seen[k] < b.events.length; this.seen[k]++) this.events.push({ ...b.events[this.seen[k]], foe: k });
     });
@@ -155,6 +157,7 @@ export class Melee {
   }
 
   result(): MeleeResult {
+    this.collect(); // 액션 전투는 fights를 직접 움직이므로 여기서 모은다
     const foes = this.fights.map((b) => ({ hpLeft: Math.max(0, b.S[1].hp), maxHp: b.maxHp[1] }));
     return {
       winner: this.winner, events: this.events, turns: this.actions, itemsUsed: this.itemsUsed,

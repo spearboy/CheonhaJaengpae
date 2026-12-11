@@ -104,8 +104,8 @@ export function makeAffair(s: GameState, id?: AffairId): Quest | null {
       const e = makeEnemy(s, Math.max(1, p.stage + 1), foeSect.id);
       e.name = `${foeSect.name} 토벌대장 ${e.name}`;
       return {
-        ...base, title: `${lt}의 일: 총단 습격`, target: foeSect.name, enemyStage: e.stage, enemySectId: foeSect.id, enemyKind: foeSect.align === 'orthodox' ? 'orthodox' : 'evil', enemy: e, fame: 60,
-        text: `${foeSect.name}의 무리가 ${sect.name}의 ${align === 'demonic' ? '총단' : '본산'}으로 쳐들어왔다. ${lt}이(가) 나서지 않으면 산문이 무너진다.`,
+        ...base, title: `${lt}의 일: 총단 습격`, target: foeSect.name, enemyStage: e.stage, enemySectId: foeSect.id, enemyKind: foeSect.align === 'orthodox' ? 'orthodox' : 'evil', enemy: e, fame: 60, hordeSize: 4, hordeKind: 'siege',
+        text: `${foeSect.name}의 토벌대가 ${sect.name}의 ${align === 'demonic' ? '총단' : '본산'}으로 쳐들어왔다. 토벌대장과 정예 셋이 산문을 부수고 있다. ${lt}이(가) 홀로 막아서지 않으면 산문이 무너진다. (다대일)`,
         choices: [ch('앞장서서 막는다', { fight: true, reward: 1, lethal: false }), ch('장로들에게 맡기고 뒤로 물러난다', { reward: 0 })],
       };
     }

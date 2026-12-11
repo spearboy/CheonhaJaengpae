@@ -3,7 +3,7 @@ import { Melee } from '../melee';
 import { makePerson, tierRank, typicalFill } from '../people';
 import { ART, MISC_ARTS, SECT, SECTS, artsOfSect, masteryCap, statCap, tierOf, type Tier } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
-import { type ArtData, type Fighter, type GameState, type Person, type Player } from '../types';
+import { type ArtData, type Fighter, type GameState, type Person, type Player, type Quest } from '../types';
 import { age, applyTags } from './common';
 
 // ───────── 전투 공통 ─────────
@@ -97,7 +97,7 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
 }
 
 // ───────── 다대일 ─────────
-export type HordeKind = 'bandits' | 'ambush' | 'wolves' | 'siege';
+export type HordeKind = NonNullable<Quest['hordeKind']>;
 
 /**
  * 다대일 상대: 우두머리 하나 + 졸개 (n은 모두 합친 수, 2~5).
@@ -105,10 +105,11 @@ export type HordeKind = 'bandits' | 'ambush' | 'wolves' | 'siege';
  * - 졸개: 우두머리보다 2~4단계 아래, 능력치 85% (추정치)
  * 첫째가 우두머리다.
  */
-export function makeHorde(s: GameState, stage: number, n: number, kind: HordeKind, sectId: string | null = null, family?: ArtData['family'], names?: { leader: string; minion: string }): Person[] {
+export function makeHorde(s: GameState, stage: number, n: number, kind: HordeKind, o: { sectId?: string | null; family?: ArtData['family']; leader?: Person } = {}): Person[] {
   const beast = kind === 'wolves';
   const role: Person['role'] = beast ? 'beast' : 'wanderer';
-  const leader = makeEnemy(s, stage, sectId, family, role);
+  const sectId = o.sectId ?? null, family = o.family;
+  const leader = o.leader ?? makeEnemy(s, stage, sectId, family, role);
   const out = [leader];
   for (let k = 1; k < n; k++) {
     const st = Math.max(1, stage - withWorldRng(s, (r) => r.int(2, 4)));
@@ -117,10 +118,11 @@ export function makeHorde(s: GameState, stage: number, n: number, kind: HordeKin
     m.weapon = beast ? null : m.weapon && m.weapon.grade > 1 ? { ...m.weapon, grade: 1 } : m.weapon; // 졸개는 좋은 병기가 없다
     out.push(m);
   }
-  const nm = names ?? HORDE_NAMES[kind];
-  leader.name = beast ? nm.leader : `${nm.leader} ${leader.name}`;
+  const nm = HORDE_NAMES[kind];
+  if (beast) leader.name = nm.leader;
+  else if (!o.leader) leader.name = `${nm.leader} ${leader.name}`; // 정해진 우두머리는 이름을 그대로 둔다
   out.slice(1).forEach((m, k) => { m.name = `${nm.minion} ${k + 1}`; if (beast) m.role = 'beast'; });
-  if (beast) leader.role = 'beast';
+  if (beast && !o.leader) leader.role = 'beast';
   return out;
 }
 const HORDE_NAMES: Record<HordeKind, { leader: string; minion: string }> = {

@@ -44,6 +44,14 @@ const TEMPLATES: Record<string, string[]> = {
   cult: ['천마의 뜻이 내렸다. {지역}의 {대상}을 교의 발아래 두라. 기한은 {기한}.', '교의 의식에 쓸 제물을 {장소}에서 모아 오라.'],
 };
 
+/** 다대일 의뢰 글 */
+const HORDE_TEMPLATES: Record<NonNullable<Quest['hordeKind']>, string[]> = {
+  bandits: ['{장소}에 {대상}이 들어섰다. 채주와 졸개 {인원}명이 버티고 있어 관병도 손을 놓았다. 혼자 쳐들어갈 배짱이 있다면 {보상}. — {의뢰인}', '{지역} 관도를 막은 {대상}을 소탕해 주시오. 놈들은 {인원}명이 한꺼번에 덤빈다. — {의뢰인}'],
+  ambush: ['{의뢰인}의 {대상}이 {기한} 뒤 {지역}으로 떠난다. {장소}에서 복면인 {인원}명이 길목을 노린다는 첩보가 있다. 사례는 {보상}.'],
+  wolves: ['{장소}에 {대상}가 내려와 사람을 문다. 우두머리를 비롯해 {인원}마리가 한꺼번에 달려든다. — {의뢰인}'],
+  siege: ['{대상}'],
+};
+
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(.+?)\}/g, (_, k) => v[k] ?? k);
 const ch = (text: string, tags: Partial<Record<Tag, number>>, o: Partial<QuestChoice> = {}): QuestChoice => ({ text, tags, align: 0, reward: 1, ...o });
 
@@ -121,19 +129,29 @@ export function makeQuest(w: World, r: Rng, p: Player, regionId: string, type: Q
   if (type === 'escort') target = r.pick(['비단 수레', '약재 상자', '관인 서신', '혼례 가마']);
   if (type === 'explore') target = '옛 고수의 동부';
 
-  const silverBase = 10 * Math.pow(1.15, enemyStage) * (SILVER_MULT[type] ?? 1);
+  // 다대일 변형 (추정치): 산채 소탕(퇴치 도적의 35%), 이리 떼, 호위 길 매복(30%). 보수·명성을 더 준다
+  let hordeSize = 0;
+  let hordeKind: Quest['hordeKind'];
+  if (type === 'subdue' && kind === 'beast' && target === '이리 떼') { hordeSize = r.int(3, 5); hordeKind = 'wolves'; }
+  else if (type === 'subdue' && kind === 'evil' && r.chance(0.35)) { hordeSize = r.int(3, 4); hordeKind = 'bandits'; target = `${target} 산채`; }
+  else if (type === 'escort' && r.chance(0.3)) { hordeSize = r.int(2, 4); hordeKind = 'ambush'; }
+  const hordeMult = hordeSize ? 1 + 0.25 * (hordeSize - 1) : 1;
+
+  const silverBase = 10 * Math.pow(1.15, enemyStage) * (SILVER_MULT[type] ?? 1) * hordeMult;
   const diff = difficultyOf(p.stage, enemyStage);
-  const fame = Math.round(5 * diff * (BIG_CITY.has(regionId) ? 2 : 1));
+  const fame = Math.round(5 * diff * (BIG_CITY.has(regionId) ? 2 : 1) * hordeMult);
   const deadline = day + r.int(1, 6) * DAYS_PER_MONTH;
   const silver = Math.round(silverBase);
   const vars: Record<string, string> = {
     장소: r.pick(PLACES), 지역: region.name, 대상: target, 의뢰인: r.pick(CLIENTS), 기한: `${Math.round((deadline - day) / DAYS_PER_MONTH)}개월`,
     보상: `은자 ${silver}냥`, 문파: enemySectId ? SECT[enemySectId].name : '', 플레이어: p.nickname ?? p.name,
   };
-  const tpl = TEMPLATES[type] ?? ['{대상}'];
+  const tpl = hordeKind ? HORDE_TEMPLATES[hordeKind] : TEMPLATES[type] ?? ['{대상}'];
+  vars.인원 = `${hordeSize}`;
   return {
     id: `q${w.nextId++}`, type, title: `${QUEST_NAMES[type]}: ${target}`, text: fill(r.pick(tpl), vars), regionId, client: vars.의뢰인, target,
     enemyStage, enemyFamily, enemySectId, enemyKind: kind, deadline, silver, fame, days: r.int(3, 12), choices: choicesFor(type, kind),
+    ...(hordeSize ? { hordeSize, hordeKind } : {}),
   };
 }
 

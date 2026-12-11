@@ -1,8 +1,9 @@
 // 전투 화면: 기본은 수동 전투(공격·아이템·회피·방어), 버튼 하나로 자동 전투로 바꾼다
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { BATTLE_ITEMS, type Battle, type BattleEvent, type BattleResult } from '../core/combat';
+import { BATTLE_ITEMS, type BattleEvent, type BattleResult } from '../core/combat';
 import type { MoveInfo } from '../core/moves';
-import { startBattle } from '../core/game';
+import { startBattle, startMelee } from '../core/game';
+import { Melee, type Fightable, type MeleeEvent } from '../core/melee';
 import { battleLines, repOf, seedOf, ultimateShout } from '../core/dialogue';
 import { BarkDirector, playerVoice, voiceOf, type Bark } from '../core/barks';
 import { ART, SECT, monthOf } from '../core/rules';
@@ -24,6 +25,8 @@ const ART_BY_NAME = new Map(Object.values(ART).map((a) => [a.name, a]));
 
 export interface BattleRequest {
   enemy: Person;
+  /** 다대일: 상대 무리 (첫째가 enemy). 둘 이상이면 다대일 전투 */
+  enemies?: Person[];
   title: string;
   lethal?: boolean;
   allowManual?: boolean;
@@ -39,7 +42,9 @@ type Pick = { slot: 0 | 1; move: MoveInfo };
 export function BattleView({ req }: { req: BattleRequest }) {
   const g = getGame()!;
   // 렌더 중에는 갱신 신호를 보내지 않도록 직접 만든다 (시드 난수만 소비)
-  const [b] = useState<Battle>(() => startBattle(g, req.enemy, req.self, req.hp0));
+  const group = req.enemies && req.enemies.length > 1 ? req.enemies : null;
+  const [b] = useState<Fightable>(() => (group ? startMelee(g, group, req.hp0) : startBattle(g, req.enemy, req.self, req.hp0)));
+  const melee = b instanceof Melee ? b : null;
   const [lines] = useState(() => battleLines(req.enemy, g.player, repOf(g.player, g.world.top10.includes('player'), monthOf(g.world.day)), g.world.top10, seedOf(req.enemy.id + g.world.day)));
   // 전투 중 외침: 절초·비기·빈사·회피 등에서 양쪽이 한마디씩 한다
   const [barks] = useState(() => new BarkDirector([playerVoice(g.player), voiceOf(req.enemy, g.world.top10)], [g.player.name, req.enemy.name], b.maxHp, seedOf(req.enemy.id + g.world.day + 'bark')));
@@ -93,7 +98,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   // 새로 생긴 전투 기록을 연출로 바꾼다 (렌더 뒤에 실행)
   const play = (e: BattleEvent, k: number) => {
     const foe = (e.side === 0 ? 1 : 0) as 0 | 1;
-    const said = barks.react(e);
+    const said = melee && (e as MeleeEvent).foe > 0 ? [] : barks.react(e); // 다대일에서는 우두머리만 말한다
     if (said.length) barkLog.set(k, said);
     const shout = said.find((x) => x.side === e.side && (x.sit === 'ultimate' || x.sit === 'finisher'));
     // 외침은 바로, 맞는 쪽 반응은 맞는 순간에 (비기 앞에서 숨 고르는 반응은 외침 직후)
@@ -173,9 +178,11 @@ export function BattleView({ req }: { req: BattleRequest }) {
     rerender();
   };
 
-  const me = g.player, foe = req.enemy;
+  const me = g.player;
+  // 다대일이면 1번 쪽은 지금 차례인(또는 노리는) 적
+  const foe = group && melee ? group[melee.frontIdx] : req.enemy;
   const S = b.S;
-  const name = (side: 0 | 1) => (side === 0 ? me.name : foe.name);
+  const name = (side: 0 | 1, e?: BattleEvent) => (side === 0 ? me.name : group && e && 'foe' in e ? group[(e as MeleeEvent).foe].name : foe.name);
   const sprite = (p: Person, side: 0 | 1) => asset(side === 0 ? 'fighter-player' : p.role === 'beast' ? 'fighter-beast' : `fighter-${p.sectId ? 'sect' : 'wanderer'}`);
   const bg = asset('battle-bg');
   const portrait = (p: Person, side: 0 | 1) => (side === 1 && p.role === 'beast' ? null : asset(side === 0 ? 'portrait-player' : `portrait-${p.sectId ? 'sect' : 'wanderer'}`));
@@ -185,7 +192,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
       {action && !finished && (
         <LoadGuard onFail={() => { setAction(false); setManual(true); rerender(); }}>
         <Suspense fallback={<div className="action" />}>
-          <ActionBattle b={b} looks={looks} names={[me.name, foe.name]} barks={barks} lines={lines}
+          <ActionBattle b={b} looks={group ? [looks[0], ...group.map((p, k) => (k === 0 ? looks[1] : lookOf(p, seedOf(p.id) % 3 === 0 ? 'f' : 'm')))] : looks} names={[me.name, ...(group ?? [foe]).map((p) => p.name)]} barks={barks} lines={lines}
             onEnd={() => { seen.current = b.events.length; setAction(false); rerender(); }}
             onTurnMode={() => { seen.current = b.events.length; setAction(false); setManual(true); rerender(); }} />
         </Suspense>
@@ -244,10 +251,25 @@ export function BattleView({ req }: { req: BattleRequest }) {
           {finished && !cutin && <div className={`stamp ${b.winner === 0 ? 'win' : 'lose'}`}>{b.winner === 0 ? '勝' : '敗'}</div>}
         </div>
 
+        {group && melee && (
+          <div className="roster" role="group" aria-label="상대 무리">
+            <span className="small muted">1 대 {group.length} · 다대일 보정 받는 중</span>
+            {group.map((p, k) => {
+              const fb = melee.fights[k], out = fb.S[1].hp <= 0;
+              return (
+                <button key={p.id} className={`roster-foe ${melee.target === k ? 'on' : ''} ${out ? 'out' : ''}`} disabled={out || finished}
+                  title={out ? '쓰러짐' : '이 적을 노린다'} onClick={() => { melee.setTarget(k); rerender(); }}>
+                  <b>{p.name}</b>
+                  <Bar value={Math.max(0, fb.S[1].hp)} max={fb.maxHp[1]} kind="red" />
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="card" style={{ marginBottom: 0 }}>
-          <p className="small"><b>{foe.name}</b>: “{lines.open}”</p>
+          <p className="small"><b>{req.enemy.name}</b>: “{lines.open}”</p>
           {lines.speaker !== 'beast' && <p className="small"><b>{me.name}</b>: “{lines.reply}”</p>}
-          {finished && <p className="small" style={{ color: b.winner === 0 ? 'var(--jade)' : 'var(--seal)' }}><b>{foe.name}</b>: “{b.winner === 0 ? lines.foeLose : lines.foeWin}”</p>}
+          {finished && <p className="small" style={{ color: b.winner === 0 ? 'var(--jade)' : 'var(--seal)' }}><b>{req.enemy.name}</b>: “{b.winner === 0 ? lines.foeLose : lines.foeWin}”</p>}
         </div>
         <div className="blog" ref={logRef} aria-live="polite">
           {b.events.map((e, k) => <LogLine key={k} e={e} name={name} said={barkLog.get(k)} />)}
@@ -283,8 +305,8 @@ export function BattleView({ req }: { req: BattleRequest }) {
   );
 }
 
-function LogLine({ e, name, said }: { e: BattleEvent; name: (s: 0 | 1) => string; said?: Bark[] }) {
-  const who = name(e.side);
+function LogLine({ e, name, said }: { e: BattleEvent; name: (s: 0 | 1, e?: BattleEvent) => string; said?: Bark[] }) {
+  const who = name(e.side, e);
   const cls = `${e.side === 0 ? 'me' : 'foe'} ${e.tier === 'ultimate' ? 'ult' : e.tier === 'finisher' ? 'fin' : ''} ${e.miss ? 'miss' : ''}`;
   const mv = e.move ? <span className="move-name">「{e.move}」</span> : null;
   let text;
@@ -293,13 +315,13 @@ function LogLine({ e, name, said }: { e: BattleEvent; name: (s: 0 | 1) => string
   else if (e.tier === 'step') text = <>{who}이(가) {e.art}의 비기 {mv}를 펼친다</>;
   else if (e.dmg < 0) text = <>{who}이(가) {e.art}(으)로 생명력 {-e.dmg} 회복</>;
   else if (e.miss) text = <>{who}의 {e.art} {mv} — 빗나감{e.note ? ` (${e.note})` : ''}</>;
-  else if (e.art === '독' || e.art === '주작의 불꽃') text = <>{e.art}이 {name(e.side === 0 ? 1 : 0)}을(를) 태운다: {e.dmg}</>;
+  else if (e.art === '독' || e.art === '주작의 불꽃') text = <>{e.art}이 {name(e.side === 0 ? 1 : 0, e)}을(를) 태운다: {e.dmg}</>;
   else text = <>{e.tier === 'ultimate' && e.move && !said?.some((x) => x.sit === 'ultimate') ? <>{who}: “{ultimateShout(e.move, e.dmg)}” </> : null}{who}의 {e.art} {mv}{e.tier === 'ultimate' ? ' (비기)' : e.tier === 'finisher' ? ' (절초)' : ''} → {e.dmg}{e.crit ? ' 치명!' : ''}{e.note ? ` · ${e.note}` : ''}</>;
   if (!said?.length) return <div className={cls}>{text}</div>;
   // 외침은 기록 앞에, 반응은 뒤에
   const pre = said.filter((x) => x.sit === 'ultimate' || x.sit === 'finisher' || x.sit === 'foeUlt');
   const post = said.filter((x) => !pre.includes(x));
-  const say = (x: Bark, n: number) => <div key={n} className={`say-line ${x.side === 0 ? 'me' : 'foe'}`}>{name(x.side)}: “{x.text}”</div>;
+  const say = (x: Bark, n: number) => <div key={n} className={`say-line ${x.side === 0 ? 'me' : 'foe'}`}>{name(x.side, e)}: “{x.text}”</div>;
   return <>{pre.map(say)}<div className={cls}>{text}</div>{post.map((x, n) => say(x, n + 10))}</>;
 }
 
@@ -348,7 +370,7 @@ function FocusBar({ tier, onDone }: { tier: MoveInfo['tier']; onDone: (f: 0 | 1 
   );
 }
 
-function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { b: Battle; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void; onAction?: () => void }) {
+function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { b: Fightable; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void; onAction?: () => void }) {
   const items = Object.entries(b.S[0].items).filter(([, n]) => n > 0);
   const [artIdx, setArtIdx] = useState(0);
   useEffect(() => {
@@ -423,7 +445,7 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
 }
 
 /** 상대가 다음에 쓰려는 수. 절초·비기는 방어로 받아내거나 회피로 흘려 반격할 때다 */
-function IntentLine({ b }: { b: Battle }) {
+function IntentLine({ b }: { b: Fightable }) {
   const it = b.intent[1];
   if (!it) return null;
   const heavy = it.move.tier !== 'move';

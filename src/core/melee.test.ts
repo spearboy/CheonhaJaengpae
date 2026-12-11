@@ -1,7 +1,8 @@
 // 다대일 전투: 공유 플레이어 쪽, 인원수 보정, 승률 범위 (수치는 추정치)
 import { describe, expect, it } from 'vitest';
 import { winRate } from './combat';
-import { joinSect, makeEnemy, makeHorde } from './game';
+import { acceptQuest, joinSect, makeEnemy, makeHorde, questHorde, resolveQuest } from './game';
+import { makeQuest } from './quests';
 import { Melee, meleeBonus } from './melee';
 import { newGame } from './meta';
 import { ARTS, SECTS, statCap } from './rules';
@@ -25,7 +26,7 @@ function trained(st: number): GameState {
 function meleeRate(s: GameState, n: number, off = 0, trials = 12, runs = 60) {
   let w = 0, tot = 0;
   for (let k = 0; k < trials; k++) {
-    const foes = makeHorde(s, s.player.stage + off, n, 'bandits', null);
+    const foes = makeHorde(s, s.player.stage + off, n, 'bandits');
     const rng = new Rng(k * 977 + n);
     for (let j = 0; j < runs; j++) { if (new Melee(s.player, foes, rng, { log: false }).runAuto().winner === 0) w++; tot++; }
   }
@@ -46,6 +47,17 @@ describe('다대일 전투', () => {
     // 기록에는 어느 적과의 일인지 붙는다
     expect(m.events.every((e) => e.foe >= 0 && e.foe < 3)).toBe(true);
     expect(new Set(m.events.map((e) => e.foe)).size).toBeGreaterThan(1);
+  });
+
+  it('휩쓸기는 초식 순서를 건드리지 않고 곁의 적에게 피해를 준다', () => {
+    const s = trained(12);
+    const m = new Melee(s.player, makeHorde(s, 12, 3, 'bandits'), new Rng(3));
+    const b = m.fights[1], mv = b.options(0)[0].moves[0];
+    const idx = [...m.me.moveIdx], hp0 = b.S[1].hp;
+    for (let k = 0; k < 10; k++) b.strike(0, 0, mv, 0.6);
+    expect(m.me.moveIdx).toEqual(idx);
+    expect(b.S[1].hp).toBeLessThan(hp0);
+    expect(b.events.some((e) => e.note === '휩쓸기' || e.miss)).toBe(true);
   });
 
   it('인원수만큼 능력치를 보정한다', () => {
@@ -70,5 +82,21 @@ describe('다대일 전투', () => {
       expect(same).toBeGreaterThan(0.15); expect(same).toBeLessThan(0.85);
       expect(easy).toBeGreaterThan(same);
     }
+  });
+
+  it('다대일 의뢰는 무리 전체와 싸운다', () => {
+    const s = trained(12);
+    const r = new Rng(9);
+    let q = makeQuest(s.world, r, s.player, s.player.regionId, 'subdue');
+    for (let k = 0; k < 200 && q.hordeKind !== 'bandits'; k++) q = makeQuest(s.world, r, s.player, s.player.regionId, 'subdue');
+    expect(q.hordeSize).toBeGreaterThanOrEqual(3);
+    expect(acceptQuest(s, q)).toBeNull();
+    const horde = questHorde(s, q)!;
+    expect(horde.length).toBe(q.hordeSize);
+    expect(questHorde(s, q)).toBe(horde); // 한 번 정하면 그대로
+    const res = resolveQuest(s, q.id, 0);
+    if (typeof res === 'string') throw new Error(res);
+    expect(res.fight?.enemy).toBe(horde[0]);
+    expect(res.fight && 'foes' in res.fight.result).toBe(true);
   });
 });

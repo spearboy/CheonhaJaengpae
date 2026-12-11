@@ -11,7 +11,7 @@ import { addFame, applyTags, block, busy, grantTitle, injuredBlock, isInjured, u
 import { learnRaw } from './sect';
 import { applyAffair } from './affairs';
 import { addItem } from './equipment';
-import { type FightOutcome, TOURNEY_HEAL, fight, killPlayer, makeEnemy, nextRoundHp, recordStrongest } from './battle';
+import { type FightOutcome, TOURNEY_HEAL, fight, groupFight, killPlayer, makeEnemy, makeHorde, nextRoundHp, recordStrongest } from './battle';
 
 // ───────── 의뢰 ─────────
 export function acceptQuest(s: GameState, q: Quest): string | null {
@@ -67,7 +67,8 @@ export function resolveQuest(s: GameState, questId: string, choiceIdx: number, t
   if (choice.fight && q.legendId) return legendTrial(s, q);
   if (choice.fight) {
     const enemy = questEnemy(s, q);
-    const out = fight(s, enemy, { lethal, duel: q.type === 'duel' });
+    const horde = questHorde(s, q);
+    const out = horde ? groupFight(s, horde, { lethal }) : fight(s, enemy, { lethal, duel: q.type === 'duel' });
     res.fight = out;
     res.success = out.won;
     res.text.push(out.text);
@@ -187,6 +188,15 @@ export function questEnemy(s: GameState, q: Quest): Person {
   if (q.enemyKind === 'beast') { e.name = q.target; e.role = 'beast'; }
   q.enemy = e;
   return e;
+}
+
+/** 다대일 의뢰의 상대 무리 (첫째가 questEnemy). 다대일이 아니면 null. 한 번 만들면 의뢰에 붙여 둔다 */
+export function questHorde(s: GameState, q: Quest): Person[] | null {
+  if (!q.hordeSize || q.hordeSize < 2) return null;
+  if (q.horde) return q.horde;
+  const leader = questEnemy(s, q);
+  q.horde = makeHorde(s, leader.stage, q.hordeSize, q.hordeKind ?? 'bandits', { leader, sectId: leader.sectId, family: q.enemyKind === 'beast' ? 'fist' : q.enemyFamily });
+  return q.horde;
 }
 
 function EVENT_PERSON(s: GameState, q: Quest): Person | null {

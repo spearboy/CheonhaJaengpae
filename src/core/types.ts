@@ -164,6 +164,10 @@ export interface Quest {
   affairTarget?: string;
   enemy?: Person; // 정해진 상대 (수동 전투용)
   bracket?: Person[]; // 무림대회 예선·준결승·결승 상대
+  /** 다대일: 상대 수(2~5). 있으면 싸움이 다대일이 된다 (첫째가 우두머리 = enemy) */
+  hordeSize?: number;
+  hordeKind?: 'bandits' | 'ambush' | 'wolves' | 'siege';
+  horde?: Person[]; // 한 번 정한 무리 (수동 전투와 같게)
 }
 
 export interface ActiveEvent {

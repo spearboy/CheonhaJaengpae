@@ -1,9 +1,12 @@
 // 액션 전투 (데스크톱 전용): 내 인물을 직접 조종한다. 피해 계산은 턴제와 같은 Battle 객체를 쓴다.
-// 조작: 마우스 시점, 왼클릭 공격, 오른클릭 방어, Shift 대시, Space 점프, WASD 이동, 1~4 스킬 장전 → 왼클릭으로 발동
+// 조작: 마우스 시점, 왼클릭 공격, 오른클릭 방어, Shift 대시, Space 점프, WASD 이동, 1~4 스킬 장전 → 왼클릭으로 발동, Tab 목표 바꾸기(다대일)
+// 다대일(Melee): 인물 0번이 나, 1~N번이 적. 적 k번은 fights[k-1](1:1 Battle, 내 쪽은 공유)로 피해를 계산한다.
+// 적은 한꺼번에 둘까지만 덤비고(공격 순번), 나머지는 둘레를 돌며 틈을 본다. 내 큰 동작은 곁의 적도 휩쓴다.
 // 장착한 경공에 따라 Shift·Space가 달라진다 (qinggong.ts: 연속 대시·배후 이동·다단 도약·활강·천마군림보)
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Battle, BattleEvent } from '../core/combat';
+import { fightsOf, type Fightable } from '../core/melee';
 import type { MoveInfo } from '../core/moves';
 import type { Bark, BarkDirector } from '../core/barks';
 import { sfx } from './sfx';
@@ -18,7 +21,8 @@ import { FoeMind, type DashKind, type FoeView } from './action/mind';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
 interface Act { id: number; kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
-interface Actor {
+interface Actor { k: number; // 0: 나, 1~N: 적
+
   pos: THREE.Vector3; vy: number; yaw: number; act: Act | null;
   dash: number; dashCd: number; hurt: number; dodge: number; block: boolean; walk: number; moving: number;
   next: number; comboWin: number; queued: boolean; // 연속기: 다음 타, 이어 칠 수 있는 남은 시간, 미리 누른 입력
@@ -35,28 +39,39 @@ function reachOf(family: FxReq['family'], big: boolean) {
   return base + (big ? 1.2 : 0);
 }
 
+/** 한꺼번에 덤비는 적 수 (공격 순번) */
+const TOKENS = 2;
+/** 휩쓸기: 큰 동작(3타·절초·비기)이 곁의 적에게 주는 위력 배율, 최대 몇 명 (추정치) */
+const SWEEP = { mult: 0.6, max: 2 };
+
 export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onTurnMode }: {
-  b: Battle; looks: [Look, Look]; names: [string, string]; onEnd: () => void; onTurnMode: () => void;
+  b: Fightable; looks: Look[]; names: string[]; onEnd: () => void; onTurnMode: () => void;
   barks?: BarkDirector; lines?: { open: string; reply: string; foeLose: string; foeWin: string; speaker: string };
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [locked, setLocked] = useState(false);
   const startRef = useRef<() => void>(() => {});
-  const [hud, setHud] = useState({ hp: [b.S[0].hp, b.S[1].hp], loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string });
+  const [F] = useState<Battle[]>(() => fightsOf(b));
+  const N = F.length;
+  /** 인물 i의 전투 쪽: 0번은 공유하는 내 쪽, 적 k는 fights[k-1]의 1번 */
+  const sideOf = (i: number) => (i === 0 ? F[0].S[0] : F[i - 1].S[1]);
+  const maxOf = (i: number) => (i === 0 ? F[0].maxHp[0] : F[i - 1].maxHp[1]);
+  const hps = () => F.map((_, k) => sideOf(k + 1).hp);
+  const [hud, setHud] = useState({ hp: hps(), me: sideOf(0).hp, tgt: 1, loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string });
   // 내 경공: 대시·점프 방식
-  const [qgInfo] = useState(() => qinggongOf(b.S[0].d.move?.art ?? null, b.S[0].d.move?.mastery ?? 0));
-  const [says, setSays] = useState<[{ id: number; text: string } | null, { id: number; text: string } | null]>([null, null]);
+  const [qgInfo] = useState(() => qinggongOf(sideOf(0).d.move?.art ?? null, sideOf(0).d.move?.mastery ?? 0));
+  const [says, setSays] = useState<[{ id: number; text: string; who: string } | null, { id: number; text: string; who: string } | null]>([null, null]);
   const [pops, setPops] = useState<{ id: number; x: number; y: number; text: string; kind: string }[]>([]);
   // 스킬 1~4: 절초·비기 (없으면 두 번째 무공의 초식)
   const [skills] = useState<Skill[]>(() => {
-    const opts = b.options(0);
+    const opts = F[0].options(0);
     const all = opts.flatMap((o) => o.moves.map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })));
     const special = all.filter((s) => s.move.tier !== 'move');
     const extra = all.filter((s) => s.move.tier === 'move' && s.slot === 1);
     return [...special, ...extra].slice(0, 4);
   });
   const basics = (() => {
-    const o = b.options(0)[0];
+    const o = F[0].options(0)[0];
     return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })) : [];
   })();
 
@@ -81,30 +96,60 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + (k % 3) * 0.3, 0), edgeM); rock.position.set(Math.cos(t) * rr, 0.25, Math.sin(t) * rr); rock.rotation.set(k, k * 2, 0); rock.castShadow = rock.receiveShadow = true; scene.add(rock);
       }
     }
-    const rigs: Body[] = looks.map((lk) => { const r = createBody(lk); scene.add(r.root); return r; });
+    const rigs: Body[] = looks.slice(0, N + 1).map((lk) => { const r = createBody(lk); scene.add(r.root); return r; });
     const kit = new FxKit(scene, cam);
     const trails = rigs.map(() => new Trail(scene));
     let frameDt = 0, ghostT = 0, ghostNow = false;
     const mindFlavor = looks.map((l) => (l.mind ? flavorOf(l.mind.art, l.mind.natures) : null));
-    const A: [Actor, Actor] = [0, 1].map((i) => ({
-      pos: new THREE.Vector3(i ? 3 : -3, 0, i ? -3 : 3), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {}, next: 0, comboWin: 0, queued: false, down: 0, blockHit: 0,
-    })) as [Actor, Actor];
-    A.forEach((a, i) => { const d = A[1 - i].pos.clone().sub(a.pos); a.yaw = Math.atan2(d.x, d.z); });
+    // 적이 여럿이면 내 앞쪽에 부채꼴로 늘어선다
+    const startPos = (i: number) => {
+      if (i === 0) return new THREE.Vector3(-3, 0, 3);
+      if (N === 1) return new THREE.Vector3(3, 0, -3);
+      const base = Math.atan2(6, -6), t = base + (i - 1 - (N - 1) / 2) * 0.45, r = i === 1 ? 7 : 8.5;
+      return new THREE.Vector3(-3 + Math.sin(t) * r, 0, 3 + Math.cos(t) * r);
+    };
+    const A: Actor[] = Array.from({ length: N + 1 }, (_, i) => ({
+      k: i, pos: startPos(i), vy: 0, yaw: 0, act: null, dash: 0, dashCd: 0, hurt: 0, dodge: 0, block: false, walk: 0, moving: 0, cd: {}, next: 0, comboWin: 0, queued: false, down: 0, blockHit: 0,
+    }));
+    const alive = (i: number) => sideOf(i).hp > 0;
+    /** 내가 노리는 적 (1~N). Tab으로 고정하면 lock */
+    let tgt = 1, lock = 0;
+    const pickTarget = (camF: THREE.Vector3) => {
+      if (lock && alive(lock)) { tgt = lock; return; }
+      lock = 0;
+      let best = -1, score = Infinity;
+      for (let i = 1; i <= N; i++) {
+        if (!alive(i)) continue;
+        const d = A[i].pos.clone().sub(A[0].pos).setY(0);
+        const sc = d.length() + camF.angleTo(d.normalize()) * 4; // 가깝고 내가 보는 쪽
+        if (sc < score) { score = sc; best = i; }
+      }
+      if (best > 0) tgt = best;
+    };
+    A.forEach((a, i) => { const d = (i === 0 ? A[1] : A[0]).pos.clone().sub(a.pos); a.yaw = Math.atan2(d.x, d.z); });
+    // 다대일: 노리는 적 발밑 표식
+    const mark = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 40), new THREE.MeshBasicMaterial({ color: '#d0a040', transparent: true, opacity: 0.75 }));
+    mark.rotation.x = -Math.PI / 2; mark.visible = N > 1; scene.add(mark);
 
     // 능력치 → 움직임: 속도가 빠를수록 빨리 걷고, 경지가 높을수록 반응이 빠르고 자주 친다
-    const spd = (i: 0 | 1) => Math.min(1.5, Math.max(0.75, b.S[i].d.speed / Math.max(1, b.S[0].d.speed)));
-    const foeStage = b.S[1].f.stage;
-    const foeSkill = Math.min(1, foeStage / 18 + spd(1) * 0.15); // 0~1
-    // 경공: 양쪽 모두 장착한 경공대로 움직인다 (적은 FoeMind가 고른 대시를 foeStepFor로 경공 동작으로 바꾼다)
-    const foeQ = qinggongOf(b.S[1].d.move?.art ?? null, b.S[1].d.move?.mastery ?? 0);
-    foeQ.dashCd *= (1 - foeSkill * 0.45) / 1.1; // 적은 경지가 높을수록 대시를 자주 쓴다 (FoeMind 조정값 유지)
-    const qgs = [new StepCtl(qgInfo), new StepCtl(foeQ)] as const;
+    // 다대일 보정으로 빨라진 내 속도는 걷는 속도에도 그대로 보인다 (적은 내 '보정 전' 속도에 견준다)
+    const baseSpd = F[0].S[0].d.speed;
+    const spd = (i: number) => Math.min(1.5, Math.max(0.75, sideOf(i).d.speed / Math.max(1, baseSpd)));
+    const foeSkill = A.map((_, i) => (i === 0 ? 0 : Math.min(1, sideOf(i).f.stage / 18 + spd(i) * 0.15))); // 0~1
+    // 경공: 모두 장착한 경공대로 움직인다 (적은 FoeMind가 고른 대시를 foeStepFor로 경공 동작으로 바꾼다)
+    const qgs = A.map((_, i) => {
+      if (i === 0) return new StepCtl(qgInfo);
+      const q = qinggongOf(sideOf(i).d.move?.art ?? null, sideOf(i).d.move?.mastery ?? 0);
+      q.dashCd *= (1 - foeSkill[i] * 0.45) / 1.1; // 적은 경지가 높을수록 대시를 자주 쓴다 (FoeMind 조정값 유지)
+      return new StepCtl(q);
+    });
     const qg = qgs[0];
-    const dashDir: (THREE.Vector3 | null)[] = [null, null]; // 정해진 대시 방향 (없으면 입력·바라보는 쪽)
+    const dashDir: (THREE.Vector3 | null)[] = A.map(() => null); // 정해진 대시 방향 (없으면 입력·바라보는 쪽)
     let gliding = false;
-    // 적 AI: 간보기·허초·압박·반격·막기·피하기·물러서기 (src/ui/action/mind.ts)
-    const mind = new FoeMind({ skill: foeSkill, agility: Math.min(1, b.S[1].d.evade / 30), aggression: 0.35 + Math.random() * 0.4 });
-    let actSeq = 0, autoBlock = 0; // autoBlock: 자동 판단이 '방어'를 골랐을 때 막는 시간
+    // 적 AI: 간보기·허초·압박·반격·막기·피하기·물러서기 (src/ui/action/mind.ts). 졸개일수록 덜 몰아붙인다
+    const minds = A.map((_, i) => (i === 0 ? null : new FoeMind({ skill: foeSkill[i], agility: Math.min(1, sideOf(i).d.evade / 30), aggression: (0.35 + Math.random() * 0.4) * (i === 1 ? 1 : 0.8) })));
+    let actSeq = 0;
+    const autoBlock = A.map(() => 0); // 자동 판단이 '방어'를 골랐을 때 막는 시간
 
     // 입력
     const keys = new Set<string>();
@@ -114,6 +159,11 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       if (e.code === 'Escape') { if (free) { paused = true; setLocked(false); keys.clear(); } return; }
       if (down) keys.add(e.code); else keys.delete(e.code);
       if (!down || paused) return;
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (N > 1) { const live = A.filter((a) => a.k > 0 && alive(a.k)).map((a) => a.k); const at = live.indexOf(lock || tgt); lock = live[(at + 1) % live.length] ?? 0; if (lock) tgt = lock; sfx.focus(1); }
+        return;
+      }
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0 && skills[n]) { loaded = loaded === n ? -1 : n; sfx.focus(1); }
       if (e.code === 'Space' && !e.repeat) {
@@ -144,10 +194,10 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
 
     let popId = 0;
     // 외침: 체력 막대 밑에 말풍선으로 띄운다
-    const speak = (side: 0 | 1, text: string, delay = 0) => {
+    const speak = (side: 0 | 1, text: string, delay = 0, who = names[side === 0 ? 0 : 1]) => {
       const id = ++popId;
-      const set = (v: { id: number; text: string } | null) => setSays((x) => { if (!v && x[side]?.id !== id) return x; const n: typeof x = [x[0], x[1]]; n[side] = v; return n; });
-      setTimeout(() => set({ id, text }), delay);
+      const set = (v: { id: number; text: string; who: string } | null) => setSays((x) => { if (!v && x[side]?.id !== id) return x; const n: typeof x = [x[0], x[1]]; n[side] = v; return n; });
+      setTimeout(() => set({ id, text, who }), delay);
       setTimeout(() => set(null), delay + 1600 + text.length * 45);
     };
     const voice = (bs: Bark[], delay = 0) => bs.forEach((x) => speak(x.side, x.text, x.sit === 'foeUlt' ? delay + 250 : delay));
@@ -158,12 +208,15 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       setPops((ps) => [...ps, { id, x: (v.x + 1) / 2 * el.clientWidth, y: (1 - v.y) / 2 * el.clientHeight, text, kind }]);
       setTimeout(() => setPops((ps) => ps.filter((p) => p.id !== id)), 1000);
     };
-    const facing = (i: 0 | 1) => new THREE.Vector3(Math.sin(A[i].yaw), 0, Math.cos(A[i].yaw));
-    const toFoe = (i: 0 | 1) => A[1 - i].pos.clone().sub(A[i].pos).setY(0);
+    const facing = (i: number) => new THREE.Vector3(Math.sin(A[i].yaw), 0, Math.cos(A[i].yaw));
+    /** 상대: 나에게는 노리는 적, 적에게는 나 */
+    const foeOf = (i: number) => (i === 0 ? A[tgt] : A[0]);
+    const toFoe = (i: number) => foeOf(i).pos.clone().sub(A[i].pos).setY(0);
+    const toA = (i: number, j: number) => A[j].pos.clone().sub(A[i].pos).setY(0);
 
     /** Shift: 장착한 경공대로 대시·배후 이동·군림보. 적은 AI가 dir(대시 방향)을 정해 부른다 */
-    const stepPress = (i: 0 | 1, dir?: THREE.Vector3, want?: 'dash' | 'blink' | 'march') => {
-      const me = A[i], foe = A[1 - i], c = qgs[i];
+    const stepPress = (i: number, dir?: THREE.Vector3, want?: 'dash' | 'blink' | 'march') => {
+      const me = A[i], foe = foeOf(i), c = qgs[i];
       const r = c.press(toFoe(i).length(), want);
       if (r === 'dash') { me.dash = c.q.dashTime; me.dodge = c.q.dodge; dashDir[i] = dir ?? null; kit.dust(me.pos.clone(), 0.8); sfx.miss(); }
       else if (r === 'blink') {
@@ -179,36 +232,45 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         kit.dust(me.pos.clone(), 0.7); sfx.miss();
       } else if (r === 'march') {
         sfx.gong(); kit.pillar(me.pos.clone(), new THREE.Color('#b0201c'), 0.8);
-        setHud((h) => ({ ...h, banner: `${names[i]} · ${c.q.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100);
+        setHud((h) => ({ ...h, banner: `${names[i] ?? ''} · ${c.q.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100);
       }
       return r;
     };
 
     /** 천마군림보 발걸음: 주변을 짓눌러 경공의 힘으로 피해를 준다 */
-    const stomp = (i: 0 | 1) => {
-      const me = A[i], foe = A[1 - i];
+    const stomp = (i: number) => {
+      const me = A[i];
       const c = new THREE.Color('#b0201c');
       kit.ring(me.pos.clone().setY(0.05), c, MARCH.radius / 2.2, 0, 0.45); kit.dust(me.pos.clone(), 1.1); kit.shake = Math.max(kit.shake, 0.35);
-      if (toFoe(i).length() > MARCH.radius || Math.abs(foe.pos.y - me.pos.y) > 1.2) return;
-      const n0 = b.events.length;
-      b.stepHit(i, MARCH.power);
-      for (const e of b.events.slice(n0) as BattleEvent[]) {
-        if (e.miss) { pop(foe.pos, '회피', 'miss'); continue; }
-        if (e.dmg <= 0) continue;
-        pop(foe.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, e.crit ? 'crit' : 'dmg'); sfx.hit(true);
-        foe.hurt = Math.max(foe.hurt, 0.3);
-        if (foe.act && !foe.act.big) foe.act = null;
-        foe.pos.addScaledVector(toFoe(i).normalize(), 0.7);
+      // 나는 둘레의 적 모두를, 적은 나를 짓누른다
+      const victims = i === 0 ? A.filter((a) => a.k > 0 && alive(a.k)) : [A[0]];
+      for (const foe of victims) {
+        if (toA(i, foe.k).length() > MARCH.radius || Math.abs(foe.pos.y - me.pos.y) > 1.2) continue;
+        const fb = F[(i === 0 ? foe.k : i) - 1];
+        const n0 = fb.events.length;
+        fb.stepHit(i === 0 ? 0 : 1, MARCH.power);
+        for (const e of fb.events.slice(n0) as BattleEvent[]) {
+          if (e.miss) { pop(foe.pos, '회피', 'miss'); continue; }
+          if (e.dmg <= 0) continue;
+          pop(foe.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, e.crit ? 'crit' : 'dmg'); sfx.hit(true);
+          foe.hurt = Math.max(foe.hurt, 0.3);
+          if (foe.act && !foe.act.big) foe.act = null;
+          foe.pos.addScaledVector(toA(i, foe.k).normalize(), 0.7);
+        }
       }
-      setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp] }));
+      syncHud();
     };
+    const syncHud = () => setHud((h) => ({ ...h, hp: hps(), me: sideOf(0).hp, tgt }));
 
     /** 연속기 한 타: 무공 계열·병기마다 다른 1·2·3타 */
-    const kinds = [0, 1].map((i) => kindOf((i === 0 ? basics[0]?.family : (b.options(1)[0]?.art.family as FxReq['family'])) ?? 'fist', looks[i].weapon)) as [Kind, Kind];
-    const foeBasics = () => { const o = b.options(1)[0]; return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })) : []; };
-    const startCombo = (i: 0 | 1) => {
+    const foeOpts = A.map((_, i) => (i === 0 ? null : F[i - 1].options(1)[0] ?? null)); // 적 주 무공 (초식 목록은 바뀌지 않는다)
+    const kinds: Kind[] = A.map((_, i) => kindOf((i === 0 ? basics[0]?.family : (foeOpts[i]?.art.family as FxReq['family'])) ?? 'fist', looks[i].weapon));
+    const foeBasics = (i: number) => { const o = foeOpts[i]; return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })) : []; };
+    /** 이 인물의 외침을 낼까: 나와 우두머리(1번)만 말한다 */
+    const talks = (i: number) => i <= 1;
+    const startCombo = (i: number) => {
       const a = A[i];
-      const list = i === 0 ? basics : foeBasics();
+      const list = i === 0 ? basics : foeBasics(i);
       if (!list.length) return;
       const step = a.comboWin > 0 ? a.next : 0;
       const skill = list[step % list.length];
@@ -222,113 +284,145 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
     };
 
     /** 공격 시작 */
-    const startAttack = (i: 0 | 1, skill: Skill) => {
+    const startAttack = (i: number, skill: Skill) => {
       const big = skill.move.tier === 'ultimate';
-      const q: FxReq = { side: i, family: skill.family, natures: skill.natures, tier: skill.move.tier, move: skill.move.name };
+      const q: FxReq = { side: i === 0 ? 0 : 1, family: skill.family, natures: skill.natures, tier: skill.move.tier, move: skill.move.name };
       const motion = looks[i].beast ? MOTIONS.punch[0] : motionOf(q, looks[i].weapon);
       const base = big ? 0.8 : 0.42;
       const dur = base / (big ? 1 : spd(i) * (i === 0 ? 1.05 : 1));
       A[i].act = { id: ++actSeq, kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big, step: -1 };
       A[i].comboWin = 0;
       trails[i].color.copy(fxColor(skill.natures));
-      if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i]} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
+      if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i] ?? ''} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
       if (skill.move.tier === 'finisher') A[i].cd[skill.move.name] = 4.5;
-      if (barks && skill.move.tier !== 'move') voice(barks.shout(i, skill.move.tier, skill.move.name, skill.art));
+      if (barks && talks(i) && skill.move.tier !== 'move') voice(barks.shout(i === 0 ? 0 : 1, skill.move.tier, skill.move.name, skill.art));
     };
 
-    /** 타격 판정: 사거리·방향이 맞으면 Battle.act로 실제 피해를 계산한다 */
-    const resolve = (i: 0 | 1, act: Act, main: boolean) => {
-      const j = (1 - i) as 0 | 1;
-      const d = toFoe(i);
-      const dist = d.length();
+    /** 타격 판정: 사거리·방향이 맞으면 Battle.act로 실제 피해를 계산한다. 나는 노리는 적(없으면 가장 가까운 적)을 치고, 큰 동작은 곁의 적도 휩쓴다 */
+    const resolve = (i: number, act: Act, main: boolean) => {
       const reach = reachOf(effFamily(act.skill.family, looks[i].weapon), act.big);
-      const ang = facing(i).angleTo(d.clone().normalize());
-      const inRange = dist <= reach && ang < (act.big ? 1.2 : 0.9) && Math.abs(A[i].pos.y - A[j].pos.y) < 1.6;
-      const from = A[i].pos.clone().setY(1.4), to = A[j].pos.clone().setY(1.4);
-      if (!inRange) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
-      if (A[j].dodge > 0) { if (main) { pop(A[j].pos, '회피', 'miss'); sfx.miss(); const x = barks?.cue(j, 'evade'); if (x) speak(x.side, x.text); } return; }
-      const q: FxReq = { side: i, family: effFamily(act.skill.family, looks[i].weapon), natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
+      const inRange = (j: number) => {
+        const d = toA(i, j);
+        return alive(j) && d.length() <= reach && facing(i).angleTo(d.clone().normalize()) < (act.big ? 1.2 : 0.9) && Math.abs(A[i].pos.y - A[j].pos.y) < 1.6;
+      };
+      const from = A[i].pos.clone().setY(1.4);
+      if (i > 0) {
+        if (!inRange(0)) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
+        strikeOn(i, 0, act, main, false);
+        return;
+      }
+      const hit = A.filter((a) => a.k > 0 && inRange(a.k)).sort((x, y) => (x.k === tgt ? -1 : y.k === tgt ? 1 : toA(0, x.k).length() - toA(0, y.k).length()));
+      if (!hit.length) { if (main) kit.slash(from.clone().addScaledVector(facing(0), 1.4), fxColor(act.skill.natures), 0.7); return; }
+      strikeOn(0, hit[0].k, act, main, false);
+      const heavy = act.big || act.step === 2 || act.skill.move.tier === 'finisher';
+      if (main && heavy) for (const o of hit.slice(1, 1 + SWEEP.max)) strikeOn(0, o.k, act, true, true);
+    };
+
+    /** att가 vic을 친다. sweep: 휩쓸기 (초식 순서·쿨다운은 건드리지 않고 위력만 깎아서) */
+    const strikeOn = (att: number, vic: number, act: Act, main: boolean, sweep: boolean) => {
+      const fb = F[(att === 0 ? vic : att) - 1];
+      const aSide: 0 | 1 = att === 0 ? 0 : 1, vSide: 0 | 1 = att === 0 ? 1 : 0;
+      const d = toA(att, vic);
+      const from = A[att].pos.clone().setY(1.4), to = A[vic].pos.clone().setY(1.4);
+      if (A[vic].dodge > 0) { if (main) { pop(A[vic].pos, '회피', 'miss'); sfx.miss(); const x = talks(vic) ? barks?.cue(vSide, 'evade') : null; if (x) speak(x.side, x.text); } return; }
+      const q: FxReq = { side: aSide, family: effFamily(act.skill.family, looks[att].weapon), natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
       const heavy = act.big || act.step === 2;
       if (heavy) q.tier = act.big ? 'ultimate' : 'finisher';
-      if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[j].hurt = Math.max(A[j].hurt, 0.12); sfx.hit(false); return; }
-      if (A[j].block) b.S[j].stance = 'defend';
-      const n0 = b.events.length;
-      b.act(i, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : i === 0 ? 1 : 0 });
-      b.S[i].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
-      const evs = b.events.slice(n0) as BattleEvent[];
-      if (barks) for (const e of evs) voice(barks.react(e, true));
+      if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[vic].hurt = Math.max(A[vic].hurt, 0.12); sfx.hit(false); return; }
+      if (A[vic].block) fb.S[vSide].stance = 'defend';
+      const n0 = fb.events.length;
+      if (sweep) fb.strike(aSide, act.skill.slot, act.skill.move, SWEEP.mult);
+      else {
+        fb.act(aSide, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : att === 0 ? 1 : 0 });
+        fb.S[aSide].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
+      }
+      const evs = fb.events.slice(n0) as BattleEvent[];
+      if (barks && talks(att === 0 ? vic : att)) for (const e of evs) voice(barks.react(e, true));
       for (const e of evs) {
-        const tgt = e.side === i ? A[j] : A[i];
-        if (e.miss) { pop(tgt.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); continue; }
+        const tIdx = e.side === aSide ? vic : att; // 맞은 인물 (반격이면 거꾸로)
+        const tgtA = A[tIdx];
+        if (e.miss) { pop(tgtA.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); continue; }
         if (e.dmg <= 0) continue;
         kit.play({ ...q, crit: e.crit }, from, to, 0);
-        pop(tgt.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, act.big ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
-        const away = d.clone().normalize().multiplyScalar(e.side === i ? 1 : -1);
+        pop(tgtA.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, act.big ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
+        const away = d.clone().normalize().multiplyScalar(e.side === aSide ? 1 : -1);
         if (e.note === '막아냄') {
           // 막았다: 병기 끝에서 불꽃이 튀고 몸이 밀린다
-          sfx.block(); pop(tgt.pos, '막아냄', 'info');
-          const ti = (e.side === i ? j : i) as 0 | 1;
-          rigs[ti].tip.getWorldPosition(v);
+          sfx.block(); pop(tgtA.pos, '막아냄', 'info');
+          rigs[tIdx].tip.getWorldPosition(v);
           kit.sparks(v.clone(), new THREE.Color('#ffd27a'), 26, 1.1);
-          tgt.blockHit = 0.25;
-          tgt.pos.addScaledVector(away, heavy ? 0.8 : 0.35);
+          tgtA.blockHit = 0.25;
+          tgtA.pos.addScaledVector(away, heavy ? 0.8 : 0.35);
           continue;
         }
         if (e.crit) sfx.crit(); else sfx.hit(heavy);
-        if (qgs[tgt === A[0] ? 0 : 1].march > 0) { tgt.pos.addScaledVector(away, 0.15); continue; } // 군림보 중에는 흔들리지 않는다
-        tgt.hurt = Math.max(tgt.hurt, heavy || e.crit ? 0.45 : 0.28);
-        if (tgt.act && !tgt.act.big) tgt.act = null; // 비기 중에는 끊기지 않는다
-        tgt.pos.addScaledVector(away, act.big ? 1.6 : act.step === 2 ? 1.1 : 0.4);
-        if (act.big || (act.step === 2 && e.crit)) { tgt.down = 1.1; tgt.hurt = 1.1; kit.dust(tgt.pos.clone(), 1.2); } // 넘어뜨린다
+        if (qgs[tIdx].march > 0) { tgtA.pos.addScaledVector(away, 0.15); continue; } // 군림보 중에는 흔들리지 않는다
+        tgtA.hurt = Math.max(tgtA.hurt, heavy || e.crit ? 0.45 : 0.28);
+        if (tgtA.act && !tgtA.act.big) tgtA.act = null; // 비기 중에는 끊기지 않는다
+        tgtA.pos.addScaledVector(away, act.big ? 1.6 : act.step === 2 ? 1.1 : 0.4);
+        if (act.big || (act.step === 2 && e.crit)) { tgtA.down = 1.1; tgtA.hurt = 1.1; kit.dust(tgtA.pos.clone(), 1.2); } // 넘어뜨린다
       }
-      b.S[j].stance = null;
-      setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp] }));
+      fb.S[vSide].stance = null;
+      if (vic > 0 && !alive(vic)) { pop(A[vic].pos, '쓰러짐', 'info'); A[vic].down = 99; A[vic].act = null; }
+      syncHud();
     };
 
-    /** 적의 이동기: AI가 뜻(kind)과 방향만 정하고, 실제 움직임은 여기서 한다. 경공별 이동기는 이 함수에서 갈라진다 */
     /** 적의 대시: FoeMind가 고른 종류를 그 적의 경공 동작(대시·배후 이동·군림보)으로 실행한다 (qinggong.ts foeStepFor) */
-    const foeDash = (dir: { x: number; z: number }, kind: DashKind) => {
-      const want = foeStepFor(qgs[1], kind, toFoe(1).length());
-      return want ? stepPress(1, want === 'dash' ? new THREE.Vector3(dir.x, 0, dir.z).normalize() : undefined, want) : null;
+    const foeDash = (i: number, dir: { x: number; z: number }, kind: DashKind) => {
+      const want = foeStepFor(qgs[i], kind, toFoe(i).length());
+      return want ? stepPress(i, want === 'dash' ? new THREE.Vector3(dir.x, 0, dir.z).normalize() : undefined, want) : null;
     };
 
-    /** 적의 생각: 상황을 FoeMind에 넘기고, 돌려받은 명령(이동·막기·대시·공격)을 실행한다 */
-    const think = (dt: number) => {
-      const me = A[1], you = A[0];
+    /** 적의 생각: 상황을 FoeMind에 넘기고, 돌려받은 명령(이동·막기·대시·공격)을 실행한다.
+     *  다대일이면 공격 순번(TOKENS)이 없을 때는 덤비지 않고 둘레를 돌며 기다린다 */
+    const think = (i: number, dt: number) => {
+      const me = A[i], you = A[0], fb = F[i - 1], mind = minds[i]!;
       const ya = you.act;
+      const dist = toFoe(i).length();
+      const watched = N === 1 || tgt === i || dist < 3; // 내 공격이 자기를 향할 때만 피하고 막는다
       const view: FoeView = {
         self: me.pos, foe: you.pos, arena: ARENA - 0.5,
-        myReach: reachOf(effFamily(basicsFoe()[0]?.family ?? 'fist', looks[1].weapon), false),
+        myReach: reachOf(effFamily((foeOpts[i]?.art.family ?? 'fist') as FxReq['family'], looks[i].weapon), false),
         foeReach: reachOf(effFamily(basics[0]?.family ?? 'fist', looks[0].weapon), false),
-        hp: b.S[1].hp / b.maxHp[1], foeHp: b.S[0].hp / b.maxHp[0],
+        hp: sideOf(i).hp / maxOf(i), foeHp: sideOf(0).hp / maxOf(0),
         busy: !!me.act || me.hurt > 0 || me.down > 0, hurt: me.hurt > 0,
         comboStep: me.act ? me.act.step : -1, actProg: me.act ? me.act.t / me.act.dur : 0,
-        foeAct: ya ? { id: ya.id, untilHit: (ya.motion.hits[0] ?? 0.5) * ya.dur - ya.t, spent: ya.hitIdx >= ya.motion.hits.length, big: ya.big } : null,
+        foeAct: ya && watched ? { id: ya.id, untilHit: (ya.motion.hits[0] ?? 0.5) * ya.dur - ya.t, spent: ya.hitIdx >= ya.motion.hits.length, big: ya.big } : null,
         foeDown: you.down > 0, foeBlocking: you.block, foeDodging: you.dodge > 0,
-        blocked: me.blockHit > 0, dashReady: qgs[1].ready && me.dash <= 0,
+        blocked: me.blockHit > 0, dashReady: qgs[i].ready && me.dash <= 0,
       };
       const c = mind.update(view, dt);
-      autoBlock -= dt;
-      me.block = (c.block || autoBlock > 0) && !me.act;
+      // 공격 순번: 이미 덤비는 적이 TOKENS명이면 기다린다
+      const busyOthers = A.filter((a) => a.k > 0 && a.k !== i && alive(a.k) && a.act).length;
+      const waiting = N > 1 && !me.act && busyOthers >= TOKENS;
+      autoBlock[i] -= dt;
+      me.block = (c.block || autoBlock[i] > 0) && !me.act;
       if (c.queue && me.act) me.queued = true;
       if (c.breakout && view.dashReady && !me.act?.big) { me.hurt = 0; me.down = 0; me.act = null; pop(me.pos, '몸을 빼냄', 'info'); }
-      if (c.dash && c.dashKind && view.dashReady && !me.act && me.hurt <= 0) foeDash(c.dash, c.dashKind);
-      if (c.attack && !view.busy) {
-        if (c.attack === 'combo') { if (foeBasics().length) startCombo(1); }
+      if (c.dash && c.dashKind && view.dashReady && !me.act && me.hurt <= 0 && !(waiting && c.dashKind === 'close')) foeDash(i, c.dash, c.dashKind);
+      if (c.attack && !view.busy && !waiting) {
+        if (c.attack === 'combo') { if (foeBasics(i).length) startCombo(i); }
         else {
-          const { action } = b.auto(1);
+          const { action } = fb.auto(1);
           if (action.type === 'attack') {
-            const o = b.options(1).find((x) => x.slot === action.slot) ?? b.options(1)[0];
-            if (action.move.tier === 'move') startCombo(1);
-            else startAttack(1, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
-          } else if (action.type === 'defend') autoBlock = 0.8;
-          else { const n0 = b.events.length; b.act(1, action); const e = b.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } if (barks) for (const x of b.events.slice(n0)) voice(barks.react(x)); }
+            const o = fb.options(1).find((x) => x.slot === action.slot) ?? fb.options(1)[0];
+            if (action.move.tier === 'move') startCombo(i);
+            else startAttack(i, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
+          } else if (action.type === 'defend') autoBlock[i] = 0.8;
+          else { const n0 = fb.events.length; fb.act(1, action); const e = fb.events[n0]; if (e && e.dmg < 0) { pop(me.pos, `+${-e.dmg}`, 'heal'); sfx.heal(); } if (barks && talks(i)) for (const x of fb.events.slice(n0)) voice(barks.react(x)); syncHud(); }
         }
-        if (me.act) { const d = toFoe(1); me.yaw = Math.atan2(d.x, d.z); }
+        if (me.act) { const d = toFoe(i); me.yaw = Math.atan2(d.x, d.z); }
       }
-      return { move: new THREE.Vector3(c.move.x, 0, c.move.z) };
+      let move = new THREE.Vector3(c.move.x, 0, c.move.z);
+      if (waiting) {
+        // 둘레를 돈다: 너무 가까우면 물러서고, 멀면 다가선다 (4~6m)
+        const d = toFoe(i).normalize();
+        const side = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(i % 2 ? 0.55 : -0.55);
+        const radial = dist < 4 ? -0.8 : dist > 6 ? 0.6 : 0;
+        move = d.multiplyScalar(radial).add(side);
+      }
+      return { move };
     };
-    const basicsFoe = () => (b.options(1)[0]?.moves ?? []).map(() => ({ family: (b.options(1)[0]?.art.family ?? 'fist') as FxReq['family'] }));
 
     const clock = new THREE.Clock();
     let raf = 0, now = 0, endT = -1;
@@ -351,6 +445,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         const me = A[0];
         const camF = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         const camR = new THREE.Vector3(-camF.z, 0, camF.x);
+        pickTarget(camF);
         const wish = new THREE.Vector3();
         if (keys.has('KeyW')) wish.add(camF); if (keys.has('KeyS')) wish.sub(camF);
         if (keys.has('KeyD')) wish.add(camR); if (keys.has('KeyA')) wish.sub(camR);
@@ -360,7 +455,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
           let sk: Skill | undefined;
           if (loaded >= 0) {
             const s = skills[loaded];
-            const ready = s.move.tier === 'ultimate' ? !b.S[0].ultUsed[s.slot] : !(me.cd[s.move.name] > 0);
+            const ready = s.move.tier === 'ultimate' ? !sideOf(0).ultUsed[s.slot] : !(me.cd[s.move.name] > 0);
             if (ready) { sk = s; loaded = -1; } else { pop(me.pos, '아직 못 쓴다', 'info'); loaded = -1; }
           }
           const d = toFoe(0);
@@ -373,17 +468,22 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         }
         if (qg.tick(dt, me.pos.y <= 0.001).stomp) stomp(0);
         stepActor(0, wish.lengthSq() ? wish.normalize() : wish, dt, 5.2 * spd(0) * qg.q.runMult * (qg.march > 0 ? MARCH.speed : gliding ? 1.5 : 1));
-        // ── 적
-        const { move } = think(dt);
-        if (qgs[1].tick(dt, A[1].pos.y <= 0.001).stomp) stomp(1);
-        stepActor(1, move, dt, 4.6 * spd(1) * (0.8 + foeSkill * 0.3) * qgs[1].q.runMult * (qgs[1].march > 0 ? MARCH.speed : 1));
-        // 둘이 겹치지 않게 (예전 식은 normalize 뒤 길이를 재서 오히려 서로 끌어당겼다)
-        separate(A[0].pos, A[1].pos, ARENA - 0.5, facing(0));
+        // ── 적 (쓰러진 적은 누워 있다)
+        for (let i = 1; i <= N && !b.done; i++) {
+          if (!alive(i)) { A[i].act = null; A[i].down = 99; A[i].hurt = 0; A[i].block = false; continue; }
+          const { move } = think(i, dt);
+          if (qgs[i].tick(dt, A[i].pos.y <= 0.001).stomp) stomp(i);
+          stepActor(i, move, dt, 4.6 * spd(i) * (0.8 + foeSkill[i] * 0.3) * qgs[i].q.runMult * (qgs[i].march > 0 ? MARCH.speed : 1));
+        }
+        // 서로 겹치지 않게 (예전 식은 normalize 뒤 길이를 재서 오히려 서로 끌어당겼다). 쓰러진 몸은 밟고 지나간다
+        const live = A.filter((a) => a.k === 0 || alive(a.k));
+        for (let x = 0; x < live.length; x++) for (let y = x + 1; y < live.length; y++) separate(live[x].pos, live[y].pos, ARENA - 0.5, facing(live[x].k));
         if (b.done) { endT = now; if (lines) speak(1, b.winner === 0 ? lines.foeLose : lines.foeWin, 200); }
       }
       if (endT >= 0 && now - endT > 1.4) { endT = -2; onEnd(); }
       // ── 그리기
-      rigs.forEach((r, i) => drawActor(r, i as 0 | 1));
+      rigs.forEach((r, i) => drawActor(r, i));
+      if (mark.visible) { mark.position.set(A[tgt].pos.x, 0.04, A[tgt].pos.z); (mark.material as THREE.MeshBasicMaterial).color.set(lock ? '#e0503a' : '#d0a040'); mark.visible = N > 1 && alive(tgt) && !b.done; }
       sun.position.set(A[0].pos.x - 5, 10, A[0].pos.z + 6); sun.target.position.copy(A[0].pos);
       // 카메라: 내 인물 뒤
       const me = A[0];
@@ -397,12 +497,12 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       hudT -= raw;
       if (hudT <= 0) {
         hudT = 0.1;
-        setHud((h) => ({ ...h, hp: [b.S[0].hp, b.S[1].hp], loaded, dashCd: qg.march > 0 ? 0 : qg.cooldown, charges: qg.charges, march: qg.march, cds: skills.map((s) => s.move.tier === 'ultimate' ? (b.S[0].ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
+        setHud((h) => ({ ...h, hp: hps(), me: sideOf(0).hp, tgt, loaded, dashCd: qg.march > 0 ? 0 : qg.cooldown, charges: qg.charges, march: qg.march, cds: skills.map((s) => s.move.tier === 'ultimate' ? (sideOf(0).ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
       }
     };
 
     /** 한 인물의 이동·점프·대시·공격 진행 */
-    function stepActor(i: 0 | 1, wish: THREE.Vector3, dt: number, speed: number) {
+    function stepActor(i: number, wish: THREE.Vector3, dt: number, speed: number) {
       const a = A[i];
       a.dashCd = Math.max(0, a.dashCd - dt); a.dodge = Math.max(0, a.dodge - dt); a.hurt = Math.max(0, a.hurt - dt);
       a.comboWin = Math.max(0, a.comboWin - dt); a.down = Math.max(0, a.down - dt); a.blockHit = Math.max(0, a.blockHit - dt);
@@ -447,7 +547,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         const target = i === 0 && !a.block ? Math.atan2(wish.x, wish.z) : Math.atan2(toFoe(i).x, toFoe(i).z);
         let dy = target - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         a.yaw += dy * Math.min(1, dt * 12);
-      } else if (!a.act && i === 1) a.yaw = Math.atan2(toFoe(1).x, toFoe(1).z);
+      } else if (!a.act && i > 0) a.yaw = Math.atan2(toFoe(i).x, toFoe(i).z);
       // 중력·땅
       a.vy -= GRAV * dt;
       if (i === 0) { gliding = qg.q.glide && keys.has('Space') && a.vy < GLIDE_FALL && a.pos.y > 0.4; if (gliding) a.vy = GLIDE_FALL; } // 활강: 천천히 내려앉는다
@@ -456,7 +556,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       clampArena(a.pos, ARENA - 0.5);
     }
 
-    function drawActor(r: Body, i: 0 | 1) {
+    function drawActor(r: Body, i: number) {
       const a = A[i];
       let up = 0, spin = 0, swinging = false;
       let st: BodyState = { mode: 'idle' };
@@ -471,7 +571,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       else if (a.block) st = { mode: 'block' };
       else if (a.pos.y > 0.05) st = { mode: 'jump' };
       else if (a.moving > 0.2) st = { mode: 'run', speed: 1 };
-      if (b.done) st = b.winner !== i ? { mode: 'ko' } : { mode: 'idle' };
+      const down = i === 0 ? b.done && b.winner !== 0 : !alive(i) || (b.done && b.winner === 0);
+      if (down) st = { mode: 'ko' }; else if (b.done) st = { mode: 'idle' };
       r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
       r.root.rotation.y = a.yaw + spin;
       r.set(st, frameDt, now);
@@ -480,7 +581,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
       if (ghostNow) { // 무공의 기운이 흩날린다
         if (swinging && a.act) kit.ambient(flavorOf(a.act.skill.art, a.act.skill.natures), v.clone(), 2);
-        else if (mindFlavor[i] && !r.beast && !(b.done && b.winner !== i)) kit.ambient(mindFlavor[i]!, a.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.7)), 1);
+        else if (mindFlavor[i] && !r.beast && !down) kit.ambient(mindFlavor[i]!, a.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.7)), 1);
       }
       const red = a.hurt > 0.15;
       const glow = a.act?.big ? 0.5 : a.dodge > 0 ? 0.3 : 0;
@@ -501,21 +602,29 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hpPct = (i: 0 | 1) => `${Math.max(0, hud.hp[i] / b.maxHp[i]) * 100}%`;
+  const pct = (hp: number, max: number) => `${Math.max(0, hp / max) * 100}%`;
+  const meMax = F[0].maxHp[0];
   return (
     <div className="action">
       <div ref={host} className="action-canvas" />
       <div className="ahud top">
-        {([0, 1] as const).map((i) => (
-          <div key={i} className={`ahp ${i ? 'foe' : 'me'}`}>
-            <b>{names[i]}</b>
-            <div className="ahp-bar"><i style={{ width: hpPct(i) }} /></div>
-            <span className="small">{Math.max(0, Math.round(hud.hp[i]))} / {Math.round(b.maxHp[i])}</span>
-          </div>
-        ))}
+        <div className="ahp me">
+          <b>{names[0]}</b>{N > 1 && <span className="small ahp-tag">다대일 보정</span>}
+          <div className="ahp-bar"><i style={{ width: pct(hud.me, meMax) }} /></div>
+          <span className="small">{Math.max(0, Math.round(hud.me))} / {Math.round(meMax)}</span>
+        </div>
+        <div className="ahp-foes">
+          {F.map((fb, k) => (
+            <div key={k} className={`ahp foe ${k > 0 ? 'mini' : ''} ${N > 1 && hud.tgt === k + 1 ? 'tgt' : ''} ${hud.hp[k] <= 0 ? 'out' : ''}`}>
+              <b>{names[k + 1]}</b>
+              <div className="ahp-bar"><i style={{ width: pct(hud.hp[k], fb.maxHp[1]) }} /></div>
+              {k === 0 && <span className="small">{Math.max(0, Math.round(hud.hp[k]))} / {Math.round(fb.maxHp[1])}</span>}
+            </div>
+          ))}
+        </div>
       </div>
       {hud.banner && <div className="abanner">{hud.banner}</div>}
-      {([0, 1] as const).map((i) => says[i] && <div key={says[i]!.id} className={`asay ${i ? 'foe' : 'me'}`}><b>{names[i]}</b> “{says[i]!.text}”</div>)}
+      {([0, 1] as const).map((i) => says[i] && <div key={says[i]!.id} className={`asay ${i ? 'foe' : 'me'} ${i && N > 1 ? 'low' : ''}`}><b>{says[i]!.who}</b> “{says[i]!.text}”</div>)}
       <div className="crosshair" />
       {pops.map((p) => <span key={p.id} className={`apop pop ${p.kind}`} style={{ left: p.x, top: p.y }}>{p.text}</span>)}
       <div className="ahud bottom">
@@ -525,7 +634,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
             <div key={n} className={`askill ${s.move.tier} ${hud.loaded === n ? 'loaded' : ''} ${cd !== 0 ? 'cool' : ''}`}>
               <kbd>{n + 1}</kbd>
               <span className="move-name">{s.move.name}</span>
-              <span className="small">{cd < 0 ? '사용함' : cd > 0 ? `${cd.toFixed(1)}초` : s.move.tier === 'ultimate' ? '비기' : s.move.tier === 'finisher' ? '절초' : b.S[0].d.arts[s.slot]?.art.name ?? ''}</span>
+              <span className="small">{cd < 0 ? '사용함' : cd > 0 ? `${cd.toFixed(1)}초` : s.move.tier === 'ultimate' ? '비기' : s.move.tier === 'finisher' ? '절초' : sideOf(0).d.arts[s.slot]?.art.name ?? ''}</span>
             </div>
           );
         })}
@@ -538,13 +647,15 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       {!locked && (
         <div className="apause">
           <div className="apause-card">
-            <h2>액션 전투</h2>
+            <h2>{N > 1 ? `다대일 액션 전투 · 1 대 ${N}` : '액션 전투'}</h2>
+            {N > 1 && <p className="small">적은 한꺼번에 둘까지 덤비고 나머지는 둘레를 돈다. 3타·절초·비기는 곁의 적까지 휩쓴다. 혼자서 여럿을 상대하는 만큼 생명력·공격력·속도를 보정받는다.</p>}
             <p className="small">화면을 클릭하면 시작 · Esc로 멈춤</p>
             <table className="keys small"><tbody>
               <tr><td>마우스</td><td>시점</td><td>WASD</td><td>이동</td></tr>
               <tr><td>왼클릭</td><td>공격</td><td>오른클릭</td><td>방어 (누르는 동안)</td></tr>
               <tr><td>Shift</td><td>대시 (무적)</td><td>Space</td><td>점프</td></tr>
               <tr><td>1~4</td><td colSpan={3}>절초·비기 장전 → 왼클릭으로 발동</td></tr>
+              {N > 1 && <tr><td>Tab</td><td colSpan={3}>노릴 적 고정·바꾸기 (안 누르면 보는 쪽의 가까운 적)</td></tr>}
               <tr><td>경공</td><td colSpan={3}>{qgInfo.name ? `${qgInfo.name}: ` : ''}{qgInfo.label}</td></tr>
             </tbody></table>
             <div className="row" style={{ justifyContent: 'center', marginTop: 10 }}>
