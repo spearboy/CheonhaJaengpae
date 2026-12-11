@@ -50,12 +50,37 @@ export interface SlotMeta {
 
 const slotKey = (n: number) => `cj-slot-${n}`;
 
+/** 저장할 모양으로 바꾼다. 한 번 뿐인 알림과 직전 전투는 남기지 않는다 */
+export function toSaveData(s: GameState): GameState {
+  return JSON.parse(JSON.stringify({ ...s, version: SAVE_VERSION, notices: [], lastBattle: null }));
+}
+
+/** 저장 데이터(브라우저 저장소나 내보낸 파일)를 검사하고 지금 판으로 올린다. 못 쓰는 데이터면 이유를 담아 던진다 */
+export function fromSaveData(raw: unknown): GameState {
+  const g = raw as Partial<GameState> | null;
+  if (!g || typeof g !== 'object' || !g.player || typeof g.player !== 'object' || !g.world || typeof g.world !== 'object') throw new Error('천하쟁패 세이브 형식이 아니다');
+  const v = typeof g.version === 'number' ? g.version : 0;
+  if (v > SAVE_VERSION) throw new Error(`더 새 버전 게임의 세이브다 (세이브 ${v}판, 게임 ${SAVE_VERSION}판)`);
+  return migrate(g as GameState);
+}
+
+/** 내보내기 파일 내용 */
+export const exportSaveText = (s: GameState) => JSON.stringify(toSaveData(s));
+/** 내보낸 파일을 읽는다. 슬롯 번호는 넣을 자리에 맞춘다 */
+export function importSaveText(text: string, slot: number): GameState {
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { throw new Error('JSON 파일이 아니다'); }
+  const g = fromSaveData(raw);
+  g.slot = slot;
+  return g;
+}
+
 export async function saveGame(s: GameState) {
-  await set(slotKey(s.slot), JSON.parse(JSON.stringify({ ...s, notices: [], lastBattle: null })));
+  await set(slotKey(s.slot), toSaveData(s));
 }
 export async function loadGame(slot: number): Promise<GameState | null> {
-  const g = (await get(slotKey(slot))) as GameState | undefined;
-  return g ? migrate(g) : null;
+  const g = await get(slotKey(slot));
+  return g ? fromSaveData(g) : null;
 }
 export async function deleteSlot(slot: number) { await del(slotKey(slot)); }
 export async function slotList(): Promise<(SlotMeta | null)[]> {
@@ -67,7 +92,24 @@ export async function slotList(): Promise<(SlotMeta | null)[]> {
   return out;
 }
 
+/**
+ * 판 올리기. MIGRATIONS[n]은 n판 세이브를 n+1판으로 바꾼다.
+ * 저장 구조를 바꿀 때는 SAVE_VERSION을 올리고 여기에 한 단계를 더한다.
+ * (0판 = version이 없던 세이브)
+ */
+const MIGRATIONS: Record<number, (g: GameState) => void> = {
+  0: () => {},
+};
+
 function migrate(g: GameState): GameState {
+  let v = typeof g.version === 'number' ? g.version : 0;
+  for (; v < SAVE_VERSION; v++) {
+    const step = MIGRATIONS[v];
+    if (!step) throw new Error(`${v}판 세이브를 올리는 방법이 없다`);
+    step(g);
+  }
+  g.version = SAVE_VERSION;
+  // 판을 올리지 않고 덧붙인 필드의 기본값 (같은 1판 안에서 생긴 것들이라 늘 채운다)
   g.notices ??= [];
   g.log ??= [];
   g.player.beatStrongest ??= [];

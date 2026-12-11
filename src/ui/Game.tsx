@@ -9,7 +9,7 @@ import { BattleView } from './BattleView';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
-import { act, closeResult, fastForward, refresh, saveNow, toast, toasts, ui, useGame } from './store';
+import { act, closeResult, fastForward, refresh, saveNow, saveStatus, toast, toasts, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { QuestTab } from './tabs/QuestTab';
@@ -110,7 +110,7 @@ function useClock(g: GameState, menuOpen: boolean) {
       if (quiet.length) { s.notices = s.notices.filter((n) => n.pause); quiet.slice(-3).forEach((n) => toast(`${n.title}: ${n.body}`, n.kind === 'bad' ? 'bad' : n.kind === 'warn' ? 'warn' : n.kind === 'good' ? 'good' : 'info')); }
       if (stepped || quiet.length) refresh();
       // 자동 저장 (기본 켜짐): 게임 시간 매달
-      if (stepped && s.settings.autosave !== false && s.world.day % DAYS_PER_MONTH === 0) saveNow().catch(() => {});
+      if (stepped && s.settings.autosave !== false && s.world.day % DAYS_PER_MONTH === 0) void saveNow();
     }, 200);
     return () => clearInterval(id);
   }, [g, menuOpen]);
@@ -148,13 +148,14 @@ function TopBar({ g, onSettings, onSkip }: { g: GameState; onSettings: () => voi
         <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label={paused ? '시간 흐르게' : '일시정지'} title={paused ? '재생' : '일시정지'}><Icon name={paused ? 'play' : 'pause'} size={16} /></button>
         <button onClick={cycle} title="시간 배율 (누를 때마다 바뀐다)" aria-label={`시간 배율 ${g.settings.speed}배`} className="spd">{g.settings.speed}×</button>
         <button onClick={onSkip} title="시간 넘기기" aria-label="시간 넘기기"><Icon name="ff" size={16} /></button>
-        <button onClick={() => saveNow().then(() => toast('저장했다', 'good'))} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
+        <button onClick={() => void saveNow(true)} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
         <button onClick={onSettings} title="설정·도감" aria-label="설정"><Icon name="gear" size={16} /></button>
       </div>
       <div className="status-row">
         <Chip icon="calendar">{fmtDate(g.world.day, g.world.startYear)}</Chip>
         <Chip icon="coin" tone="gold" title="재산">{fmtMoney(p.silver)}</Chip>
         <Chip icon="fame" title="강호 명성">{p.fame}</Chip>
+        {saveStatus.failed && <Chip icon="save" tone="warn" title={`저장 실패: ${saveStatus.message}`}>저장 실패</Chip>}
         {warn && <Chip icon="skull" tone="warn">{warn}</Chip>}
         {isInjured(g) && <Chip icon="injury" tone="warn" title="부상">~{fmtDate((p.injuryUntil ?? 0) * DAYS_PER_MONTH, g.world.startYear).split(' ').slice(0, 2).join(' ')}</Chip>}
         {p.travel && <Chip icon="travel" tone="gold">이동 중</Chip>}

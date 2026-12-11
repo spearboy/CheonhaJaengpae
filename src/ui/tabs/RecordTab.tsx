@@ -8,7 +8,7 @@ import { ART, gradeLabel, realmName } from '../uiRules';
 import { Hint, Modal, artName, personRealm } from '../common';
 import { Chip, Icon } from '../Icon';
 import './RecordTab.css';
-import { act, openBattle, saveNow, setGame, showResult, toast, tryAct, useGame } from '../store';
+import { act, openBattle, saveErrorText, saveNow, setGame, showResult, toast, tryAct, useGame } from '../store';
 
 type Sub = 'hall' | 'tower' | 'chron' | 'legend' | 'end' | 'sys';
 
@@ -58,7 +58,8 @@ function Hall() {
   useEffect(() => { reload(); }, []);
   const mine = hall.find((h) => h.id === g.player.hallId);
   const register = async (replace?: string) => {
-    const r = await registerHall(g, replace);
+    let r: string | null;
+    try { r = await registerHall(g, replace); } catch (e) { r = `명예의 전당에 저장하지 못했다: ${saveErrorText(e)}`; }
     if (r) toast(r, 'warn'); else { toast('명예의 전당에 새겼다', 'good'); await saveNow(); }
     reload();
   };
