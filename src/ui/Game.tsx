@@ -12,7 +12,7 @@ import { AftermathModal } from './AftermathModal';
 import { Emblem, Modal, personRealm } from './common';
 import { asset } from './assets';
 import { Chip, Icon } from './Icon';
-import { act, closeResult, fastForward, openBattle, refresh, saveNow, saveStatus, showResult, toast, ui, useGame } from './store';
+import { act, cancelPendingSkip, closeResult, fastForward, hasPendingSkip, openBattle, refresh, resumePendingSkip, saveNow, saveStatus, showResult, toast, ui, useGame } from './store';
 import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { pendingBreak } from '../core/statWalls';
@@ -189,6 +189,8 @@ function useClock(g: GameState, menuOpen: boolean) {
       last.current = now;
       const s = g;
       s.playMs += dt * 1000;
+      // 시간 넘기기 도중 사건으로 멈췄다면, 사건을 다 처리한 뒤 남은 날을 이어서 넘긴다
+      if (!menuOpen && resumePendingSkip()) { acc.current = 0; return; }
       const halted = menuOpen || s.settings.paused || ui.userPaused || ui.battle || ui.modal || s.player.succession || s.player.encounter || s.player.aftermath || s.notices.some((n) => n.pause) || !s.player.alive || s.player.retired;
       if (halted) { acc.current = 0; return; }
       acc.current += (dt * s.settings.speed) / REAL_SECONDS_PER_DAY;
@@ -234,7 +236,7 @@ function TopBar({ g, onSettings, onSkip }: { g: GameState; onSettings: () => voi
         </div>
       </div>
       <div className="speed" role="group" aria-label="시간">
-        <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label={paused ? '시간 흐르게' : '일시정지'} title={paused ? '재생' : '일시정지'}><Icon name={paused ? 'play' : 'pause'} size={16} /></button>
+        <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (ui.userPaused && hasPendingSkip()) { cancelPendingSkip(); toast('남은 시간 넘기기를 그만두었다', 'info'); } if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label={paused ? '시간 흐르게' : '일시정지'} title={paused ? '재생' : '일시정지'}><Icon name={paused ? 'play' : 'pause'} size={16} /></button>
         <button onClick={cycle} title="시간 배율 (누를 때마다 바뀐다)" aria-label={`시간 배율 ${g.settings.speed}배`} className="spd">{g.settings.speed}×</button>
         <button onClick={onSkip} title="시간 넘기기" aria-label="시간 넘기기"><Icon name="ff" size={16} /></button>
         <button onClick={() => void saveNow(true)} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
@@ -263,8 +265,8 @@ function TopBar({ g, onSettings, onSkip }: { g: GameState; onSettings: () => voi
 function SkipMenu({ g, onClose }: { g: GameState; onClose: () => void }) {
   const p = g.player;
   const m = Math.floor(g.world.day / DAYS_PER_MONTH);
-  const opts: { label: string; hint: string; done: (s: GameState) => boolean; max: number }[] = [];
-  opts.push({ label: '다음 일이 생길 때까지', hint: '사건·습격·문파 임무·깨달음 같은 알림이 뜨면 멈춘다 (최대 1년)', done: () => false, max: 360 });
+  const opts: { label: string; hint: string; done: (s: GameState) => boolean; max: number; resume?: boolean }[] = [];
+  opts.push({ label: '다음 일이 생길 때까지', hint: '사건·습격·문파 임무·깨달음 같은 알림이 뜨면 멈춘다 (최대 1년)', done: () => false, max: 360, resume: false });
   if (isInjured(g)) opts.push({ label: '부상이 나을 때까지', hint: `약 ${(p.injuryUntil ?? m) - m}개월`, done: (s) => !isInjured(s), max: ((p.injuryUntil ?? m) - m + 1) * DAYS_PER_MONTH });
   if (p.travel) opts.push({ label: '도착할 때까지', hint: `${p.travel.arriveDay - g.world.day}일`, done: (s) => !s.player.travel, max: p.travel.arriveDay - g.world.day + 1 });
   if (!p.travel && g.world.day < p.busyUntilDay) opts.push({ label: `${p.busyLabel}이(가) 끝날 때까지`, hint: `${p.busyUntilDay - g.world.day}일`, done: (s) => s.world.day >= s.player.busyUntilDay, max: p.busyUntilDay - g.world.day });
@@ -275,12 +277,12 @@ function SkipMenu({ g, onClose }: { g: GameState; onClose: () => void }) {
 
   const run = (o: (typeof opts)[number]) => {
     onClose();
-    fastForward(o.done, o.max);
+    fastForward(o.done, o.max, { resume: o.resume });
   };
   return (
     <Modal onClose={onClose}>
       <h2>시간 넘기기</h2>
-      <p className="muted small">넘기는 동안에도 수련·노화·세상일은 그대로 흘러간다. 중요한 알림이 뜨면 그 자리에서 멈춘다.</p>
+      <p className="muted small">넘기는 동안에도 수련·노화·세상일은 그대로 흘러간다. 중요한 알림이 뜨면 그 자리에서 멈추고, 그 일을 처리하면 남은 시간을 이어서 넘긴다 (일시정지를 누르면 그만둔다).</p>
       <div className="stack" style={{ marginTop: 8 }}>
         {opts.map((o) => (
           <button key={o.label} className="btn ghost" style={{ textAlign: 'left', whiteSpace: 'normal' }} disabled={!p.alive || p.retired} onClick={() => run(o)}>

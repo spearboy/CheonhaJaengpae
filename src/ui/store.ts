@@ -34,7 +34,7 @@ function emit() {
 }
 
 export function setGame(g: GameState | null) {
-  if (g !== game) { saveStatus.failed = false; saveStatus.message = ''; }
+  if (g !== game) { saveStatus.failed = false; saveStatus.message = ''; pendingSkip = null; }
   game = g;
   emit();
 }
@@ -58,14 +58,40 @@ export function act<T>(fn: (s: GameState) => T): T {
 
 export function refresh() { emit(); }
 
-/** 조건이 맞을 때까지 시간을 한 번에 넘긴다. 중요한 알림이 뜨면 거기서 멈춘다 */
-export function fastForward(done: (s: GameState) => boolean, maxDays: number) {
+/** 사건 때문에 끊긴 시간 넘기기. 사건을 다 처리하면 남은 날을 이어서 넘긴다 */
+let pendingSkip: { done: (s: GameState) => boolean; endDay: number } | null = null;
+export const hasPendingSkip = () => !!pendingSkip;
+export function cancelPendingSkip() { pendingSkip = null; }
+
+/** 플레이어가 답해야 하는 일이 남았는가 (알림 창·계승·조우·처분) */
+export const awaitingChoice = (s: GameState) =>
+  s.notices.some((n) => n.pause) || !!s.player.succession || !!s.player.encounter || !!s.player.aftermath;
+
+/** 조건이 맞을 때까지 시간을 한 번에 넘긴다. 중요한 알림이 뜨면 거기서 멈추고,
+ *  resume이면 그 일을 처리한 뒤 남은 시간을 이어서 넘긴다 (resumePendingSkip) */
+export function fastForward(done: (s: GameState) => boolean, maxDays: number, opts: { resume?: boolean; continued?: boolean } = {}) {
   if (!game) return;
   ui.userPaused = false;
+  pendingSkip = null;
+  const endDay = game.world.day + maxDays;
   const n = act((s) => skipUntil(s, done, maxDays));
-  const stopped = !done(game) && game.notices.some((x) => x.pause);
-  toast(n ? `${n}일이 흘렀다${stopped ? ' — 일이 생겨 멈췄다' : ''}` : '넘길 시간이 없다', 'info');
+  const stopped = !done(game) && awaitingChoice(game);
+  const left = endDay - game.world.day;
+  if (stopped && opts.resume !== false && left > 0 && game.player.alive && !game.player.retired) pendingSkip = { done, endDay };
+  const msg = !n ? (opts.continued ? '' : '넘길 시간이 없다')
+    : `${opts.continued ? '이어서 ' : ''}${n}일이 흘렀다${stopped ? (pendingSkip ? ' — 일이 생겨 멈췄다. 처리하면 이어서 넘긴다' : ' — 일이 생겨 멈췄다') : ''}`;
+  if (msg) toast(msg, 'info');
   if (game.settings.autosave !== false) void saveNow();
+}
+
+/** 끊긴 시간 넘기기를 이어 간다. 아직 답할 일·전투·결과 창이 남았거나 플레이어가 멈춰 두었으면 기다린다. 이어 갔으면 true */
+export function resumePendingSkip(): boolean {
+  const g = game, p = pendingSkip;
+  if (!g || !p) return false;
+  if (!g.player.alive || g.player.retired || p.done(g) || g.world.day >= p.endDay) { pendingSkip = null; return false; }
+  if (ui.userPaused || ui.battle || ui.modal || awaitingChoice(g)) return false;
+  fastForward(p.done, p.endDay - g.world.day, { continued: true });
+  return true;
 }
 
 export function scheduleSave(delay = 1500) {
