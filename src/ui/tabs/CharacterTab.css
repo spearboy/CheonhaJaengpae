@@ -29,3 +29,5 @@
 .cond-n { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--paper-3); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
 .rule b { margin-left: 2px; }
 @media (max-width: 380px) { .slots { grid-template-columns: 1fr; } }
+.sig-line { margin-top: 4px; color: var(--gold); }
+.avatar-card { border-left: 3px solid #8a1018; background: linear-gradient(90deg, rgba(138, 16, 24, 0.1), transparent 70%); }

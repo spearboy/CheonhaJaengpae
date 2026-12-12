@@ -16,12 +16,15 @@ import { GROUP_COLOR, Bar, Hint, Modal, personRealm, sectName, weaponLabel } fro
 import { getGame } from './store';
 import { LoadGuard } from './LoadGuard';
 import { isMuted, setMuted, sfx } from './sfx';
+import { SIGNATURES, avatarText } from '../core/signature';
 
 const Stage3D = lazy(() => import('./Stage3D'));
 const ActionBattle = lazy(() => import('./ActionBattle'));
 /** 액션 전투는 마우스가 있는 넓은 화면에서만 */
 export const canAction = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches && window.innerWidth >= 900;
 const ART_BY_NAME = new Map(Object.values(ART).map((a) => [a.name, a]));
+/** 천마강림을 받아들일 때의 외침 */
+const AVATAR_SHOUT = ['하늘의 마(魔)가 이 몸에 강림한다!', '천마께서 내려오신다. 엎드려라!', '천마강림. 이제부터는 하늘도 나를 막지 못한다!'];
 
 export interface BattleRequest {
   enemy: Person;
@@ -60,7 +63,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [anim, setAnim] = useState<[string, string]>(['', '']);
   const [pops, setPops] = useState<Pop[]>([]);
   const [shake, setShake] = useState('');
-  const [cutin, setCutin] = useState<{ side: 0 | 1; move: string; art: string; shout: string } | null>(null);
+  const [cutin, setCutin] = useState<{ side: 0 | 1; move: string; art: string; shout: string; kind?: 'sig' | 'demon' } | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [mute, setMute] = useState(isMuted());
   const [use3d, setUse3d] = useState(true);
@@ -105,6 +108,42 @@ export function BattleView({ req }: { req: BattleRequest }) {
     const hitAt = e.tier === 'ultimate' ? 1400 : 180;
     for (const x of said) if (x !== shout) speak(x.side, x.text, x.sit === 'foeUlt' ? 950 : x.side === e.side && (x.sit === 'heal' || x.sit === 'mind' || x.sit === 'step') ? 0 : hitAt);
     if (shout && shout.sit === 'finisher') speak(shout.side, shout.text, 0);
+    if (e.tier === 'avatar') {
+      if (e.note === 'end') { pop(e.side, '강림이 걷혔다', 'info'); return; }
+      const text = AVATAR_SHOUT[(k + e.side) % AVATAR_SHOUT.length];
+      busy.current = Math.max(busy.current, performance.now() + 1500 / speed);
+      setCutin({ side: e.side, move: '天魔降臨', art: '천마강림', shout: text, kind: 'demon' }); sfx.gong(); later(1300, () => setCutin(null));
+      move(e.side, 'charge', 0, 1300);
+      later(150, () => fxQueue.current.push({ side: e.side, family: 'mind', natures: ['demonic'], tier: 'avatar', art: '천마강림' }));
+      quake('shake-l', 500);
+      return;
+    }
+    if (e.tier === 'signature') {
+      const sigShout = barks.shout(e.side, 'ultimate', e.move ?? '', undefined).find((x) => x.side === e.side);
+      if (sigShout) barkLog.set(k, [...(barkLog.get(k) ?? []), sigShout]);
+      const self = e.dmg <= 0 && !e.miss && (e.note === 'heal' || e.note === '진갑');
+      busy.current = Math.max(busy.current, performance.now() + (self ? 1500 : 2200) / speed);
+      setCutin({ side: e.side, move: e.move ?? '', art: `${e.art} 전용기`, shout: sigShout?.text ?? ultimateShout(e.move ?? '', e.dmg), kind: 'sig' }); sfx.gong(); later(1000, () => setCutin(null));
+      move(e.side, 'charge', 0, 1000);
+      const a0 = b.S[e.side].d.arts[0].art; // 전용기는 주 무공으로 펼친다
+      const req: FxReq = { side: e.side, family: a0.family, natures: a0.natures, tier: 'signature', miss: e.miss, crit: e.crit, move: e.move, art: e.art };
+      if (self) {
+        later(1000, () => { fxQueue.current.push({ ...req, family: 'mind' }); move(e.side, 'glow', 0, 800); sfx.heal(); });
+        if (e.dmg < 0) pop(e.side, `+${-e.dmg}`, 'heal', 1100);
+        pop(e.side, e.note === '진갑' ? '진갑' : '회복', 'info', 1250);
+        return;
+      }
+      const d = 1500;
+      move(e.side, 'lunge big', d - 500, 800);
+      later(d - 500, () => fxQueue.current.push(req));
+      if (e.miss) { move(foe, 'dodge', d - 40, 420); pop(foe, '빗나감', 'miss', d); later(d, () => sfx.miss()); return; }
+      later(d, () => { setHitSide(foe); setTimeout(() => setHitSide(null), 300); if (e.crit) sfx.crit(); else sfx.hit(true); });
+      move(foe, 'hurt big', d, 420);
+      pop(foe, `${e.crit ? '치명 ' : ''}${e.dmg}`, 'ult', d);
+      if (e.note) pop(foe, e.note, 'info', d + 150);
+      quake('shake-l', d);
+      return;
+    }
     if (e.tier === 'stance') { pop(e.side, e.art, 'info'); sfx.block(); move(e.side, e.art.startsWith('회피') ? 'ready' : 'guard', 0, 600); return; }
     if (e.dmg < 0) { pop(e.side, `+${-e.dmg}`, 'heal'); sfx.heal(); move(e.side, 'glow', 0, 700); return; }
     if (e.tier === 'mind' || e.tier === 'step') { pop(e.side, e.move ?? e.art, 'info'); sfx.block(); move(e.side, 'glow', 0, 700); return; }
@@ -210,7 +249,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
           {use3d && (
             <LoadGuard onFail={() => setUse3d(false)}>
             <Suspense fallback={null}>
-              <Stage3D looks={looks} anim={anim} speed={speed} anchors={anchors.current} fxQueue={fxQueue} onFail={() => setUse3d(false)}
+              <Stage3D looks={looks} anim={anim} speed={speed} anchors={anchors.current} fxQueue={fxQueue} onFail={() => setUse3d(false)} aura={[S[0].avatar > 0, S[1].avatar > 0]}
                 ko={[finished && !cutin && b.winner !== 0, finished && !cutin && b.winner !== 1]} />
             </Suspense>
             </LoadGuard>
@@ -233,7 +272,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
                   {says[side] && <span key={says[side]!.id} className={`say s${side}`}>{says[side]!.text}</span>}
                 </div>
                 <div className={`hud h${side}`}>
-                  <div className="between"><b className="name">{p.name}</b><span className="small muted">{personRealm(p)}</span></div>
+                  <div className="between"><b className="name">{p.name}{S[side].avatar > 0 && <span className="chip seal avatar-chip" title={S[side].d.avatar ? avatarText(S[side].d.avatar!.mastery) : ''}>천마강림 {S[side].avatar - 1 > 0 ? `${S[side].avatar - 1}차례` : '마지막'}</span>}</b><span className="small muted">{personRealm(p)}</span></div>
                   <div className="small muted hud-sub">{'alias' in p && p.alias ? `「${p.alias}」 · ` : ''}{sectName(p.sectId)} · {weaponLabel(p.weapon)}</div>
                   <Bar value={S[side].hp} max={b.maxHp[side]} kind={side === 1 ? 'red' : undefined} label="생명력" />
                   <div className="small hp">{Math.max(0, Math.round(S[side].hp))} / {Math.round(b.maxHp[side])}</div>
@@ -242,7 +281,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
             );
           })}
           {cutin && (
-            <div className={`cutin ${cutin.side === 0 ? 'me' : 'foe'}`} role="status">
+            <div className={`cutin ${cutin.side === 0 ? 'me' : 'foe'} ${cutin.kind ?? ''}`} role="status">
               <div className="cutin-who">{name(cutin.side)} · {cutin.art}</div>
               <div className="cutin-move">{cutin.move}</div>
               <div className="cutin-shout">“{cutin.shout}”</div>
@@ -307,12 +346,16 @@ export function BattleView({ req }: { req: BattleRequest }) {
 
 function LogLine({ e, name, said }: { e: BattleEvent; name: (s: 0 | 1, e?: BattleEvent) => string; said?: Bark[] }) {
   const who = name(e.side, e);
-  const cls = `${e.side === 0 ? 'me' : 'foe'} ${e.tier === 'ultimate' ? 'ult' : e.tier === 'finisher' ? 'fin' : ''} ${e.miss ? 'miss' : ''}`;
+  const cls = `${e.side === 0 ? 'me' : 'foe'} ${e.tier === 'ultimate' || e.tier === 'signature' || e.tier === 'avatar' ? 'ult' : e.tier === 'finisher' ? 'fin' : ''} ${e.miss ? 'miss' : ''}`;
   const mv = e.move ? <span className="move-name">「{e.move}」</span> : null;
   let text;
   if (e.tier === 'stance') text = <>{who}이(가) {e.art}를 취했다 ({e.note})</>;
   else if (e.tier === 'mind') text = <>{who}의 {e.art}가 극성에 달한다 — {mv} 호신강기!</>;
   else if (e.tier === 'step') text = <>{who}이(가) {e.art}의 비기 {mv}를 펼친다</>;
+  else if (e.tier === 'avatar') text = e.note === 'end' ? <>{who}의 몸에서 천마의 기운이 걷혔다</> : <>{who}이(가) <b>천마강림</b>! 하늘의 마가 강림한 듯한 기세가 몸을 감싼다</>;
+  else if (e.tier === 'signature' && e.dmg <= 0 && !e.miss) text = <>{who}이(가) {e.art}의 전용기 {mv}를 펼친다{e.dmg < 0 ? ` · 생명력 ${-e.dmg} 회복` : ''}</>;
+  else if (e.tier === 'signature' && e.miss) text = <>{who}의 {e.art} 전용기 {mv} — 빗나감</>;
+  else if (e.tier === 'signature') text = <>{who}의 {e.art} 전용기 {mv} → {e.dmg}{e.crit ? ' 치명!' : ''}{e.note ? ` · ${e.note}` : ''}</>;
   else if (e.dmg < 0) text = <>{who}이(가) {e.art}(으)로 생명력 {-e.dmg} 회복</>;
   else if (e.miss) text = <>{who}의 {e.art} {mv} — 빗나감{e.note ? ` (${e.note})` : ''}</>;
   else if (e.art === '출혈') text = <>{name(e.side === 0 ? 1 : 0, e)}의 상처에서 피가 흐른다: {e.dmg}</>;
@@ -374,6 +417,13 @@ function FocusBar({ tier, onDone }: { tier: MoveInfo['tier']; onDone: (f: 0 | 1 
 function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { b: Fightable; menu: Menu; setMenu: (m: Menu) => void; doManual: (fn: () => void) => void; onPick: (p: Pick) => void; onAuto: () => void; onAction?: () => void }) {
   const items = Object.entries(b.S[0].items).filter(([, n]) => n > 0);
   const [artIdx, setArtIdx] = useState(0);
+  // 한 전투에 한 번: 전설 병기 전용기, 천마강림 (다대일이면 지금 마주한 적에게)
+  const front = b instanceof Melee ? b.fights[b.frontIdx] : b;
+  const me0 = b.S[0];
+  const legend = me0.d.legend;
+  const sig = front.signatureOf(0);
+  const canAv = front.canAvatar(0);
+  const sigInfo = legend ? SIGNATURES[legend.id] : null;
   useEffect(() => {
     if (menu !== 'root') return;
     const key = (e: KeyboardEvent) => {
@@ -381,6 +431,8 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
       else if (e.key === '2') setMenu('item');
       else if (e.key === '3') doManual(() => b.act(0, { type: 'evade' }));
       else if (e.key === '4') doManual(() => b.act(0, { type: 'defend' }));
+      else if (e.key === '5' && sig) doManual(() => b.act(0, { type: 'signature' }));
+      else if (e.key === '6' && canAv) doManual(() => b.act(0, { type: 'avatar' }));
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -441,6 +493,20 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
         <button className="btn ghost" title="민첩에 비례해 피할 확률이 오른다. 피하면 빈틈을 찔러 반격한다. 차례의 절반만 쓴다" onClick={() => doManual(() => b.act(0, { type: 'evade' }))}>회피 {Math.round(b.stanceValue(0, 'evade'))}% <kbd>3</kbd></button>
         <button className="btn ghost" title="체력·내공에 비례해 내 다음 차례까지 받는 피해를 줄인다. 절초·비기를 받아내면 먼저 움직인다. 차례의 절반만 쓴다" onClick={() => doManual(() => b.act(0, { type: 'defend' }))}>방어 −{Math.round(b.stanceValue(0, 'defend'))}% <kbd>4</kbd></button>
       </div>
+      {(sigInfo || me0.d.avatar) && (
+        <div className="actions-special">
+          {sigInfo && legend && (
+            <button className="btn sig" disabled={!sig} title={`${legend.name} 전용기 · 한 전투에 한 번. ${sigInfo.desc}`} onClick={() => doManual(() => b.act(0, { type: 'signature' }))}>
+              <span className="mcard-tier">전용기</span> 「{sigInfo.name}」 {sig ? <kbd>5</kbd> : <span className="small">사용함</span>}
+            </button>
+          )}
+          {me0.d.avatar && (
+            <button className="btn demon" disabled={!canAv} title={`천마강림 · 한 전투에 한 번. ${avatarText(me0.d.avatar.mastery)}`} onClick={() => doManual(() => b.act(0, { type: 'avatar' }))}>
+              <span className="mcard-tier">변신</span> 천마강림 {canAv ? <kbd>6</kbd> : <span className="small">{me0.avatar > 0 ? '강림 중' : '사용함'}</span>}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

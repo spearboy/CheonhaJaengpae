@@ -205,7 +205,7 @@ export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[])
   }
   for (const k of p.arts) {
     const a = ART[k.artId];
-    if (a.family === 'mind') p.loadout.mind = k.artId;
+    if (a.family === 'mind') { if (!a.form) p.loadout.mind = k.artId; }
     else if (a.family === 'movement') p.loadout.move = k.artId;
     else p.loadout.attack[0] ??= k.artId;
   }

@@ -2,7 +2,7 @@
 import { LEGENDS } from '../data/weapons';
 import { REGIONS } from '../data/world';
 import { makeAlias, takenNames } from './names';
-import { makePerson, newUid } from './people';
+import { makePerson, newUid, teachLeaderArts } from './people';
 import { Rng } from './rng';
 import { SECTS, realmIndex } from './rules';
 import type { Person, SectData, SectState, World } from './types';
@@ -87,6 +87,7 @@ export function createWorld(seed: number, startYear = 1350): World {
     const lid = w.sects[tm.id].leaderId!;
     w.people[lid].weapon = { uid: newUid(r), kind: 'sword', grade: 4, legendId: 'heavendemon', name: '천마검(天魔劍)' };
     w.legendOwner.heavendemon = lid;
+    teachLeaderArts(w.people[lid]); // 교주만 전수받는 천마검공·천마강림
   }
   w.top10 = computeTop10(w);
   w.rng = r.state;

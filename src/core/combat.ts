@@ -5,6 +5,8 @@ import { moveStats, movesOf, type MoveInfo } from './moves';
 import { ART, MIND_LIFE, TRAITS, masteryFactor, realmIndex, statCap, tierOf } from './rules';
 import type { ArtData, ArtTrait, Condition, Fighter, KnownArt, Nature } from './types';
 import { poisonImmune } from './constitution';
+import { AVATAR, SIGNATURES, type Signature } from './signature';
+import { CHEONMA_SWORD } from '../data/arts-leader';
 
 /** 피해 배율. 한 단계 위 33%, 한 경지 위 10%, 두 경지 위 1% 미만이 나오도록 combat.test.ts로 맞춤 (빗나감이 있어 전투는 양쪽 합계 약 20수) */
 export const DMG_SCALE = 0.55;
@@ -26,6 +28,8 @@ export interface Derived {
   move: { art: ArtData; mastery: number } | null;
   legend: Legend | null; // 봉인되지 않은 전설
   realmIgnore: boolean;
+  /** 천마강림처럼 전투 중 한 번 쓰는 변신 무공 (익혔으면) */
+  avatar: { art: ArtData; mastery: number } | null;
 }
 
 function known(f: Fighter, id: string | null): { art: ArtData; k: KnownArt } | null {
@@ -69,6 +73,8 @@ export function derive(f: Fighter, foe?: Fighter): Derived {
     const fits = wt && (wt.fits.includes(art.family) || (legend?.effect.type === 'ruyi' && ['sword', 'blade', 'spear'].includes(art.family)));
     if (f.weapon && wt && fits) atk *= wt.atk * GRADE_MULT[gradeOf(f.weapon)];
     if (art.trait) atk *= TRAITS[art.trait].atk;
+    // 바탕 심법이 있어야 제 위력이 나오는 무공 (천마검공 ← 천마신공): 그 심법을 두지 않으면 위력 30% 감소
+    if (art.requires && mind?.art.id !== art.requires) atk *= 0.7;
     return { art, atk, mastery: k.mastery };
   });
 
@@ -121,12 +127,14 @@ export function derive(f: Fighter, foe?: Fighter): Derived {
   if (con === 'sword_heart') { arts.forEach((a) => { if (a.art.family === 'sword') a.atk *= 1.12; }); if (arts[0].art.family === 'sword') crit += 8; }
   if (con === 'heavenly_demon' && mind?.art.natures.includes('demonic')) arts.forEach((a) => (a.atk *= 1.15));
 
+  const av = f.arts.find((k) => ART[k.artId]?.form === 'avatar');
   const dr = Math.min(0.75, (s.con * 0.3 + s.qi * 0.7) / (s.con * 0.3 + s.qi * 0.7 + 500));
   return {
     hp: hp * hpMult, speed: Math.max(1, speed), dr,
     crit: Math.min(60, Math.max(5, crit)), critDmg: Math.min(300, Math.max(120, critDmg)), evade: Math.min(40, Math.max(0, evade)),
     dmgTaken: Math.max(-0.1, Math.min(0.3, dmgTaken)), arts, legend, realmIgnore: legend?.effect.type === 'ignoreRealm',
     mind: mind ? { art: mind.art, mastery: mind.k.mastery } : null, move: move ? { art: move.art, mastery: move.k.mastery } : null,
+    avatar: av ? { art: ART[av.artId], mastery: av.mastery } : null,
   };
 }
 
@@ -138,7 +146,8 @@ export interface BattleEvent {
   miss?: boolean;
   note?: string;
   move?: string; // 초식 이름
-  tier?: 'move' | 'finisher' | 'ultimate' | 'mind' | 'step' | 'item' | 'stance';
+  /** signature: 전설 병기 전용기, avatar: 천마강림 (note 'start' | 'end') */
+  tier?: 'move' | 'finisher' | 'ultimate' | 'mind' | 'step' | 'item' | 'stance' | 'signature' | 'avatar';
   hp: [number, number];
 }
 
@@ -182,7 +191,9 @@ export type Action =
   | { type: 'item'; id: string }
   | { type: 'evade' }
   | { type: 'defend' }
-  | { type: 'recover' }; // 운기조식 (자동 전투 조건 명령)
+  | { type: 'recover' } // 운기조식 (자동 전투 조건 명령)
+  | { type: 'signature' } // 전설 병기 전용기 (한 전투에 한 번)
+  | { type: 'avatar' }; // 천마강림 (한 전투에 한 번)
 
 export interface Side {
   f: Fighter;
@@ -206,6 +217,13 @@ export interface Side {
   sureHit: boolean;
   stance: 'evade' | 'defend' | null;
   items: Record<string, number>;
+  sigUsed: boolean; // 전설 병기 전용기를 썼다
+  avatar: number; // 천마강림 남은 차례 (액션 전투는 화면이 시간으로 끝낸다)
+  avatarUsed: boolean;
+  avatarPrev: Derived | null; // 강림 전 능력 (끝나면 되돌린다)
+  ward: { hits: number; cut: number; reflect: number } | null; // 현무진갑·태청귀원
+  critNext: number; // 천기누설: 다음 공격 몇 번은 반드시 치명
+  sigMod: Signature | null; // 전용기를 치는 동안의 덧효과
 }
 
 /** 한 수씩 진행되는 전투. 자동 전투는 battle(), 수동 전투는 화면이 next()/act()를 직접 부른다 */
@@ -231,6 +249,7 @@ export class Battle {
       return {
         f, d, hp: d.hp, gauge: rng.range(0, 500), recovers: 0, burn: 0, poison: 0, bleed: 0, conds: f.loadout.conds.slice(0, 3), fired: new Set(),
         moveIdx: [0, 0], ultUsed: [false, false], cooldown: {}, mindUlt: false, stepUlt: false, shieldHits: 0, sureEvade: false, sureHit: false, stance: null, items,
+        sigUsed: false, avatar: 0, avatarUsed: false, avatarPrev: null, ward: null, critNext: 0, sigMod: null,
       };
     };
     this.S = [mk(a, b, { ...(opts.items ?? {}) }), mk(b, a, { ...(opts.foeItems ?? {}) })];
@@ -275,6 +294,7 @@ export class Battle {
     this.actions++;
     const me = S[i], foe = S[(1 - i) as 0 | 1];
     for (const k of Object.keys(me.cooldown)) if (me.cooldown[k] > 0) me.cooldown[k]--;
+    if (me.avatar > 0 && --me.avatar <= 0) this.endAvatar(i);
     if (me.burn > 0) {
       const dmg = Math.round(foe.d.arts[0].atk * 0.06 * me.burn * DMG_SCALE * 2);
       me.hp -= dmg;
@@ -329,6 +349,25 @@ export class Battle {
     return kind === 'evade' ? Math.min(75, 20 + (f.stats.agi / cap) * 30) : Math.min(75, 35 + (f.stats.con / cap) * 15 + (f.stats.qi / cap) * 15);
   }
 
+  /** 이 쪽이 지금 쓸 수 있는 전설 병기 전용기 (봉인이 풀린 전설 병기가 있고 아직 안 썼으면) */
+  signatureOf(i: 0 | 1): Signature | null {
+    const me = this.S[i];
+    return me.d.legend && !me.sigUsed ? SIGNATURES[me.d.legend.id] ?? null : null;
+  }
+
+  /** 천마강림을 쓸 수 있는가 */
+  canAvatar(i: 0 | 1) { const me = this.S[i]; return !!me.d.avatar && !me.avatarUsed; }
+
+  /** 천마강림이 끝난다: 강림 전 능력으로 되돌린다 (액션 전투는 화면이 시간으로 부른다) */
+  endAvatar(i: 0 | 1) {
+    const me = this.S[i];
+    me.avatar = 0;
+    if (!me.avatarPrev) return;
+    me.d = me.avatarPrev;
+    me.avatarPrev = null;
+    this.push({ side: i, art: '천마강림', dmg: 0, tier: 'avatar', note: 'end' });
+  }
+
   private realmMult(me: Side, foe: Side) {
     const diff = me.f.stage - foe.f.stage;
     return diff > 0 && !foe.d.realmIgnore ? Math.pow(1.02, diff) : 1;
@@ -339,14 +378,15 @@ export class Battle {
     const me = S[i], foe = S[(1 - i) as 0 | 1];
     const legend = me.d.legend?.effect;
     const ignoreEvade = legend?.type === 'double' && legend.ignoreEvade;
-    const heavy = mv?.tier === 'finisher' || mv?.tier === 'ultimate';
+    const heavy = mv?.tier === 'finisher' || mv?.tier === 'ultimate' || mv?.tier === 'signature';
     const tr = mv?.trait;
+    const sm = mv?.tier === 'signature' ? me.sigMod : null;
     if (tr === 'sure') acc = Math.min(1, acc + 0.08);
     if (tr === 'heavy') acc -= 0.08;
     // 회피 자세는 크게 휘두르는 절초·비기를 더 잘 흘린다
     const evade = (foe.d.evade + (foe.stance === 'evade' ? this.stanceValue((1 - i) as 0 | 1, 'evade') * (heavy ? 1.5 : 1) : 0)) / 100 * (tr === 'sure' ? 0.5 : 1);
-    const sure = me.sureHit;
-    if (!sure && (foe.sureEvade || !rng.chance(acc) || (!ignoreEvade && rng.chance(Math.min(0.85, evade))))) {
+    const sure = me.sureHit; // 저스트 회피 반격: 반드시 맞고 방어 자세도 뚫는다
+    if (!sure && !sm?.sure && (foe.sureEvade || !rng.chance(acc) || (!ignoreEvade && rng.chance(Math.min(0.85, evade))))) {
       foe.sureEvade = false;
       const step = foe.d.move ? rng.pick(movesOf(foe.d.move.art).moves) : undefined;
       const dodged = foe.stance === 'evade';
@@ -358,18 +398,23 @@ export class Battle {
       return 0;
     }
     let dmg = power * rng.range(0.6, 1.4) * this.realmMult(me, foe) * DMG_SCALE;
-    const crit = rng.chance((me.d.crit + (tr === 'keen' ? 10 : 0)) / 100);
+    // 천기누설 뒤의 공격과 귀영일살은 반드시 치명 (확률을 굴려 다른 전투의 난수 흐름은 그대로 둔다)
+    const forced = !!sm?.crit || (me.critNext > 0 && (mv?.tier === 'move' || mv?.tier === 'finisher' || mv?.tier === 'ultimate'));
+    if (forced && !sm) me.critNext--;
+    const crit = rng.chance((me.d.crit + (tr === 'keen' ? 10 : 0)) / 100) || forced;
     if (crit) dmg *= (me.d.critDmg - (tr === 'keen' ? 15 : 0)) / 100;
     let dr = foe.d.dr;
     if (legend?.type === 'ignoreDef') dr *= 1 - legend.pct;
     if (tr === 'pierce') dr *= 0.7;
+    if (sm?.pierce) dr *= 1 - sm.pierce;
+    if (sm?.execute && foe.hp / foe.d.hp <= sm.execute.at) { dmg *= sm.execute.mult; extra = extra ?? '끝장'; }
     if (tr === 'execute' && foe.hp / foe.d.hp <= 0.3) { dmg *= 1.3; extra = extra ?? '절명'; }
     dmg *= (1 - dr) * (1 - foe.d.dmgTaken);
     if (legend?.type === 'ruyi' && rng.chance(0.22)) { dmg *= 1.5; extra = '거대화'; }
     if (legend?.type === 'execute' && foe.hp / foe.d.hp <= 0.3) dmg *= legend.mult;
     if (legend?.type === 'demonsword' && foe.hp / foe.d.hp <= 0.3) dmg *= 1.2;
     if (me.f.constitution === 'berserk' && me.hp / me.d.hp <= 0.35) { dmg *= 1.2; extra = extra ?? '광혈'; }
-    const brk = tr === 'breaker' ? 0.5 : 1; // 파진: 방어·호신강기를 절반만
+    const brk = tr === 'breaker' || sm?.breaker ? 0.5 : 1; // 파진: 방어·호신강기를 절반만
     if (foe.stance === 'defend' && !sure) {
       dmg *= 1 - (this.stanceValue((1 - i) as 0 | 1, 'defend') / 100) * brk;
       // 예고된 절초·비기를 받아내면 피해를 절반 더 줄이고, 흐트러진 상대보다 먼저 움직인다
@@ -379,8 +424,17 @@ export class Battle {
     if (foe.shieldHits > 0) { dmg *= 1 - 0.25 * brk; foe.shieldHits--; }
     const fl = foe.d.legend?.effect;
     if (fl?.type === 'parry' && rng.chance(fl.chance)) { dmg *= 0.5; extra = '태청 흘림'; }
+    if (foe.ward && foe.ward.hits > 0) {
+      dmg *= 1 - foe.ward.cut * brk;
+      if (foe.ward.reflect) me.hp -= Math.round(dmg * foe.ward.reflect);
+      extra = extra ?? '진갑에 막힘';
+      if (--foe.ward.hits <= 0) foe.ward = null;
+    }
     dmg = Math.max(1, Math.round(dmg));
     foe.hp -= dmg;
+    if (sm?.lifesteal && me.hp > 0) me.hp = Math.min(me.d.hp, me.hp + dmg * sm.lifesteal);
+    if (sm?.burn) foe.burn = Math.min(3, foe.burn + sm.burn);
+    if (sm?.delay) { foe.gauge -= sm.delay; extra = extra ?? (sm.delay >= 1000 ? '마비' : '굳음'); }
     if (fl?.type === 'reflect') me.hp -= Math.round(dmg * fl.pct);
     if (legend?.type === 'lifesteal') {
       me.hp = Math.min(me.d.hp, me.hp + dmg * legend.pct);
@@ -417,6 +471,18 @@ export class Battle {
       const foeNeed = (1000 - foe.gauge) / foe.d.speed;
       me.gauge = Math.min(STANCE_GAUGE, 1000 - foeNeed * me.d.speed * 1.25 - 1);
       this.push({ side: i, art: a.type === 'evade' ? '회피 자세' : '방어 자세', dmg: 0, tier: 'stance', note: `${Math.round(this.stanceValue(i, a.type))}%` });
+      return;
+    }
+    if (a.type === 'signature') { this.doSignature(i); return; }
+    if (a.type === 'avatar') {
+      if (!this.canAvatar(i)) return;
+      const k = AVATAR.atk(me.d.avatar!.mastery);
+      me.avatarUsed = true;
+      me.avatar = AVATAR.turns + 1; // 이번 차례 뒤로 내 차례 AVATAR.turns번
+      me.avatarPrev = me.d;
+      me.d = { ...me.d, speed: me.d.speed * AVATAR.speed, dmgTaken: Math.min(0.45, me.d.dmgTaken + AVATAR.guard), arts: me.d.arts.map((x) => ({ ...x, atk: x.atk * k })) };
+      me.gauge = 300; // 마기를 받아들이는 데 차례의 일부만 쓴다
+      this.push({ side: i, art: '천마강림', dmg: 0, move: '천마강림', tier: 'avatar', note: 'start' });
       return;
     }
     if (a.type === 'recover') {
@@ -469,6 +535,25 @@ export class Battle {
     }
   }
 
+  /** 전설 병기 전용기 */
+  private doSignature(i: 0 | 1) {
+    const me = this.S[i], foe = this.S[(1 - i) as 0 | 1];
+    const sig = this.signatureOf(i);
+    if (!sig) return;
+    me.sigUsed = true;
+    const name = me.d.legend!.name;
+    let heal = 0;
+    if (sig.heal) { heal = Math.round(me.d.hp * sig.heal); me.hp = Math.min(me.d.hp, me.hp + heal); }
+    if (sig.ward) me.ward = { ...sig.ward };
+    if (sig.critNext) me.critNext = sig.critNext;
+    if (!sig.power) { this.push({ side: i, art: name, dmg: -heal, move: sig.name, tier: 'signature', note: sig.ward ? '진갑' : 'heal' }); return; }
+    const slot = me.d.arts[0];
+    const power = slot.atk * sig.power * (me.d.legend!.id === 'heavendemon' && slot.art.id === CHEONMA_SWORD ? 1.15 : 1);
+    me.sigMod = sig;
+    for (let h = 0; h < (sig.hits ?? 1) && foe.hp > 0; h++) this.hit(i, power, sig.acc, name, h ? '연격' : undefined, { move: sig.name, tier: 'signature' });
+    me.sigMod = null;
+  }
+
   /** 액션 다대일에서 한 번 휘둘러 곁의 적까지 베는 몫: 초식 위력 × mult. 초식 순서·쿨다운은 건드리지 않는다 */
   strike(i: 0 | 1, slot: 0 | 1, m: MoveInfo, mult: number): number {
     const me = this.S[i];
@@ -512,6 +597,10 @@ export class Battle {
     if (foeNext && foeNext.tier !== 'move' && !act && rng.chance(Math.min(0.6, 0.1 + realmIndex(me.f.stage) * 0.05 + me.f.special.alert / 1000))) {
       return { action: { type: foeNext.tier === 'ultimate' ? 'evade' : 'defend' }, allout: false };
     }
+    // 천마강림: 싸움이 무르익거나 밀리면 받아들인다. 전용기: 끝낼 때나 위기에 (방어형은 위기에만). 추정치
+    if (this.canAvatar(i) && (me.hp / me.d.hp <= 0.8 || foe.hp / foe.d.hp <= 0.75 || rng.chance(0.3))) return { action: { type: 'avatar' }, allout: false };
+    const sig = this.signatureOf(i);
+    if (sig && (sig.power ? (foe.hp / foe.d.hp <= 0.6 || me.hp / me.d.hp <= 0.4) && rng.chance(0.6) : me.hp / me.d.hp <= 0.45)) return { action: { type: 'signature' }, allout: false };
     const si: 0 | 1 = act === 'slot2' && me.d.arts[1] ? 1 : 0;
     const planned = this.intent[i];
     const move = planned && planned.slot === si && this.usable(i, si, planned.move) ? planned.move : this.planMove(i, si, false).move;

@@ -1,6 +1,7 @@
 // 무공별 초식·절초·비기. 이름은 src/data/moves.json(조사·창작), 없으면 계열별 기본 초식으로 채운다
 import movesJson from '../data/moves.json';
 import artsExtra from '../data/arts-extra.json';
+import { LEADER_ARTS } from '../data/arts-leader';
 import type { ArtData, Family } from './types';
 
 export interface MoveSet {
@@ -12,6 +13,7 @@ export interface MoveSet {
 const DATA: Record<string, Partial<MoveSet>> = {
   ...(movesJson as Record<string, Partial<MoveSet>>),
   ...Object.fromEntries((artsExtra as { name: string; moves: MoveSet }[]).map((a) => [a.name, a.moves])),
+  ...Object.fromEntries(LEADER_ARTS.map((a) => [a.name, a.moves])),
 };
 
 const POOL: Record<Family, { m: string[]; f: string[]; u: string[] }> = {

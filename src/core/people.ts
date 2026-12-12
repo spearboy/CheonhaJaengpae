@@ -2,7 +2,7 @@
 import { FAMILY_WEAPON, type WeaponGrade, type WeaponKind } from '../data/weapons';
 import { personName, rollGender, uniqueName } from './names';
 import type { Rng } from './rng';
-import { ART, ARTS, MISC_ARTS, artsOfSect, realmIndex, statCap, tierOf, type Tier } from './rules';
+import { ART, ARTS, MISC_ARTS, commonArtsOfSect, realmIndex, statCap, tierOf, type Tier } from './rules';
 import type { ArtData, Fighter, KnownArt, Loadout, Person, Special, Stats, Talent, Weapon } from './types';
 
 /** 성별·문파를 따지지 않는 평범한 이름 (예전 호출부 호환) */
@@ -46,7 +46,7 @@ export function npcArts(r: Rng, stage: number, sectId: string | null, role: Pers
   if (role === 'leader') { tier = r.chance(0.4) ? 'secret' : 'coreUp'; mMin = Math.max(mMin, 90); }
   if (role === 'ascended') { tier = r.chance(0.7) ? 'secret' : 'coreUp'; mMin = mMax = 100; }
   if (o.minTier && tierRank[tier] < tierRank[o.minTier]) { tier = o.minTier; mMin = Math.max(mMin, 70); }
-  const pool = o.pool ?? (sectId ? [...artsOfSect(sectId), ...MISC_ARTS] : MISC_ARTS);
+  const pool = o.pool ?? (sectId ? [...commonArtsOfSect(sectId), ...MISC_ARTS] : MISC_ARTS);
   // 바라는 계열에 그 등급 무공이 없으면 계열을 포기하고 등급을 맞춘다
   const byFamily = o.family ? pickArt(r, pool, tier, (a) => isAttack(a) && a.family === o.family) : null;
   const atk = (byFamily && tierRank[tierOf(byFamily)] >= tierRank[tier] - 1 ? byFamily : pickArt(r, pool, tier, isAttack)) ?? MISC_ARTS[0];
@@ -141,3 +141,18 @@ export function ageForStage(r: Rng, stage: number) {
 
 export const ATTACK_FILTER = isAttack;
 export { ARTS };
+
+/**
+ * 우두머리 전용 무공을 NPC 우두머리에게 준다 (천마신교 교주: 천마검공·천마강림).
+ * 바탕 심법(천마신공)이 없으면 함께 주고, 검공을 주 무공·천마신공을 심법으로 둔다. 숙련도는 90.
+ */
+export function teachLeaderArts(p: Person) {
+  const list = ARTS.filter((a) => a.leaderOnly && a.sectId === p.sectId);
+  if (!list.length) return;
+  const give = (id: string) => { if (!p.arts.some((k) => k.artId === id)) p.arts.push({ artId: id, mastery: 90 }); };
+  for (const a of list) {
+    if (a.requires) { give(a.requires); p.loadout.mind = a.requires; }
+    give(a.id);
+    if (!a.form && a.family !== 'mind' && a.family !== 'movement') p.loadout.attack[0] = a.id;
+  }
+}

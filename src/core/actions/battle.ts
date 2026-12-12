@@ -2,7 +2,7 @@ import { Battle, BATTLE_ITEMS, npcItems, type BattleResult } from '../combat';
 import { Melee } from '../melee';
 import { type AfterSpec, beginAftermath } from '../aftermath';
 import { makePerson, tierRank, typicalFill } from '../people';
-import { ART, MISC_ARTS, SECT, SECTS, artsOfSect, masteryCap, realmIndex, statCap, tierOf, type Tier } from '../rules';
+import { ART, MISC_ARTS, SECT, SECTS, commonArtsOfSect, masteryCap, realmIndex, statCap, tierOf, type Tier } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type Fighter, type GameState, type Person, type Player, type Quest } from '../types';
 import { age, applyTags } from './common';
@@ -21,7 +21,7 @@ export const trainedFill = (f: Fighter) => (['con', 'str', 'agi', 'qi'] as const
 
 /** 플레이어가 주로 쓰는 공격 무공의 등급 */
 const playerTier = (p: Player): Tier | null => (p.loadout.attack[0] && ART[p.loadout.attack[0]] ? tierOf(ART[p.loadout.attack[0]]) : null);
-const UNORTHODOX_ARTS = () => [...SECTS.filter((x) => x.align === 'unorthodox').flatMap((x) => artsOfSect(x.id)), ...MISC_ARTS];
+const UNORTHODOX_ARTS = () => [...SECTS.filter((x) => x.align === 'unorthodox').flatMap((x) => commonArtsOfSect(x.id)), ...MISC_ARTS];
 
 /**
  * 의뢰·조우 상대. 경지 차이(쉬움·보통·위험·생사결)가 실제 승률과 맞도록 플레이어에 맞춘다 (추정치: 1차 조정).

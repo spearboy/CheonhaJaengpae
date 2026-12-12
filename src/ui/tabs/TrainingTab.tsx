@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { natureConflict } from '../../core/combat';
+import { avatarText } from '../../core/signature';
 import { ITEMS, descend, isInjured, learnArt, learnInfo, unlockOf, consumeItem } from '../../core/game';
 import { markGuide } from '../../core/guide';
 import { moveStats } from '../../core/moves';
@@ -7,7 +8,7 @@ import { endSeclusion, startSeclusion } from '../../core/sim';
 import type { Player } from '../../core/types';
 import {
   ART, FAMILY_NAMES, affinity, MASTERY_MONTHS, NATURE_NAMES, SECT, STAGE_MONTHS, STAT_NAMES, artsOfSect, enlightenChance, gradeLabel, masteryCap, masteryName, realmIndex,
-  realmName, statCap, tierOf, TRAITS,
+  realmName, statCap, tierOf, TRAITS, leaderTitle,
 } from '../uiRules';
 import { Bar, Hint, IconStat, Modal } from '../common';
 import { ArtCategoryBar } from '../ArtCategoryBar';
@@ -165,7 +166,9 @@ export function TrainingTab() {
                     <b>{a.name}</b>
                     <span className="chip">{gradeLabel(a)}</span>
                     <Chip icon="fame" title="필요 문파 명성">{unlockOf(a)}</Chip>
-                    {a.grade === 'secret' && <span className="chip gold">장로급</span>}
+                    {a.leaderOnly ? <span className="chip seal">{leaderTitle(a.sectId)} 전용</span> : a.grade === 'secret' && <span className="chip gold">장로급</span>}
+                    {a.requires && <span className="chip" title="먼저 익혀야 하는 무공">{ART[a.requires]?.name} 필요</span>}
+                    {a.form && <span className="chip seal" title={avatarText(100)}>변신</span>}
                     {a.trait && <span className="chip trait" title={TRAITS[a.trait].desc}>{TRAITS[a.trait].name}</span>}
                     <AffTag v={affinity(p.gender, a)} />
                     <Hint>{FAMILY_NAMES[a.family]}. {a.desc}{a.trait ? ` · 특성 ${TRAITS[a.trait].name}: ${TRAITS[a.trait].desc}` : ''}</Hint>
@@ -199,6 +202,7 @@ function LearnConfirm({ artId, onClose }: { artId: string; onClose: () => void }
       <p>{a.desc}</p>
       <p className="small">{FAMILY_NAMES[a.family]} · {gradeLabel(a)} · 위력 {a.power} · 배우는 데 한 달</p>
       {a.trait && <p className="small"><b>특성 {TRAITS[a.trait].name}</b>: {TRAITS[a.trait].desc}</p>}
+      {a.form === 'avatar' && <p className="small" style={{ color: 'var(--seal)' }}>전투마다 한 번 쓸 수 있다. {avatarText(0)} (숙련도가 오를수록 공격 배율이 1.35배까지 오른다)</p>}
       {info.closesDescent && <p className="small" style={{ color: 'var(--gold)' }}>핵심 무공이다. 배우면 다시는 스스로 문파를 떠날 수 없다. 떠나는 길은 파문뿐이다.</p>}
       {info.conflict && <p className="small" style={{ color: 'var(--seal)' }}>{minds.map((m) => m.name).join(', ')}과(와) 성질이 상반된다. 성공 확률 {Math.round(info.conflict.chance * 100)}%. 실패하면 주화입마(내상·경지 하락·내공 상실)를 겪는다. 판정은 이미 정해져 있어 다시 불러와도 바뀌지 않는다.</p>}
       <div className="row" style={{ marginTop: 10 }}>

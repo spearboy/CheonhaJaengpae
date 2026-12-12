@@ -9,10 +9,11 @@ import {
 } from '../../core/game';
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
 import { constitutionView } from '../../core/constitution';
+import { SIGNATURES, avatarText } from '../../core/signature';
 import { nameWithAlias } from '../../core/names';
 import type { CondDo, CondWhen, Person, Tag } from '../../core/types';
 import {
-  ALIGN_NAMES, ART, GENDER_NAMES, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmIndex, realmName,
+  ALIGN_NAMES, ART, GENDER_NAMES, isMindSlot, SECT, SECTS, SPECIAL_NAMES, STAT_NAMES, agingCoef, effectiveLifespan, fmtMoney, gradeLabel, leaderTitle, realmIndex, realmName,
 } from '../uiRules';
 import { Bar, Emblem, Hint, IconStat, Modal, artName, personRealm, sectName, weaponLabel } from '../common';
 import { asset } from '../assets';
@@ -252,7 +253,7 @@ function Gear() {
   const g = useGame()!;
   const p = g.player;
   const attackArts = p.arts.filter((k) => ART[k.artId] && !['mind', 'movement'].includes(ART[k.artId].family));
-  const minds = p.arts.filter((k) => ART[k.artId]?.family === 'mind');
+  const minds = p.arts.filter((k) => isMindSlot(ART[k.artId]));
   const moves = p.arts.filter((k) => ART[k.artId]?.family === 'movement');
   const setSlot = (fn: () => void) => { fn(); refresh(); };
   const opt = (list: typeof p.arts) => list.map((k) => <option key={k.artId} value={k.artId}>{artName(k.artId)}</option>);
@@ -279,6 +280,9 @@ function Gear() {
           ))}
         </div>
       </div>
+      {p.arts.filter((k) => ART[k.artId]?.form === 'avatar').map((k) => (
+        <div key={k.artId} className="card avatar-card small"><b>{ART[k.artId].name}</b> · 칸에 두지 않아도 전투마다 한 번 쓸 수 있다. {avatarText(k.mastery)}</div>
+      ))}
       <div className="section">
         <h3>조건 명령 <Hint label="조건 명령">자동 전투에서 위에서부터 먼저 맞는 것 하나를 따른다.</Hint></h3>
         {[0, 1, 2].map((i) => {
@@ -301,6 +305,10 @@ function Gear() {
           <div className="between"><span className="row"><span className="icon-badge"><Icon name="sword" size={20} /></span><b>{weaponLabel(p.weapon)}</b></span>{p.weapon && <button className="btn sm ghost" onClick={() => tryAct((s) => equip(s, null, 'weapon'))}>내려놓기</button>}</div>
           <div className="between" style={{ marginTop: 6 }}><span className="row"><span className="icon-badge"><Icon name="shield" size={20} /></span><b>{weaponLabel(p.shield)}</b></span>{p.shield && <button className="btn sm ghost" onClick={() => tryAct((s) => equip(s, null, 'shield'))}>내려놓기</button>}</div>
           {p.weapon?.legendId && <div className="small" style={{ color: 'var(--seal)' }}>{LEGEND[p.weapon.legendId].effectText}{p.stage < LEGEND[p.weapon.legendId].reqStage ? ` (봉인: ${realmName(LEGEND[p.weapon.legendId].reqStage)}부터)` : ''}</div>}
+          {[p.weapon, p.shield].filter((w) => w?.legendId && SIGNATURES[w.legendId]).slice(0, 1).map((w) => (
+            <div key="sig" className="small sig-line">전용기 「{SIGNATURES[w!.legendId!].name}」 · 전투당 한 번: {SIGNATURES[w!.legendId!].desc}{p.stage < LEGEND[w!.legendId!].reqStage ? ' (봉인이 풀리면 쓸 수 있다)' : ''}</div>
+          ))}
+          {p.shield?.legendId && <div className="small" style={{ color: 'var(--seal)' }}>{LEGEND[p.shield.legendId].effectText}{p.stage < LEGEND[p.shield.legendId].reqStage ? ` (봉인: ${realmName(LEGEND[p.shield.legendId].reqStage)}부터)` : ''}</div>}
           {p.weapon && p.loadout.attack[0] && !WEAPON_TYPES[p.weapon.kind].fits.includes(ART[p.loadout.attack[0]].family) && !p.weapon.legendId && <div className="small" style={{ color: 'var(--gold)' }}>지금 무공 계열과 맞지 않아 병기 효과가 없다.</div>}
         </div>
         {p.inventory.map((wpn) => (

@@ -2,11 +2,12 @@
 import sectsJson from '../data/sects.json';
 import artsJson from '../data/arts.json';
 import artsExtra from '../data/arts-extra.json';
+import { LEADER_ARTS } from '../data/arts-leader';
 import type { ArtData, Grade, Person, SectData, Stats, ArtTrait } from './types';
 
 export const SECTS = sectsJson as SectData[];
 /** 기획서 무공(arts.json) + 문파별 추가 무공(arts-extra.json, scripts/arts-extra/에서 만든다). 초식은 moves.ts가 따로 읽는다 */
-export const ARTS = [...(artsJson as ArtData[]), ...(artsExtra as (ArtData & { moves?: unknown })[]).map(({ moves: _m, ...a }) => a as ArtData)];
+export const ARTS = [...(artsJson as ArtData[]), ...(artsExtra as (ArtData & { moves?: unknown })[]).map(({ moves: _m, ...a }) => a as ArtData), ...LEADER_ARTS.map(({ moves: _m, ...a }) => a as ArtData)];
 export const SECT = Object.fromEntries(SECTS.map((s) => [s.id, s])) as Record<string, SectData>;
 export const ART = Object.fromEntries(ARTS.map((a) => [a.id, a])) as Record<string, ArtData>;
 export const sectByName = (name: string) => SECTS.find((s) => s.name === name || s.name.replace(/\(.*\)/, '') === name);
@@ -25,6 +26,10 @@ export function leaderTitle(sectId: string | null | undefined): string {
   return suffix.find(([s]) => name.endsWith(s))?.[1] ?? '장문인';
 }
 export const artsOfSect = (sectId: string) => ARTS.filter((a) => a.sectId === sectId);
+/** NPC가 무작위로 익히는 무공 풀: 우두머리 전용 무공은 빼고 (우두머리에게는 따로 준다) */
+export const commonArtsOfSect = (sectId: string) => artsOfSect(sectId).filter((a) => !a.leaderOnly);
+/** 심법 칸에 둘 수 있는 무공인가 (천마강림 같은 변신 무공은 아니다) */
+export const isMindSlot = (a: ArtData | undefined) => a?.family === 'mind' && !a.form;
 export const MISC_ARTS = ARTS.filter((a) => a.grade === 'misc');
 
 export const DAYS_PER_MONTH = 30;

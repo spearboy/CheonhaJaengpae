@@ -33,6 +33,12 @@ export interface ArtData {
   where?: string;
   /** 무공 고유 특성 (선택). 효과는 rules.ts TRAITS, 계산은 combat.ts */
   trait?: ArtTrait;
+  /** 문파 우두머리만 전수받는다 (src/data/arts-leader.ts) */
+  leaderOnly?: boolean;
+  /** 먼저 익혀야 하는 무공 id */
+  requires?: string;
+  /** 칸에 두지 않고 전투 중 한 번 쓰는 변신 무공 (천마강림). 심법 칸 목록에는 나오지 않는다 */
+  form?: 'avatar';
 }
 
 /** 공격 무공 특성 / 심법 특성 / 경공 특성 */
