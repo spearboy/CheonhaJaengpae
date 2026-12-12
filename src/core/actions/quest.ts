@@ -2,6 +2,7 @@ import { LEGEND } from '../../data/weapons';
 import { codeOf } from '../discipline';
 import { applyEventChoice, EVENT } from '../events';
 import { markGuide } from '../guide';
+import { GENERATED_MAX, bandStage } from '../foeRealm';
 import { isRefusal, lethalQuest, TWIST_CHOICES } from '../quests';
 import { MISC_ARTS, SECT, SECTS, realmName, statCap } from '../rules';
 import { chronicle, notify, withWorldRng } from '../state';
@@ -146,7 +147,8 @@ export const ROUND_NAMES = ['예선', '준결승', '결승'];
 /** 무림대회 상대 셋: 한 번 정하면 의뢰에 붙여 두어 직접 싸울 때와 결과가 같다 */
 export function tournamentBracket(s: GameState, q: Quest): Person[] {
   const p = s.player;
-  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, Math.max(1, p.stage + round - 1 + withWorldRng(s, (r) => r.int(0, 1))), withWorldRng(s, (r) => r.pick(SECTS).id)));
+  // 참가자는 지어낸 고수라 화경 극을 넘지 않는다 (foeRealm.ts)
+  q.bracket ??= [0, 1, 2].map((round) => makeEnemy(s, bandStage(p.stage, round - 1 + withWorldRng(s, (r) => r.int(0, 1)), 'tournament'), withWorldRng(s, (r) => r.pick(SECTS).id)));
   return q.bracket;
 }
 
@@ -204,6 +206,13 @@ function legendTrial(s: GameState, q: Quest): QuestResult {
 
 /** 의뢰의 상대. 한 번 만들면 의뢰에 붙여 두어 수동 전투와 결과가 같은 상대가 된다 */
 export function questEnemy(s: GameState, q: Quest): Person {
+  // 세상 인물이 상대면 그 사람 그대로 (그동안 자랐거나 다쳤을 수 있다). 이미 죽었으면 같은 문파의 이름 없는 고수가 대신 나온다
+  if (q.enemyId) {
+    const live = s.world.people[q.enemyId];
+    if (live?.alive) return live;
+    delete q.enemyId;
+    q.enemyStage = Math.min(GENERATED_MAX, q.enemyStage);
+  }
   if (q.enemy) return q.enemy;
   let e = q.eventId ? EVENT_PERSON(s, q) : null;
   if (!e && q.legendId) { e = makeEnemy(s, q.enemyStage, null, 'sword', 'guardian'); e.name = `${LEGEND[q.legendId].name}의 수호자`; }

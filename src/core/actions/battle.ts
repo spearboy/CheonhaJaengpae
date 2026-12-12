@@ -2,7 +2,7 @@ import { Battle, BATTLE_ITEMS, npcItems, type BattleResult } from '../combat';
 import { Melee } from '../melee';
 import { type AfterSpec, beginAftermath } from '../aftermath';
 import { makePerson, tierRank, typicalFill } from '../people';
-import { ART, MISC_ARTS, SECT, SECTS, artsOfSect, masteryCap, statCap, tierOf, type Tier } from '../rules';
+import { ART, MISC_ARTS, SECT, SECTS, artsOfSect, masteryCap, realmIndex, statCap, tierOf, type Tier } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type Fighter, type GameState, type Person, type Player, type Quest } from '../types';
 import { age, applyTags } from './common';
@@ -28,16 +28,19 @@ const UNORTHODOX_ARTS = () => [...SECTS.filter((x) => x.align === 'unorthodox').
  * - 능력치: 플레이어 수련도의 93~103% (그 경지 평균의 80% 밑으로는 내리지 않음). 경지 차이만큼 상한이 높아 위 경지일수록 세다
  * - 무공: (삼류를 벗어나면) 절반은 플레이어 주 무공과 같은 등급, 절반은 한 등급 아래까지 올라온다. 문파 없는 흑도는 사파 무공을 쓴다
  * - 맹수: 무공 대신 사람보다 질긴 몸과 힘 (체력·근력 1.3배, 상한 무시)
- * 문파 장문인·장로 같은 세상 인물은 맞추지 않는다.
+ * 문파 장문인·장로 같은 세상 인물은 맞추지 않는다. 한 경지 넘게 아래인 상대도 맞추지 않는다 (그 경지 평균 그대로).
+ * 경지 자체는 부르는 쪽이 정한다: 의뢰·조우는 일의 성격에 맞는 범위 안에서만 고른다 (foeRealm.ts).
  */
 export function makeEnemy(s: GameState, stage: number, sectId: string | null, family?: ArtData['family'], role: Person['role'] = 'wanderer'): Person {
   return withWorldRng(s, (r) => {
     const beast = role === 'beast';
-    const pt = playerTier(s.player);
+    // 플레이어에 맞추는 것은 비슷한 경지(한 경지 아래부터)의 상대뿐이다. 한참 아래 경지의 산적이 플레이어만 한 무공·수련도를 갖고 나오지 않는다
+    const near = realmIndex(stage) >= realmIndex(s.player.stage) - 1;
+    const pt = near ? playerTier(s.player) : null;
     const minTier = pt && !beast && s.player.stage > 3 ? (r.chance(0.5) ? pt : (['misc', 'misc', 'basic', 'core', 'coreUp'] as Tier[])[tierRank[pt]]) : undefined; // 절반은 같은 등급, 절반은 한 등급 아래
     const arts = beast ? { pool: MISC_ARTS, family: 'fist' as const } : { minTier, family, pool: sectId ? undefined : UNORTHODOX_ARTS() };
     const e = makePerson(r, `x${s.world.nextId++}`, { stage, sectId, role, age: r.int(20, 55), month: curMonth(s), arts });
-    const base = typicalFill(stage), want = Math.max(base * 0.8, trainedFill(s.player) * r.range(0.93, 1.03));
+    const base = typicalFill(stage), want = near ? Math.max(base * 0.8, trainedFill(s.player) * r.range(0.93, 1.03)) : base;
     const cap = statCap(stage);
     for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) e.stats[k] = Math.round(Math.min(cap, e.stats[k] * (want / base)));
     if (beast) { e.stats.con = Math.round(e.stats.con * 1.3); e.stats.str = Math.round(e.stats.str * 1.3); e.weapon = null; e.shield = null; }

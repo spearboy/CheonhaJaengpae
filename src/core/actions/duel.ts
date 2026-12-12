@@ -7,6 +7,7 @@ import { computeTop10 } from '../worldgen';
 import { PLAYER_ID } from './player';
 import { addFame, age, applyTags, block, busy, grantTitle, injuredBlock, isInjured } from './common';
 import { type FightOutcome, fight, makeEnemy, recordStrongest, strongestOf } from './battle';
+import { bandStage } from '../foeRealm';
 import { becomeLeader, legendChoice } from './leader';
 
 // ───────── 비무와 도전 ─────────
@@ -125,7 +126,7 @@ export function startRejoin(s: GameState, sectId: string, path: 'duel' | 'servic
   if (path === 'service') { busy(s, 12 * DAYS_PER_MONTH, '문파 봉사'); complete(); return '1년 동안 문파에 봉사했다'; }
   if (isInjured(s)) return injuredBlock(s)!;
   // 2단계 시련: 장로와 비무. 이기지 않아도 일정 시간 버티면 통과
-  const elder = Object.values(s.world.people).find((x) => x.alive && x.sectId === sectId && x.role === 'elder') ?? makeEnemy(s, p.stage + 2, sectId);
+  const elder = Object.values(s.world.people).find((x) => x.alive && x.sectId === sectId && x.role === 'elder') ?? makeEnemy(s, bandStage(p.stage, 2, 'sect'), sectId);
   const out = fight(s, elder, { duel: true });
   const endured = out.won || out.result.turns >= 10;
   busy(s, 10, '재가입 시련');
