@@ -126,7 +126,7 @@ p { margin: 0.3em 0; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; flex-wrap: wrap; }
 .seg button { flex: 1; border: 0; background: var(--paper); padding: 6px 8px; cursor: pointer; font-size: 0.85rem; min-width: 60px; }
 .seg button.on { background: var(--ink); color: var(--paper); }
-select, input[type='text'], input[type='number'] {
+select, input[type='text'], input[type='number'], input[type='password'] {
   font: inherit; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px;
 }
 
