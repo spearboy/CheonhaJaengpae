@@ -1,6 +1,7 @@
 // 액션 전투의 적 AI: 간보기(거리 재기)·허초·압박·반격·막기·피하기·물러서기.
 // 화면·three.js와 떨어진 순수 로직이다. 매 프레임 상황(FoeView)을 받아 할 일(Command)을 돌려준다.
 import type { P2 } from './bodies';
+import { TUNING, type ActionTuning } from './tuning';
 
 /** dodge: 옆으로 피함, back: 뒤로 빠짐, close: 거리를 좁힘, side: 간보며 옆걸음, breakout: 맞다가 몸을 빼냄 */
 export type DashKind = 'dodge' | 'back' | 'close' | 'side' | 'breakout';
@@ -82,8 +83,9 @@ export class FoeMind {
 
   private tm: Temper;
   private rng: () => number;
-  constructor(tm: Temper, rng: () => number = Math.random) {
-    this.tm = tm; this.rng = rng;
+  private k: ActionTuning;
+  constructor(tm: Temper, rng: () => number = Math.random, k: ActionTuning = TUNING) {
+    this.tm = tm; this.rng = rng; this.k = k;
     this.strafe = rng() < 0.5 ? 1 : -1;
   }
 
@@ -110,7 +112,7 @@ export class FoeMind {
     if (v.hurt && !this.wasHurt) this.hitsT.push(this.t);
     this.wasHurt = v.hurt;
     this.hitsT = this.hitsT.filter((x) => this.t - x < 1.6);
-    if (v.hurt && v.dashReady && this.breakCd <= 0 && this.hitsT.length >= (skill > 0.6 ? 2 : 3) && this.chance(0.3 + skill * 0.6)) {
+    if (v.hurt && v.dashReady && this.breakCd <= 0 && this.hitsT.length >= this.k.breakoutHits[skill > 0.6 ? 1 : 0] && this.chance(this.k.breakoutBase + skill * this.k.breakoutSkill)) {
       this.hitsT = []; this.breakCd = 4 - skill * 1.5;
       const away = norm(add(scale(toFoe, -1), side, 0.8));
       this.set(this.chance(aggr) ? 'press' : 'retreat', this.range(0.5, 0.9));
@@ -129,9 +131,9 @@ export class FoeMind {
     if (v.foeAct && v.foeAct.id !== this.seenId) {
       this.seenId = v.foeAct.id;
       if (dist < v.foeReach + 1.6) this.pressure += 1; // 닿지도 않는 헛손질은 압박이 아니다
-      if (dist < v.foeReach + 1.6 && this.chance(0.3 + skill * 0.6)) {
+      if (dist < v.foeReach + 1.6 && this.chance(this.k.reactBase + skill * this.k.reactSkill)) {
         // 평타 첫 타는 휘두른 뒤 0.15초쯤에 닿는다: 하수는 크게 휘두르는 셋째 타·비기만, 고수는 잽까지 받아낸다
-        const delay = 0.14 - skill * 0.12 + this.rng() * 0.04;
+        const delay = this.k.reactDelayBase - skill * this.k.reactDelaySkill + this.rng() * this.k.reactDelayJitter;
         this.pending = { at: this.t + delay, id: v.foeAct.id, kind: this.pickReaction(v, dist) };
       }
     }
@@ -147,7 +149,7 @@ export class FoeMind {
     if (this.t < this.blockUntil) out.block = true;
 
     // ── 막아낸 직후 받아친다
-    if (v.blocked && !this.wasBlocked && this.chance(0.25 + skill * 0.55)) { this.riposte = this.t + 0.12; this.note('riposte-ready'); }
+    if (v.blocked && !this.wasBlocked && this.chance(this.k.riposteBase + skill * this.k.riposteSkill)) { this.riposte = this.t + 0.12; this.note('riposte-ready'); }
     this.wasBlocked = v.blocked;
 
     if (v.busy) return out;

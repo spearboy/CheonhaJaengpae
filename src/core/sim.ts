@@ -148,12 +148,14 @@ export function trainMonth(s: GameState, factor: number) {
       }
     }
   }
-  // 능력치: 집중 수련한 능력치가 빨리 오른다. 경지 상한까지
+  // 능력치: 집중 수련한 능력치가 빨리 오른다. 평소엔 상한의 95%까지(나머지는 다음 단계에서 상한이 오르며 채워진다).
+  // 마지막 단계(등선 극)는 더 오를 단계가 없으니 수련만으로 상한까지 채울 수 있다
   const cap = statCap(p.stage);
+  const fill = p.stage >= 27 ? 1 : 0.95;
   const focus: Record<Player['trainingFocus'], (keyof Player['stats'])[]> = { body: ['con', 'str'], inner: ['qi', 'int'], agility: ['agi'], mastery: [], study: ['int'] };
   for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) {
     const rate = (focus[p.trainingFocus].includes(k) ? 0.07 : 0.025) * factor;
-    const target = cap * 0.95;
+    const target = cap * fill;
     if (p.stats[k] < target) p.stats[k] = Math.min(cap, p.stats[k] + Math.max(0.3, (target - p.stats[k]) * rate));
   }
   // 숙련도: 지식 100 기준으로 기본 2년, 핵심 4년, 핵심 상위 5년, 비전 7년이면 극성
