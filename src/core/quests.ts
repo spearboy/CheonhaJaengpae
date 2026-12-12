@@ -3,7 +3,8 @@ import { REGION } from '../data/world';
 import { codeOf } from './discipline';
 import { regionTreatment, sectAffinity } from './power';
 import type { Rng } from './rng';
-import { DAYS_PER_MONTH, SECT, SECTS, realmIndex } from './rules';
+import { type FoeBandKey, bandStage, FOE_BAND, worldChallenger } from './foeRealm';
+import { DAYS_PER_MONTH, SECT, SECTS, realmIndex, realmName } from './rules';
 import type { Family, Player, Quest, QuestChoice, QuestType, Tag, World } from './types';
 
 export const QUEST_NAMES: Record<QuestType, string> = {
@@ -38,7 +39,7 @@ const TEMPLATES: Record<string, string[]> = {
   relief: ['{지역}에 {대상}이 돌아 굶는 이가 늘고 있습니다. 손을 보태주실 분은 {의뢰인}을 찾아주십시오.', '{장소}에 {대상}이 덮쳤다. 사람 손이 모자라다.'],
   intel: ['{대상}에 대한 소문의 출처를 알고 싶다. 누가 허언을 퍼뜨리는지 알아내면 {보상}. — 이름을 밝히지 않는 이', '{장소}에 드나드는 자들의 정체를 알아봐 주시오. 사례는 {보상}.'],
   bounty: ['수배: {대상}. {지역}에서 마지막으로 목격. 산 채로 잡으면 {보상}, 수급만 가져오면 그 절반. — {지역} 관아'],
-  duel: ['{문파}의 {대상}이 {플레이어}에게 비무를 청한다. {기한} 뒤 {장소}에서 기다리겠다.', '{대상}이 {지역}의 고수들에게 도전장을 돌리고 있다. 이번엔 {플레이어} 차례다.'],
+  duel: ['{대상}이(가) {플레이어}에게 비무를 청한다. {기한} 뒤 {장소}에서 기다리겠다.', '{대상}이(가) {지역}의 고수들에게 도전장을 돌리고 있다. 이번엔 {플레이어} 차례다.'],
   explore: ['낡은 지도 한 장이 기루에 나돌고 있다. {장소} 어딘가에 옛 고수의 동부가 있다는 표시가 있다.', '{장소} 깊은 곳에서 밤마다 기이한 빛이 보인다는 소문이 돈다.'],
   mediate: ['{문파}와 {대상} 사이에 피가 흐르기 직전이다. 양쪽이 모두 인정할 만한 사람이 나서 주길 바란다. — {의뢰인}'],
   contract: ['돈은 넘치도록 준비했다. {대상}이 {기한} 안에 사라지면 된다. 물어보는 것은 없는 것으로.', '{장소}를 지나는 상단의 짐을 털 사람을 구한다. 몫은 {보상}.'],
@@ -56,7 +57,26 @@ const HORDE_TEMPLATES: Record<NonNullable<Quest['hordeKind']>, string[]> = {
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(.+?)\}/g, (_, k) => v[k] ?? k);
 const ch = (text: string, tags: Partial<Record<Tag, number>>, o: Partial<QuestChoice> = {}): QuestChoice => ({ text, tags, align: 0, reward: 1, ...o });
 
-export const enemyStageFor = (p: Player, type: QuestType, r: Rng) => Math.max(1, Math.min(27, p.stage + TYPE_OFFSET[type]() + r.int(-1, 1) + (type === 'duel' ? r.int(-1, 3) : 0)));
+/** 의뢰 상대 경지: 플레이어 경지 근처에서 고르되, 그 일에 어울리는 경지 범위(foeRealm.ts FOE_BAND)를 넘지 않는다 */
+export const enemyStageFor = (p: Player, type: QuestType, r: Rng, band: FoeBandKey = 'wanderer') => bandStage(p.stage, TYPE_OFFSET[type]() + r.int(-1, 1) + (type === 'duel' ? r.int(-1, 3) : 0), band);
+
+/** 의뢰 종류·상대에 맞는 경지 범위 */
+function bandOf(type: QuestType, kind: Quest['enemyKind'], hordeKind: Quest['hordeKind']): FoeBandKey {
+  switch (type) {
+    case 'subdue': return kind === 'beast' ? 'beast' : 'bandits';
+    case 'escort': return hordeKind === 'ambush' ? 'ambush' : 'escort';
+    case 'relief': case 'intel': case 'explore': return 'errand';
+    case 'bounty': return 'bounty';
+    case 'duel': return 'duel';
+    case 'mediate': return 'mediate';
+    case 'contract': case 'cult': return kind === 'civilian' ? 'civilian' : 'youngHero';
+    default: return 'wanderer';
+  }
+}
+
+/** 초절정부터는 비무 의뢰 일부(40%, 추정치)가 세상에 실제로 있는 비슷한 경지 인물의 도전이 된다 */
+const WORLD_DUEL_FROM = 13;
+const WORLD_DUEL_CHANCE = 0.4;
 
 export const difficultyOf = (playerStage: number, enemyStage: number) => {
   const d = enemyStage - playerStage;
@@ -108,7 +128,6 @@ export const TWIST_CHOICES: QuestChoice[] = [
 export function makeQuest(w: World, r: Rng, p: Player, regionId: string, type: QuestType): Quest {
   const day = w.day;
   const region = REGION[regionId];
-  const enemyStage = enemyStageFor(p, type, r);
   let kind: Quest['enemyKind'] = 'evil';
   let target = r.pick(BANDITS);
   let enemySectId: string | null = null;
@@ -138,6 +157,22 @@ export function makeQuest(w: World, r: Rng, p: Player, regionId: string, type: Q
   else if (type === 'escort' && r.chance(0.3)) { hordeSize = r.int(2, 4); hordeKind = 'ambush'; }
   const hordeMult = hordeSize ? 1 + 0.25 * (hordeSize - 1) : 1;
 
+  let enemyStage = enemyStageFor(p, type, r, bandOf(type, kind, hordeKind));
+  // 높은 경지의 비무 상대는 지어내지 않고 세상 인물 중에서 찾는다. 생사경이 드물면 생사경의 도전도 드물다
+  let enemyId: string | undefined;
+  let duelText: string | undefined;
+  if (type === 'duel' && p.stage >= WORLD_DUEL_FROM && r.chance(WORLD_DUEL_CHANCE)) {
+    const c = worldChallenger(w, r, p.stage, p.membership?.sectId);
+    if (c) {
+      enemyId = c.id; enemyStage = c.stage; enemySectId = c.sectId;
+      const cs = c.sectId ? SECT[c.sectId] : null;
+      kind = cs ? (cs.align === 'orthodox' ? 'orthodox' : 'evil') : c.alignment >= 0 ? 'orthodox' : 'evil';
+      const who = `${c.alias ? `'${c.alias}' ` : ''}${c.name}`;
+      target = `${realmName(c.stage, cs?.name)}의 ${who}`;
+      duelText = `${cs ? `${cs.name}의 ` : ''}${realmName(c.stage, cs?.name)} 고수 ${who}이(가) {플레이어}에게 비무를 청해 왔다. {기한} 뒤 {장소}에서 기다리겠다고 한다.`;
+    }
+  }
+
   const silverBase = 10 * Math.pow(1.15, enemyStage) * (SILVER_MULT[type] ?? 1) * hordeMult;
   const diff = difficultyOf(p.stage, enemyStage);
   const fame = Math.round(5 * diff * (BIG_CITY.has(regionId) ? 2 : 1) * hordeMult);
@@ -147,12 +182,13 @@ export function makeQuest(w: World, r: Rng, p: Player, regionId: string, type: Q
     장소: r.pick(PLACES), 지역: region.name, 대상: target, 의뢰인: r.pick(CLIENTS), 기한: `${Math.round((deadline - day) / DAYS_PER_MONTH)}개월`,
     보상: `은자 ${silver}냥`, 문파: enemySectId ? SECT[enemySectId].name : '', 플레이어: p.nickname ?? p.name,
   };
-  const tpl = hordeKind ? HORDE_TEMPLATES[hordeKind] : TEMPLATES[type] ?? ['{대상}'];
+  const tpl = duelText ? [duelText] : hordeKind ? HORDE_TEMPLATES[hordeKind] : TEMPLATES[type] ?? ['{대상}'];
   vars.인원 = `${hordeSize}`;
   return {
     id: `q${w.nextId++}`, type, title: `${QUEST_NAMES[type]}: ${target}`, text: fill(r.pick(tpl), vars), regionId, client: vars.의뢰인, target,
     enemyStage, enemyFamily, enemySectId, enemyKind: kind, deadline, silver, fame, days: r.int(3, 12), choices: choicesFor(type, kind),
     ...(hordeSize ? { hordeSize, hordeKind } : {}),
+    ...(enemyId ? { enemyId } : {}),
   };
 }
 
@@ -191,7 +227,8 @@ export function makeBoard(w: World, r: Rng, p: Player, regionId: string): Quest[
       const q = makeQuest(w, r, p, regionId, 'duel');
       q.enemySectId = E.id;
       q.enemyKind = E.align === 'orthodox' ? 'orthodox' : 'evil';
-      q.enemyStage += 1;
+      delete q.enemyId; // 부탁 상대는 그 문파의 이름 없는 고수다
+      q.enemyStage = Math.min(FOE_BAND.duel[1], q.enemyStage + 1);
       q.title = `${L.name}의 부탁: ${E.name}`;
       q.target = `${E.name}의 고수`;
       q.client = `${L.name} 장로`;
@@ -220,7 +257,7 @@ export function makeMission(w: World, r: Rng, p: Player): Quest {
     ['문파 보물 호위', [ch('목숨을 걸고 지킨다', { contract_keep: 1 }, { fight: true })], true],
   ];
   const [name, choices] = r.pick(kinds);
-  const enemyStage = Math.max(1, p.stage + r.int(-1, 1));
+  const enemyStage = bandStage(p.stage, r.int(-1, 1), 'mission');
   return {
     id: `q${w.nextId++}`, type: 'mission', title: `문파 임무: ${name}`, text: `${sect.name}에서 명이 내려왔다. ${name} 임무를 맡아라. 두 번 연속 거절하면 태만으로 경고를 받는다.`,
     regionId: p.regionId, client: `${sect.name} 장로`, target: name, enemyStage, enemyFamily: 'sword', enemySectId: null, enemyKind: 'evil',

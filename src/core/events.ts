@@ -1,6 +1,7 @@
 // 기획서 '퀘스트 생성 > 무작위 월드 이벤트', '세계 사건'
 import { REGIONS } from '../data/world';
 import { takenNames } from './names';
+import { GENERATED_MAX, bandStage } from './foeRealm';
 import { makePerson } from './people';
 import type { Rng } from './rng';
 import { DAYS_PER_MONTH, SECT, SECTS, ageOf, realmName } from './rules';
@@ -179,7 +180,7 @@ export function startEvent(s: GameState, r: Rng, def: EventDef) {
     text = text.replace('{문파}', SECT[sid].name);
   }
   if (def.id === 'hidden_master') {
-    const stage = Math.max(4, s.player.stage + r.int(-2, 1));
+    const stage = Math.min(GENERATED_MAX, Math.max(4, s.player.stage + r.int(-2, 1))); // 새로 지어낸 인물이라 현경 극을 넘지 않는다 (foeRealm.ts)
     const id = `n${s.world.nextId++}`;
     const p = makePerson(r, id, { stage, sectId: null, role: 'hidden', age: r.int(25, 60), month: m, regionId: region.id, taken: takenNames(s.world.people) });
     // 경지는 낮지만 비전 무공을 극성으로 익혔다
@@ -251,7 +252,7 @@ export function eventQuests(s: GameState, r: Rng): Quest[] {
     if (ev.joined) continue;
     const def = EVENT[ev.id];
     if (def.id === 'hunt_top' && ev.data?.target === 'player') continue;
-    const enemyStage = def.id === 'hidden_master' && ev.data?.personId ? s.world.people[ev.data.personId as string]?.stage ?? s.player.stage : Math.max(1, s.player.stage + (def.size === 'major' ? r.int(0, 2) : r.int(-1, 1)));
+    const enemyStage = def.id === 'hidden_master' && ev.data?.personId ? s.world.people[ev.data.personId as string]?.stage ?? s.player.stage : def.size === 'major' ? bandStage(s.player.stage, r.int(0, 2), 'majorEvent') : bandStage(s.player.stage, r.int(-1, 1), 'minorEvent');
     out.push({
       id: `q${s.world.nextId++}`, type: 'event', title: `강호 대사: ${def.name}`, text: def.start.replace('{지역}', ev.regionId ? REGIONS.find((x) => x.id === ev.regionId)!.name : '강호').replace(/\{.+?\}/g, '…'),
       regionId: s.player.regionId, client: '강호', target: def.name, enemyStage, enemyFamily: 'sword', enemySectId: null, enemyKind: 'evil',

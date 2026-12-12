@@ -5,6 +5,7 @@ import { LEGENDS } from '../data/weapons';
 import { addFame, applyTags, isInjured } from './actions/common';
 import { addItem } from './actions/equipment';
 import { type FightOutcome, fight, makeEnemy } from './actions/battle';
+import { type FoeBandKey, GENERATED_MAX, bandStage } from './foeRealm';
 import { type AfterSpec, autoResolveAftermath, dueMarks, dropMark, type FoeMark } from './aftermath';
 import { fortune } from './actions/quest';
 import { makeAlias } from './names';
@@ -78,8 +79,9 @@ export function checkChance(s: GameState, c: Check): number {
   return clamp(x, 0.15, 0.92);
 }
 
-const foeOf = (s: GameState, stageDelta: number, opts: { sectId?: string | null; family?: ArtData['family']; role?: Person['role']; name?: string; alias?: boolean } = {}) => {
-  const stage = Math.max(1, s.player.stage + stageDelta);
+/** 길 위의 상대. 경지는 플레이어 근처에서 고르되 그 무리에 어울리는 범위를 넘지 않는다 (foeRealm.ts: 산적은 절정 극, 맹수는 일류 극, 그 밖에 지어낸 무인은 현경 극까지) */
+const foeOf = (s: GameState, stageDelta: number, opts: { sectId?: string | null; family?: ArtData['family']; role?: Person['role']; name?: string; alias?: boolean; band?: FoeBandKey } = {}) => {
+  const stage = bandStage(s.player.stage, stageDelta, opts.band ?? (opts.role === 'beast' ? 'beast' : 'wanderer'));
   const f = makeEnemy(s, stage, opts.sectId ?? null, opts.family, opts.role ?? 'wanderer');
   if (opts.name) f.name = opts.name;
   if (opts.alias) f.alias = makeAlias(new WorldRng(s), f, s.world.people);
@@ -124,7 +126,7 @@ export const ENCOUNTERS: EncounterDef[] = [
     setup: (s, r, e) => {
       e.data.band = r.pick(BANDS);
       e.data.toll = pay(s, 1.5);
-      e.foe = foeOf(s, r.int(-1, 0), { family: r.pick(['blade', 'blade', 'spear', 'fist'] as const) });
+      e.foe = foeOf(s, r.int(-1, 0), { family: r.pick(['blade', 'blade', 'spear', 'fist'] as const), band: 'bandits' });
       e.foe.name = `${e.data.band} 두목 ${e.foe.name}`;
     },
     text: (c) => `${c.regionName}의 좁은 고갯길. 나무 위에서 화살이 발치에 꽂힌다. "${c.e.data.band}의 땅이다! 통행세 은자 ${c.e.data.toll}냥, 아니면 목을 두고 가라!"`,
@@ -235,7 +237,7 @@ export const ENCOUNTERS: EncounterDef[] = [
     setup: (s, r, e) => {
       const evil = r.pick(sectsOf('unorthodox').filter((x) => !s.world.sects[x.id].destroyed));
       e.data.sectId = evil?.id ?? '';
-      e.foe = foeOf(s, r.int(0, 1), { sectId: evil?.id ?? null });
+      e.foe = foeOf(s, r.int(0, 1), { sectId: evil?.id ?? null, band: 'ambush' });
       e.data.reward = pay(s, 3);
     },
     text: (c) => `비명과 말 울음. 상단의 수레가 뒤집히고 ${c.e.data.sectId ? SECT[c.e.data.sectId as string].name : '흑도'} 무리가 짐을 끌어내리고 있다. 표사들은 이미 반쯤 쓰러졌다.`,
@@ -716,7 +718,8 @@ export const ENCOUNTERS: EncounterDef[] = [
         if (live?.alive) e.foe = live; // 세상 인물은 그 사람 그대로 (그동안 자랐을 수도 있다)
         else {
           // 와신상담: 그날보다 두 단계 이상 강해져서 돌아온다 (추정치)
-          const stage = Math.min(27, Math.max((mk?.foe.stage ?? p.stage) + 2, p.stage));
+          // 지어낸 상대라 현경 극을 넘지는 않는다 (foeRealm.ts)
+          const stage = Math.min(GENERATED_MAX, Math.max((mk?.foe.stage ?? p.stage) + 2, p.stage));
           e.foe = makeEnemy(s, stage, sectId);
           e.foe.name = e.data.orig as string;
           if (mk?.foe.alias) e.foe.alias = mk.foe.alias;

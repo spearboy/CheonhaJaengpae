@@ -7,6 +7,7 @@ import type { GameState, Person, Quest, QuestChoice, Tag } from '../types';
 import { PLAYER_ID } from './player';
 import { addFame } from './common';
 import { makeEnemy } from './battle';
+import { bandStage } from '../foeRealm';
 import { SECT_RELIC, installLeader } from './leader';
 
 export type AffairId = 'rebellion' | 'challenger' | 'recruit' | 'alliance' | 'treasury' | 'siege';
@@ -54,7 +55,7 @@ export function makeAffair(s: GameState, id?: AffairId): Quest | null {
     }
     case 'challenger': {
       const other = withWorldRng(s, (r) => r.pick(SECTS.filter((x) => x.id !== m.sectId && !s.world.sects[x.id].destroyed)));
-      const e = makeEnemy(s, Math.max(1, p.stage + withWorldRng(s, (r) => r.int(0, 2))), other.id);
+      const e = makeEnemy(s, bandStage(p.stage, withWorldRng(s, (r) => r.int(0, 2)), 'sect'), other.id);
       return {
         ...base, title: `${lt}의 일: 산문 앞의 도전자`, target: e.name, enemyStage: e.stage, enemySectId: other.id, enemyKind: other.align === 'orthodox' ? 'orthodox' : 'evil', enemy: e,
         text: `${other.name}의 ${e.name}(이)가 산문 앞에 버티고 서서 ${sect.name}의 ${lt}에게 비무를 청한다. 제자들이 모두 지켜보고 있다.`,
@@ -76,7 +77,7 @@ export function makeAffair(s: GameState, id?: AffairId): Quest | null {
       const other = cands.length ? withWorldRng(s, (r) => r.pick(cands)) : withWorldRng(s, (r) => r.pick(SECTS.filter((x) => x.id !== m.sectId)));
       const lid = s.world.sects[other.id].leaderId;
       const ol = lid && lid !== PLAYER_ID ? s.world.people[lid] : null;
-      const e = ol ?? makeEnemy(s, p.stage, other.id);
+      const e = ol ?? makeEnemy(s, bandStage(p.stage, 0, 'sect'), other.id);
       return {
         ...base, title: `${lt}의 일: ${other.name}의 사절`, target: other.name, enemyStage: e.stage, enemySectId: other.id, enemyKind: other.align === 'orthodox' ? 'orthodox' : 'evil', enemy: e, affairTarget: other.id,
         text: `${other.name}에서 사절이 왔다. 손을 잡자는 제안이다. ${align === 'orthodox' ? '무림맹의 결속을 다질 기회다.' : '세력을 넓힐 기회이기도 하다.'}`,
@@ -101,7 +102,7 @@ export function makeAffair(s: GameState, id?: AffairId): Quest | null {
         };
     case 'siege': {
       const foeSect = withWorldRng(s, (r) => r.pick(SECTS.filter((x) => x.id !== m.sectId && !s.world.sects[x.id].destroyed && (align === 'orthodox' ? x.align !== 'orthodox' : x.align === 'orthodox'))));
-      const e = makeEnemy(s, Math.max(1, p.stage + 1), foeSect.id);
+      const e = makeEnemy(s, bandStage(p.stage, 1, 'sect'), foeSect.id);
       e.name = `${foeSect.name} 토벌대장 ${e.name}`;
       return {
         ...base, title: `${lt}의 일: 총단 습격`, target: foeSect.name, enemyStage: e.stage, enemySectId: foeSect.id, enemyKind: foeSect.align === 'orthodox' ? 'orthodox' : 'evil', enemy: e, fame: 60, hordeSize: 4, hordeKind: 'siege',
