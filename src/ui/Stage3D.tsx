@@ -6,6 +6,8 @@ import { FxKit, Trail, flavorOf, fxColor, type Flavor, type FxReq } from './thre
 import type { Look } from './three/figure';
 import { createBody, type BodyState } from './three/avatar';
 import { createStage, platform, type Stage } from './three/render';
+import { playAvatar, playSignature, avatarAura } from './three/fxSpecial';
+import { LEGENDS } from '../data/weapons';
 import { ATTACK, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kind, type Motion } from './three/motion';
 
 export type { Look };
@@ -18,14 +20,17 @@ interface Props {
   anchors: [HTMLDivElement | null, HTMLDivElement | null];
   fxQueue: { current: FxReq[] };
   onFail: () => void;
+  /** 천마강림 중인 쪽: 몸이 커지고 검붉은 마기가 흘러넘친다 */
+  aura?: [boolean, boolean];
 }
+const LEGEND_ID = new Map(LEGENDS.map((l) => [l.name, l.id]));
 
 const POS = [new THREE.Vector3(-1.7, 0, 1.5), new THREE.Vector3(1.6, 0, -1.7)];
 
-export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFail }: Props) {
+export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFail, aura = [false, false] }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef({ anim, ko, speed, anchors });
-  live.current = { anim, ko, speed, anchors };
+  const live = useRef({ anim, ko, speed, anchors, aura });
+  live.current = { anim, ko, speed, anchors, aura };
 
   useEffect(() => {
     const el = host.current!;
@@ -80,13 +85,19 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
       raf = requestAnimationFrame(loop);
       const rawDt = Math.min(0.05, clock.getDelta());
       const now = clock.elapsedTime;
-      const { anim, ko, speed, anchors } = live.current;
+      const { anim, ko, speed, anchors, aura } = live.current;
       const slow = kit.stop > 0 ? 0.05 : 1;
       kit.stop = Math.max(0, kit.stop - rawDt);
       const dt = rawDt * speed * slow;
       bt += dt;
       // 새 공격 → 동작을 고르고 이펙트를 예약한다
-      for (const q of fxQueue.current.splice(0)) {
+      for (const q0 of fxQueue.current.splice(0)) {
+        // 천마강림: 하늘에서 마기가 내려온다 (공격 아님)
+        if (q0.tier === 'avatar') { playAvatar(kit, rigs[q0.side].root.position.clone()); continue; }
+        // 전용기: 자기에게 거는 수(회복·진갑)는 제자리에서, 치는 수는 비기 동작 + 병기별 이펙트
+        const sigId = q0.tier === 'signature' ? LEGEND_ID.get(q0.art ?? '') ?? '' : null;
+        if (sigId !== null && q0.family === 'mind') { playSignature(kit, sigId, chest(q0.side), chest(1 - q0.side), 0, { self: true }); continue; }
+        const q: FxReq = sigId !== null ? { ...q0, tier: 'ultimate' } : q0;
         const big = q.tier === 'ultimate';
         const m = looks[q.side].beast ? null : motionOf(q, looks[q.side].weapon);
         motions[q.side] = m;
@@ -99,6 +110,7 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         const main = hits.pop()!;
         const from = POS[q.side].clone().setY(looks[q.side].beast ? 0.85 : 1.4).addScaledVector(dirTo(q.side), big ? 2.0 : 1.2);
         kit.play({ ...q, family: effFamily(q.family, looks[q.side].weapon) }, from, chest(1 - q.side), main, hits);
+        if (sigId !== null) playSignature(kit, sigId, from, chest(1 - q.side), main, { miss: q.miss });
       }
       kit.tick(dt);
       ghostT -= dt;
@@ -141,6 +153,10 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         r.root.rotation.y = faceY[i] + spin;
         if (a === 'charge') r.root.position.x += Math.sin(now * 60) * 0.015;
         r.set(st, dt, now);
+        // 천마강림: 한층 커진 몸 + 흘러넘치는 마기
+        const av = aura[i] && !ko[i];
+        r.root.scale.setScalar(THREE.MathUtils.lerp(r.root.scale.x, av ? 1.1 : 1, Math.min(1, rawDt * 4)));
+        if (av && ambNow) avatarAura(kit, r.root.position);
         // 비기 돌진·회피 때 잔상 (도형 인물만)
         if (r.ghostable && (a === 'lunge big' || a === 'dodge') && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
         // 궤적
@@ -153,8 +169,8 @@ export default function Stage3D({ looks, anim, ko, speed, anchors, fxQueue, onFa
         }
 
         const red = a.startsWith('hurt') && glow > 0;
-        r.tint(red ? '#c0281c' : glow > 0 ? '#e0b040' : null, red ? 0.7 : glow);
-        (r.aura.material as THREE.MeshBasicMaterial).opacity = a === 'charge' || a === 'glow' || (big && k < 0.6) ? 0.85 : 0;
+        r.tint(red ? '#c0281c' : glow > 0 ? '#e0b040' : av ? '#5a0010' : null, red ? 0.7 : glow > 0 ? glow : av ? 0.35 : 0);
+        (r.aura.material as THREE.MeshBasicMaterial).opacity = a === 'charge' || a === 'glow' || (big && k < 0.6) ? 0.85 : av ? 0.45 : 0;
         r.aura.scale.setScalar(1 + ((now * 1.5) % 1) * 0.6);
         // 피해 숫자·베기 자국을 놓을 화면 위치
         const anc = anchors[i];

@@ -3,6 +3,7 @@
 // 다대일(Melee): 인물 0번이 나, 1~N번이 적. 적 k번은 fights[k-1](1:1 Battle, 내 쪽은 공유)로 피해를 계산한다.
 // 적은 한꺼번에 둘까지만 덤비고(공격 순번), 나머지는 둘레를 돌며 틈을 본다. 내 큰 동작은 곁의 적도 휩쓴다.
 // 장착한 경공에 따라 Shift·Space가 달라진다 (qinggong.ts: 연속 대시·배후 이동·다단 도약·활강·천마군림보)
+// Q 전설 병기 전용기, R 천마강림: 한 전투에 한 번씩 (core/signature.ts, 연출 three/fxSpecial.ts)
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Battle, BattleEvent } from '../core/combat';
@@ -18,8 +19,10 @@ import { COMBOS, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kin
 import { GLIDE_FALL, MARCH, StepCtl, behind, foeStepFor, qinggongOf } from './qinggong';
 import { BODY, clampArena, separate } from './action/bodies';
 import { FoeMind, type DashKind, type FoeView } from './action/mind';
+import { AVATAR, SIGNATURES, avatarText, type Signature } from '../core/signature';
+import { avatarAura, playAvatar, playSignature } from './three/fxSpecial';
 
-interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
+interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string; sig?: string } // sig: 전설 병기 전용기 (전설 id)
 interface Act { id: number; kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
 interface Actor { k: number; // 0: 나, 1~N: 적
 
@@ -57,7 +60,10 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
   const sideOf = (i: number) => (i === 0 ? F[0].S[0] : F[i - 1].S[1]);
   const maxOf = (i: number) => (i === 0 ? F[0].maxHp[0] : F[i - 1].maxHp[1]);
   const hps = () => F.map((_, k) => sideOf(k + 1).hp);
-  const [hud, setHud] = useState({ hp: hps(), me: sideOf(0).hp, tgt: 1, loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string });
+  const [hud, setHud] = useState({ hp: hps(), me: sideOf(0).hp, tgt: 1, loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string, sigUsed: false, avT: 0, avUsed: false });
+  // 한 전투에 한 번: 전설 병기 전용기(Q), 천마강림(R)
+  const [mySig] = useState<{ id: string; legend: string; s: Signature } | null>(() => { const l = sideOf(0).d.legend; return l && SIGNATURES[l.id] ? { id: l.id, legend: l.name, s: SIGNATURES[l.id] } : null; });
+  const [myAvatar] = useState(() => sideOf(0).d.avatar);
   // 내 경공: 대시·점프 방식
   const [qgInfo] = useState(() => qinggongOf(sideOf(0).d.move?.art ?? null, sideOf(0).d.move?.mastery ?? 0));
   const [says, setSays] = useState<[{ id: number; text: string; who: string } | null, { id: number; text: string; who: string } | null]>([null, null]);
@@ -166,6 +172,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       }
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0 && skills[n]) { loaded = loaded === n ? -1 : n; sfx.focus(1); }
+      if (e.code === 'KeyQ' && !e.repeat) castSignature(0);
+      if (e.code === 'KeyR' && !e.repeat) castAvatar(0);
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         if (A[0].pos.y <= 0.001) A[0].vy = qg.q.jumpV;
@@ -237,6 +245,48 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       return r;
     };
 
+    /** 이 인물의 전투(내 쪽은 공유하므로 아무 Battle이나): 나는 노리는 적의 Battle, 적 k는 자기 Battle */
+    const fbOf = (i: number) => F[(i === 0 ? tgt : i) - 1];
+    const sideIdx = (i: number): 0 | 1 => (i === 0 ? 0 : 1);
+    const avatarT = A.map(() => 0); // 천마강림 남은 초
+    const showBanner = (text: string, ms = 1300) => { setHud((h) => ({ ...h, banner: text })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), ms); };
+    /** 전설 병기 전용기 (Q): 치는 수는 비기처럼 큰 동작으로, 회복·진갑은 그 자리에서 */
+    const castSignature = (i: number) => {
+      const fb = fbOf(i), si = sideIdx(i), me = A[i];
+      const sig = fb.signatureOf(si), l = sideOf(i).d.legend;
+      if (!sig || !l) { if (i === 0) pop(me.pos, mySig ? '이미 썼다' : '전설 병기가 없다', 'info'); return; }
+      if (me.act?.big || me.down > 0) return;
+      if (!sig.power) {
+        const n0 = fb.events.length;
+        fb.act(si, { type: 'signature' });
+        const e = fb.events[n0];
+        playSignature(kit, l.id, me.pos.clone().setY(1.4), foeOf(i).pos.clone().setY(1.4), 0, { self: true, close: i === 0 });
+        sfx.gong(); sfx.heal(); kit.stop = 0.12;
+        if (e && e.dmg < 0) pop(me.pos, `+${-e.dmg}`, 'heal');
+        showBanner(`${names[i] ?? ''} · ${sig.name}`);
+        if (barks && talks(i)) voice(barks.shout(si, 'ultimate', sig.name));
+        syncHud();
+        return;
+      }
+      const o = fb.options(si)[0];
+      const skill: Skill = { slot: 0, move: { name: sig.name, tier: 'ultimate', power: sig.power, acc: sig.acc }, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: l.name, sig: l.id };
+      me.act = null; me.hurt = 0;
+      const d = toFoe(i); if (d.length() < 9) me.yaw = Math.atan2(d.x, d.z);
+      startAttack(i, skill);
+    };
+    /** 천마강림 (R): 마기가 내려와 몸이 커지고, AVATAR.secs초 동안 공격·속도·호신이 오른다 */
+    const castAvatar = (i: number) => {
+      const fb = fbOf(i), si = sideIdx(i);
+      if (!fb.canAvatar(si)) { if (i === 0) pop(A[i].pos, myAvatar ? (avatarT[0] > 0 ? '강림 중' : '이미 썼다') : '천마강림을 모른다', 'info'); return; }
+      fb.act(si, { type: 'avatar' });
+      avatarT[i] = AVATAR.secs;
+      playAvatar(kit, A[i].pos.clone(), i === 0);
+      sfx.gong(); kit.stop = 0.25; kit.shake = Math.max(kit.shake, 1.2);
+      showBanner(`${names[i] ?? ''} · 천마강림`, 1600);
+      if (talks(i)) speak(si, i === 0 ? '하늘의 마(魔)가 이 몸에 강림한다!' : '천마께서 내려오신다. 엎드려라!');
+      syncHud();
+    };
+
     /** 천마군림보 발걸음: 주변을 짓눌러 경공의 힘으로 피해를 준다 */
     const stomp = (i: number) => {
       const me = A[i];
@@ -293,7 +343,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       A[i].act = { id: ++actSeq, kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big, step: -1 };
       A[i].comboWin = 0;
       trails[i].color.copy(fxColor(skill.natures));
-      if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i] ?? ''} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
+      if (skill.sig) { kit.ring(A[i].pos.clone().setY(0.05), new THREE.Color('#ffd870'), 1.2, 0, 0.7); kit.qi(A[i].pos.clone().setY(1.2), new THREE.Color('#ffd870'), 30, 1.2); }
+      if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i] ?? ''} · ${skill.move.name}${skill.sig ? ' (전용기)' : ''}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
       if (skill.move.tier === 'finisher') A[i].cd[skill.move.name] = 4.5;
       if (barks && talks(i) && skill.move.tier !== 'move') voice(barks.shout(i === 0 ? 0 : 1, skill.move.tier, skill.move.name, skill.art));
     };
@@ -306,6 +357,10 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         return alive(j) && d.length() <= reach && facing(i).angleTo(d.clone().normalize()) < (act.big ? 1.2 : 0.9) && Math.abs(A[i].pos.y - A[j].pos.y) < 1.6;
       };
       const from = A[i].pos.clone().setY(1.4);
+      if (main && act.skill.sig) { // 전용기는 헛쳐도 쓴 것으로 친다
+        const hitAny = i > 0 ? inRange(0) : A.some((a) => a.k > 0 && inRange(a.k));
+        if (!hitAny) { sideOf(i).sigUsed = true; pop(A[i].pos, '전용기가 빗나갔다', 'miss'); }
+      }
       if (i > 0) {
         if (!inRange(0)) { if (main) kit.slash(from.clone().addScaledVector(facing(i), 1.4), fxColor(act.skill.natures), 0.7); return; }
         strikeOn(i, 0, act, main, false);
@@ -332,6 +387,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       if (A[vic].block) fb.S[vSide].stance = 'defend';
       const n0 = fb.events.length;
       if (sweep) fb.strike(aSide, act.skill.slot, act.skill.move, SWEEP.mult);
+      else if (act.skill.sig) fb.act(aSide, { type: 'signature' });
       else {
         fb.act(aSide, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : att === 0 ? 1 : 0 });
         fb.S[aSide].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
@@ -341,9 +397,10 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       for (const e of evs) {
         const tIdx = e.side === aSide ? vic : att; // 맞은 인물 (반격이면 거꾸로)
         const tgtA = A[tIdx];
-        if (e.miss) { pop(tgtA.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); continue; }
+        if (e.miss) { pop(tgtA.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); if (act.skill.sig && e.tier === 'signature') playSignature(kit, act.skill.sig, from, to, 0, { miss: true, close: true }); continue; }
         if (e.dmg <= 0) continue;
         kit.play({ ...q, crit: e.crit }, from, to, 0);
+        if (act.skill.sig && e.tier === 'signature') playSignature(kit, act.skill.sig, from, to, 0, { close: true });
         pop(tgtA.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, act.big ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
         const away = d.clone().normalize().multiplyScalar(e.side === aSide ? 1 : -1);
         if (e.note === '막아냄') {
@@ -404,7 +461,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         if (c.attack === 'combo') { if (foeBasics(i).length) startCombo(i); }
         else {
           const { action } = fb.auto(1);
-          if (action.type === 'attack') {
+          if (action.type === 'avatar') castAvatar(i);
+          else if (action.type === 'signature') castSignature(i);
+          else if (action.type === 'attack') {
             const o = fb.options(1).find((x) => x.slot === action.slot) ?? fb.options(1)[0];
             if (action.move.tier === 'move') startCombo(i);
             else startAttack(i, { slot: action.slot, move: action.move, family: (o?.art.family ?? 'fist') as FxReq['family'], natures: o?.art.natures ?? [], art: o?.art.name ?? '' });
@@ -467,6 +526,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
           clickQ = false;
         }
         if (qg.tick(dt, me.pos.y <= 0.001).stomp) stomp(0);
+        // 천마강림 시간: 다 되면 강림 전 능력으로 돌아간다
+        for (let i = 0; i <= N; i++) if (avatarT[i] > 0 && (avatarT[i] -= dt) <= 0) { fbOf(i).endAvatar(sideIdx(i)); pop(A[i].pos, '강림이 걷혔다', 'info'); kit.inkPuff(A[i].pos.clone().setY(1.2), 1.2, 0, '#2a0008'); }
         stepActor(0, wish.lengthSq() ? wish.normalize() : wish, dt, 5.2 * spd(0) * qg.q.runMult * (qg.march > 0 ? MARCH.speed : gliding ? 1.5 : 1));
         // ── 적 (쓰러진 적은 누워 있다)
         for (let i = 1; i <= N && !b.done; i++) {
@@ -497,7 +558,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       hudT -= raw;
       if (hudT <= 0) {
         hudT = 0.1;
-        setHud((h) => ({ ...h, hp: hps(), me: sideOf(0).hp, tgt, loaded, dashCd: qg.march > 0 ? 0 : qg.cooldown, charges: qg.charges, march: qg.march, cds: skills.map((s) => s.move.tier === 'ultimate' ? (sideOf(0).ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
+        setHud((h) => ({ ...h, sigUsed: sideOf(0).sigUsed, avT: avatarT[0], avUsed: sideOf(0).avatarUsed, hp: hps(), me: sideOf(0).hp, tgt, loaded, dashCd: qg.march > 0 ? 0 : qg.cooldown, charges: qg.charges, march: qg.march, cds: skills.map((s) => s.move.tier === 'ultimate' ? (sideOf(0).ultUsed[s.slot] ? -1 : 0) : A[0].cd[s.move.name] ?? 0) }));
       }
     };
 
@@ -576,6 +637,10 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
       r.root.rotation.y = a.yaw + spin;
       r.set(st, frameDt, now);
+      // 천마강림: 한층 커진 몸 + 흘러넘치는 마기
+      const av = sideOf(i).avatar > 0 && !down;
+      r.root.scale.setScalar(THREE.MathUtils.lerp(r.root.scale.x, av ? 1.12 : 1, Math.min(1, frameDt * 4)));
+      if (av && ghostNow) avatarAura(kit, a.pos);
       if (r.ghostable && (a.dash > 0 || (i === 0 && gliding) || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
       r.root.updateMatrixWorld(true);
       trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
@@ -585,8 +650,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       }
       const red = a.hurt > 0.15;
       const glow = a.act?.big ? 0.5 : a.dodge > 0 ? 0.3 : 0;
-      r.tint(red ? '#c0281c' : glow ? '#e0b040' : null, red ? 0.6 : glow);
-      (r.aura.material as THREE.MeshBasicMaterial).opacity = a.act?.big ? 0.85 : 0;
+      const av2 = sideOf(i).avatar > 0 && !down;
+      r.tint(red ? '#c0281c' : glow ? '#e0b040' : av2 ? '#5a0010' : null, red ? 0.6 : glow || (av2 ? 0.35 : 0));
+      (r.aura.material as THREE.MeshBasicMaterial).opacity = a.act?.big ? 0.85 : av2 ? 0.45 : 0;
       r.aura.scale.setScalar(1 + ((now * 1.5) % 1) * 0.6);
     }
 
@@ -605,7 +671,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
   const pct = (hp: number, max: number) => `${Math.max(0, hp / max) * 100}%`;
   const meMax = F[0].maxHp[0];
   return (
-    <div className="action">
+    <div className={`action ${hud.avT > 0 ? 'demon-on' : ''}`}>
       <div ref={host} className="action-canvas" />
       <div className="ahud top">
         <div className="ahp me">
@@ -638,6 +704,20 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
             </div>
           );
         })}
+        {mySig && (
+          <div className={`askill sig ${hud.sigUsed ? 'cool' : ''}`} title={`${mySig.legend} 전용기 · 한 전투에 한 번. ${mySig.s.desc}`}>
+            <kbd>Q</kbd>
+            <span className="move-name">{mySig.s.name}</span>
+            <span className="small">{hud.sigUsed ? '사용함' : '전용기'}</span>
+          </div>
+        )}
+        {myAvatar && (
+          <div className={`askill demon ${hud.avT > 0 ? 'on' : hud.avUsed ? 'cool' : ''}`} title={`천마강림 · 한 전투에 한 번. ${avatarText(myAvatar.mastery)}`}>
+            <kbd>R</kbd>
+            <span className="move-name">천마강림</span>
+            <span className="small">{hud.avT > 0 ? `${hud.avT.toFixed(1)}초` : hud.avUsed ? '사용함' : '변신'}</span>
+          </div>
+        )}
         <div className={`askill dash ${hud.dashCd > 0 ? 'cool' : ''}`} title={qgInfo.label}>
           <kbd>Shift</kbd>
           <span className="move-name">{qgInfo.march ? (hud.march > 0 ? '군림 중' : '군림보') : qgInfo.blink ? '배후 이동' : '대시'}</span>
@@ -655,6 +735,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
               <tr><td>왼클릭</td><td>공격</td><td>오른클릭</td><td>방어 (누르는 동안)</td></tr>
               <tr><td>Shift</td><td>대시 (무적)</td><td>Space</td><td>점프</td></tr>
               <tr><td>1~4</td><td colSpan={3}>절초·비기 장전 → 왼클릭으로 발동</td></tr>
+              {mySig && <tr><td>Q</td><td colSpan={3}>전용기 「{mySig.s.name}」 (한 전투에 한 번)</td></tr>}
+              {myAvatar && <tr><td>R</td><td colSpan={3}>천마강림: {AVATAR.secs}초 동안 변신 (한 전투에 한 번)</td></tr>}
               {N > 1 && <tr><td>Tab</td><td colSpan={3}>노릴 적 고정·바꾸기 (안 누르면 보는 쪽의 가까운 적)</td></tr>}
               <tr><td>경공</td><td colSpan={3}>{qgInfo.name ? `${qgInfo.name}: ` : ''}{qgInfo.label}</td></tr>
             </tbody></table>

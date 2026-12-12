@@ -599,3 +599,24 @@ body:has(.overlay.full) .toasts, body:has(.action) .toasts { z-index: 40; }
 /* 승리 뒤 처분 창: 모진 선택지는 붉은 띠만 둘러 무겁지 않게 */
 .aftermath-choices .btn.harsh { border-left: 4px solid var(--seal); color: var(--ink); }
 .aftermath-choices .btn.harsh:hover { background: color-mix(in srgb, var(--seal) 10%, transparent); }
+/* 전설 병기 전용기 · 천마강림 */
+.actions-special { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.actions-special .btn { flex: 1 1 180px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.actions-special .mcard-tier { font-size: 0.72rem; padding: 1px 6px; border-radius: 8px; background: rgba(0, 0, 0, 0.18); }
+.btn.sig { background: linear-gradient(135deg, #8a6414, #c89a30); color: #fffaf0; border-color: #8a6414; }
+.btn.demon { background: linear-gradient(135deg, #1a0006, #8a1018 60%, #b0101f); color: #ffe8e0; border-color: #5a0010; box-shadow: 0 0 10px rgba(176, 16, 31, 0.45); }
+.btn.sig:disabled, .btn.demon:disabled { filter: grayscale(0.7); opacity: 0.55; box-shadow: none; }
+.cutin.sig { background: linear-gradient(90deg, transparent, rgba(60, 40, 6, 0.94) 15%, rgba(60, 40, 6, 0.94) 85%, transparent); }
+.cutin.sig .cutin-move { color: #ffd870; text-shadow: 0 0 12px rgba(255, 200, 80, 0.7); }
+.cutin.sig .cutin-who::before { content: '傳說 · '; }
+.cutin.demon { background: radial-gradient(ellipse at center, rgba(90, 0, 16, 0.96) 0%, rgba(20, 0, 4, 0.94) 60%, transparent 100%); animation-duration: 1.3s; }
+.cutin.demon .cutin-move { color: #ff3040; font-size: clamp(2.4rem, 10vw, 3.8rem); letter-spacing: 0.3em; text-shadow: 0 0 18px rgba(255, 30, 50, 0.85), 0 0 3px #000; animation: avatar-in 1.3s ease-out; }
+@keyframes avatar-in { 0% { transform: scale(1.8); opacity: 0; filter: blur(6px); } 25% { transform: scale(1); opacity: 1; filter: blur(0); } 100% { transform: scale(1.04); } }
+.avatar-chip { margin-left: 6px; font-size: 0.7rem; padding: 0 6px; vertical-align: middle; animation: avatar-pulse 1.2s ease-in-out infinite; }
+@keyframes avatar-pulse { 50% { box-shadow: 0 0 8px rgba(176, 16, 31, 0.6); } }
+.askill.sig { border-color: #c89a30; } .askill.sig .move-name { color: #8a6414; }
+.askill.demon { border-color: #b0101f; } .askill.demon .move-name { color: #a8101f; }
+.askill.demon.on { box-shadow: 0 0 12px rgba(255, 40, 60, 0.8); }
+.action.demon-on .action-canvas { filter: saturate(1.25) contrast(1.08); }
+.action.demon-on::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(120, 0, 16, 0.55); animation: avatar-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cutin.demon .cutin-move, .avatar-chip, .action.demon-on::after { animation: none; } }
