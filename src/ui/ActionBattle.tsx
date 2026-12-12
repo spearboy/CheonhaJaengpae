@@ -3,6 +3,8 @@
 // 다대일(Melee): 인물 0번이 나, 1~N번이 적. 적 k번은 fights[k-1](1:1 Battle, 내 쪽은 공유)로 피해를 계산한다.
 // 적은 한꺼번에 둘까지만 덤비고(공격 순번), 나머지는 둘레를 돌며 틈을 본다. 내 큰 동작은 곁의 적도 휩쓴다.
 // 장착한 경공에 따라 Shift·Space가 달라진다 (qinggong.ts: 연속 대시·배후 이동·다단 도약·활강·천마군림보)
+// 적의 공격에는 짧은 예비 동작(몸이 붉게 번쩍임)이 붙어 사람이 보고 막거나 피할 수 있다 (action/tuning.ts, 측정은 action/difficulty.test.ts)
+// 저스트 회피: 적의 타격이 닿기 직전에 Shift로 피하면 적의 시간이 잠깐 느려지고, 그사이 1~4로 쓴 기술은 적 앞으로 파고들어 반드시 맞는다
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Battle, BattleEvent } from '../core/combat';
@@ -18,9 +20,10 @@ import { COMBOS, MOTIONS, effFamily, kindOf, motionOf, sample, scenery, type Kin
 import { GLIDE_FALL, MARCH, StepCtl, behind, foeStepFor, qinggongOf } from './qinggong';
 import { BODY, clampArena, separate } from './action/bodies';
 import { FoeMind, type DashKind, type FoeView } from './action/mind';
+import { JUST, TUNING } from './action/tuning';
 
 interface Skill { slot: 0 | 1; move: MoveInfo; family: FxReq['family']; natures: FxReq['natures']; art: string }
-interface Act { id: number; kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number } // step: 연속기 몇 타째(0~2), 스킬은 -1
+interface Act { id: number; kind: 'attack'; motion: Motion; dur: number; t: number; hitIdx: number; skill: Skill; big: boolean; step: number; sure?: boolean } // step: 연속기 몇 타째(0~2), 스킬은 -1. t가 음수면 예비 동작 중. sure: 저스트 회피 반격(반드시 맞음)
 interface Actor { k: number; // 0: 나, 1~N: 적
 
   pos: THREE.Vector3; vy: number; yaw: number; act: Act | null;
@@ -57,7 +60,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
   const sideOf = (i: number) => (i === 0 ? F[0].S[0] : F[i - 1].S[1]);
   const maxOf = (i: number) => (i === 0 ? F[0].maxHp[0] : F[i - 1].maxHp[1]);
   const hps = () => F.map((_, k) => sideOf(k + 1).hp);
-  const [hud, setHud] = useState({ hp: hps(), me: sideOf(0).hp, tgt: 1, loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string });
+  const [hud, setHud] = useState({ hp: hps(), me: sideOf(0).hp, tgt: 1, loaded: -1, cds: [0, 0, 0, 0], dashCd: 0, charges: 1, march: 0, banner: '' as string, just: false, flash: 0 });
   // 내 경공: 대시·점프 방식
   const [qgInfo] = useState(() => qinggongOf(sideOf(0).d.move?.art ?? null, sideOf(0).d.move?.mastery ?? 0));
   const [says, setSays] = useState<[{ id: number; text: string; who: string } | null, { id: number; text: string; who: string } | null]>([null, null]);
@@ -151,6 +154,11 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
     let actSeq = 0;
     const autoBlock = A.map(() => 0); // 자동 판단이 '방어'를 골랐을 때 막는 시간
 
+    /** 기술을 지금 쓸 수 있나. 저스트 회피 중(justOn)에는 절초 재사용 대기를 무시한다 (비기는 한 판에 한 번) */
+    const usable = (n: number, justOn = false) => {
+      const s = skills[n];
+      return s.move.tier === 'ultimate' ? !sideOf(0).ultUsed[s.slot] : justOn || !(A[0].cd[s.move.name] > 0);
+    };
     // 입력
     const keys = new Set<string>();
     // 카메라는 내 인물 뒤에서 적을 바라보게 시작한다
@@ -165,13 +173,18 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         return;
       }
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
-      if (n >= 0 && skills[n]) { loaded = loaded === n ? -1 : n; sfx.focus(1); }
+      if (n >= 0 && skills[n] && just > 0 && usable(n, true)) counterQ = n; // 저스트 회피 중에는 누르자마자 반격
+      else if (n >= 0 && skills[n]) { loaded = loaded === n ? -1 : n; sfx.focus(1); }
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         if (A[0].pos.y <= 0.001) A[0].vy = qg.q.jumpV;
         else if (qg.airJump()) { A[0].vy = qg.q.jumpV * 0.85; kit.ring(A[0].pos.clone(), new THREE.Color('#d8ecff'), 0.7); sfx.miss(); } // 허공을 한 번 더 딛는다
       }
-      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) stepPress(0);
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+        const j = justFrom();
+        const r = stepPress(0);
+        if (j && (r === 'dash' || r === 'blink')) startJust(j);
+      }
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
     const mm = (e: MouseEvent) => { if (paused) return; yaw -= e.movementX * 0.0032; pitch = Math.max(-0.2, Math.min(0.9, pitch + e.movementY * 0.0026)); };
@@ -268,6 +281,53 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
     const foeBasics = (i: number) => { const o = foeOpts[i]; return o ? o.moves.filter((m) => m.tier === 'move').map((m) => ({ slot: o.slot, move: m as MoveInfo, family: o.art.family as FxReq['family'], natures: o.art.natures, art: o.art.name })) : []; };
     /** 이 인물의 외침을 낼까: 나와 우두머리(1번)만 말한다 */
     const talks = (i: number) => i <= 1;
+    /** 적이 기를 모은다: 발밑에 붉은 고리 (몸은 drawActor에서 붉게 번쩍인다) */
+    const tell = (i: number) => kit.ring(A[i].pos.clone().setY(0.05), new THREE.Color('#e0502a'), 0.55, 0, 0.3);
+
+    // ── 저스트 회피
+    let just = 0, justCd = 0, justFoe = 0, counterFoe = 0, counterHold = false, cine = 0, counterQ = -1;
+    /** 지금 피하면 저스트인 적: 타격이 JUST.window초 안에 닿고, 그 공격 사거리 안에 있다 */
+    const justFrom = () => {
+      if (just > 0 || justCd > 0 || counterHold) return 0;
+      for (let j = 1; j <= N; j++) {
+        const a = A[j].act;
+        if (!alive(j) || !a || a.hitIdx >= a.motion.hits.length) continue;
+        const u = a.motion.hits[a.hitIdx] * a.dur - a.t;
+        const reach = reachOf(effFamily(a.skill.family, looks[j].weapon), a.big) + JUST.reachPad;
+        if (u > 0 && u <= JUST.window && toA(j, 0).length() <= reach) return j;
+      }
+      return 0;
+    };
+    const startJust = (j: number) => {
+      just = JUST.time; justCd = JUST.cooldown; justFoe = j;
+      kit.stop = Math.max(kit.stop, 0.07);
+      const c = new THREE.Color('#8fc8ff');
+      kit.ghost(rigs[0].root, c, 0.7);
+      kit.ring(A[0].pos.clone().setY(0.05), c, 1.6, 0, 0.7);
+      pop(A[0].pos, '간발', 'just');
+      sfx.miss(); sfx.focus(2);
+      setHud((h) => ({ ...h, just: true }));
+    };
+    /** 반격: 느려진 적 앞으로 파고들어 장전한 기술을 반드시 맞힌다 */
+    const counter = (n: number) => {
+      const s = skills[n], me = A[0];
+      const j = alive(justFoe) ? justFoe : tgt, foe = A[j];
+      const back = toA(j, 0).setY(0); if (back.lengthSq() < 1e-6) back.set(0, 0, 1); back.normalize();
+      kit.ghost(rigs[0].root, new THREE.Color('#8fc8ff'), 0.5); kit.dust(me.pos.clone(), 0.8);
+      me.pos.set(foe.pos.x + back.x * 1.3, 0, foe.pos.z + back.z * 1.3); me.vy = 0;
+      me.yaw = Math.atan2(-back.x, -back.z);
+      yaw = Math.atan2(back.x, back.z) + 1.15; // 카메라는 옆으로 크게 비껴 둘을 함께 담는다
+      me.act = null; me.hurt = 0; me.down = 0; me.dash = 0;
+      startAttack(0, s);
+      const act = A[0].act as Act | null;
+      if (act) act.sure = true;
+      counterFoe = j; counterHold = true; just = 0; cine = 1.1;
+      kit.stop = 0.28; kit.shake = Math.max(kit.shake, 0.5);
+      kit.ring(foe.pos.clone().setY(0.05), new THREE.Color('#ffffff'), 2.2, 0, 0.6); kit.sparks(foe.pos.clone().setY(1.2), new THREE.Color('#bfe0ff'), 30, 1.2);
+      sfx.gong();
+      setHud((h) => ({ ...h, just: false, flash: h.flash + 1, banner: `반격 · ${s.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100);
+    };
+
     const startCombo = (i: number) => {
       const a = A[i];
       const list = i === 0 ? basics : foeBasics(i);
@@ -276,7 +336,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       const skill = list[step % list.length];
       const motion = looks[i].beast ? MOTIONS.punch[0] : COMBOS[kinds[i]][step];
       const dur = [0.36, 0.4, 0.58][step] / spd(i) * (kinds[i] === 'blade' || kinds[i] === 'staff' ? 1.15 : 1);
-      a.act = { id: ++actSeq, kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big: false, step };
+      const windup = i === 0 ? 0 : step === 0 ? TUNING.foeWindup[0] : TUNING.foeChainWindup;
+      a.act = { id: ++actSeq, kind: 'attack', motion, dur, t: -windup, hitIdx: 0, skill, big: false, step };
+      if (windup >= 0.1) tell(i);
       a.next = (step + 1) % 3;
       a.queued = false;
       trails[i].color.copy(fxColor(skill.natures));
@@ -290,7 +352,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       const motion = looks[i].beast ? MOTIONS.punch[0] : motionOf(q, looks[i].weapon);
       const base = big ? 0.8 : 0.42;
       const dur = base / (big ? 1 : spd(i) * (i === 0 ? 1.05 : 1));
-      A[i].act = { id: ++actSeq, kind: 'attack', motion, dur, t: 0, hitIdx: 0, skill, big, step: -1 };
+      const windup = i === 0 ? 0 : TUNING.foeWindup[big ? 2 : 1];
+      A[i].act = { id: ++actSeq, kind: 'attack', motion, dur, t: -windup, hitIdx: 0, skill, big, step: -1 };
+      if (windup > 0) tell(i);
       A[i].comboWin = 0;
       trails[i].color.copy(fxColor(skill.natures));
       if (big) { sfx.gong(); setHud((h) => ({ ...h, banner: `${names[i] ?? ''} · ${skill.move.name}` })); setTimeout(() => setHud((h) => ({ ...h, banner: '' })), 1100); kit.pillar(A[i].pos.clone(), fxColor(skill.natures), 1); kit.stop = 0.12; }
@@ -311,6 +375,8 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         strikeOn(i, 0, act, main, false);
         return;
       }
+      if (act.sure && alive(counterFoe)) { strikeOn(0, counterFoe, act, main, false); if (main) counterHold = false; return; } // 반격은 거리·방향과 상관없이 노린 적에게 닿는다
+      if (act.sure) counterHold = false;
       const hit = A.filter((a) => a.k > 0 && inRange(a.k)).sort((x, y) => (x.k === tgt ? -1 : y.k === tgt ? 1 : toA(0, x.k).length() - toA(0, y.k).length()));
       if (!hit.length) { if (main) kit.slash(from.clone().addScaledVector(facing(0), 1.4), fxColor(act.skill.natures), 0.7); return; }
       strikeOn(0, hit[0].k, act, main, false);
@@ -324,16 +390,17 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       const aSide: 0 | 1 = att === 0 ? 0 : 1, vSide: 0 | 1 = att === 0 ? 1 : 0;
       const d = toA(att, vic);
       const from = A[att].pos.clone().setY(1.4), to = A[vic].pos.clone().setY(1.4);
-      if (A[vic].dodge > 0) { if (main) { pop(A[vic].pos, '회피', 'miss'); sfx.miss(); const x = talks(vic) ? barks?.cue(vSide, 'evade') : null; if (x) speak(x.side, x.text); } return; }
+      if (A[vic].dodge > 0 && !act.sure) { if (main) { pop(A[vic].pos, '회피', 'miss'); sfx.miss(); const x = talks(vic) ? barks?.cue(vSide, 'evade') : null; if (x) speak(x.side, x.text); } return; }
       const q: FxReq = { side: aSide, family: effFamily(act.skill.family, looks[att].weapon), natures: act.skill.natures, tier: act.skill.move.tier, move: act.skill.move.name, art: act.skill.art };
       const heavy = act.big || act.step === 2;
       if (heavy) q.tier = act.big ? 'ultimate' : 'finisher';
       if (!main) { kit.play({ ...q, tier: 'move' }, from, to, 0); A[vic].hurt = Math.max(A[vic].hurt, 0.12); sfx.hit(false); return; }
-      if (A[vic].block) fb.S[vSide].stance = 'defend';
+      if (A[vic].block && !act.sure) fb.S[vSide].stance = 'defend';
+      if (act.sure) { fb.S[vSide].stance = null; fb.S[aSide].sureHit = true; }
       const n0 = fb.events.length;
       if (sweep) fb.strike(aSide, act.skill.slot, act.skill.move, SWEEP.mult);
       else {
-        fb.act(aSide, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : att === 0 ? 1 : 0 });
+        fb.act(aSide, { type: 'attack', slot: act.skill.slot, move: act.skill.move, focus: act.step === 2 ? 2 : att === 0 ? 1 : 0 }, false, act.sure ? JUST.power : 1);
         fb.S[aSide].cooldown = {}; // 쿨타임은 액션 쪽에서 시간으로 잰다
       }
       const evs = fb.events.slice(n0) as BattleEvent[];
@@ -344,7 +411,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         if (e.miss) { pop(tgtA.pos, '빗나감', 'miss'); sfx.miss(); kit.play({ ...q, miss: true }, from, to, 0); continue; }
         if (e.dmg <= 0) continue;
         kit.play({ ...q, crit: e.crit }, from, to, 0);
-        pop(tgtA.pos, `${e.crit ? '치명 ' : ''}${e.dmg}`, act.big ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
+        pop(tgtA.pos, `${act.sure ? '반격 ' : e.crit ? '치명 ' : ''}${e.dmg}`, act.big || act.sure ? 'ult' : e.crit ? 'crit' : act.skill.move.tier === 'finisher' ? 'fin' : 'dmg');
         const away = d.clone().normalize().multiplyScalar(e.side === aSide ? 1 : -1);
         if (e.note === '막아냄') {
           // 막았다: 병기 끝에서 불꽃이 튀고 몸이 밀린다
@@ -358,9 +425,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         if (e.crit) sfx.crit(); else sfx.hit(heavy);
         if (qgs[tIdx].march > 0) { tgtA.pos.addScaledVector(away, 0.15); continue; } // 군림보 중에는 흔들리지 않는다
         tgtA.hurt = Math.max(tgtA.hurt, heavy || e.crit ? 0.45 : 0.28);
-        if (tgtA.act && !tgtA.act.big) tgtA.act = null; // 비기 중에는 끊기지 않는다
-        tgtA.pos.addScaledVector(away, act.big ? 1.6 : act.step === 2 ? 1.1 : 0.4);
-        if (act.big || (act.step === 2 && e.crit)) { tgtA.down = 1.1; tgtA.hurt = 1.1; kit.dust(tgtA.pos.clone(), 1.2); } // 넘어뜨린다
+        if (tgtA.act && (!tgtA.act.big || act.sure)) tgtA.act = null; // 비기 중에는 끊기지 않는다 (반격은 끊는다)
+        tgtA.pos.addScaledVector(away, act.big || act.sure ? 1.6 : act.step === 2 ? 1.1 : 0.4);
+        if (act.big || act.sure || (act.step === 2 && e.crit)) { tgtA.down = 1.1; tgtA.hurt = 1.1; kit.dust(tgtA.pos.clone(), 1.2); } // 넘어뜨린다
       }
       fb.S[vSide].stance = null;
       if (vic > 0 && !alive(vic)) { pop(A[vic].pos, '쓰러짐', 'info'); A[vic].down = 99; A[vic].act = null; }
@@ -386,7 +453,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         foeReach: reachOf(effFamily(basics[0]?.family ?? 'fist', looks[0].weapon), false),
         hp: sideOf(i).hp / maxOf(i), foeHp: sideOf(0).hp / maxOf(0),
         busy: !!me.act || me.hurt > 0 || me.down > 0, hurt: me.hurt > 0,
-        comboStep: me.act ? me.act.step : -1, actProg: me.act ? me.act.t / me.act.dur : 0,
+        comboStep: me.act ? me.act.step : -1, actProg: me.act ? Math.max(0, me.act.t) / me.act.dur : 0,
         foeAct: ya && watched ? { id: ya.id, untilHit: (ya.motion.hits[0] ?? 0.5) * ya.dur - ya.t, spent: ya.hitIdx >= ya.motion.hits.length, big: ya.big } : null,
         foeDown: you.down > 0, foeBlocking: you.block, foeDodging: you.dodge > 0,
         blocked: me.blockHit > 0, dashReady: qgs[i].ready && me.dash <= 0,
@@ -439,6 +506,11 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       frameDt = dt; ghostT -= dt;
       ghostNow = ghostT <= 0; // 0.05초마다 잔상 하나
       if (ghostNow) ghostT = 0.09;
+      // 저스트 회피·반격 중에는 적의 시간만 느리게 흐른다
+      if (counterHold && !A[0].act?.sure) counterHold = false; // 반격이 끊겼으면 느려진 시간도 끝난다
+      const slowFoes = (just > 0 || counterHold) && !b.done;
+      const fdt = slowFoes ? dt * JUST.foeSlow : dt;
+      if (!paused) { justCd = Math.max(0, justCd - dt); cine = Math.max(0, cine - raw); if (just > 0) { just -= dt; if (just <= 0) setHud((h) => ({ ...h, just: false })); } }
       if (!b.done && !paused) {
         if (!opened && lines) { opened = true; speak(1, lines.open); if (lines.speaker !== 'beast') speak(0, lines.reply, 1400); }
         // ── 내 인물
@@ -450,13 +522,14 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         if (keys.has('KeyW')) wish.add(camF); if (keys.has('KeyS')) wish.sub(camF);
         if (keys.has('KeyD')) wish.add(camR); if (keys.has('KeyA')) wish.sub(camR);
         me.block = blocking && !me.act;
+        if (clickQ && just > 0 && loaded >= 0 && usable(loaded, true)) { counterQ = loaded; loaded = -1; clickQ = false; } // 장전해 둔 기술 + 클릭도 반격
+        if (counterQ >= 0) { const n = counterQ; counterQ = -1; if (just > 0 && usable(n, true)) counter(n); }
         if (clickQ && !me.act && me.hurt <= 0) {
           clickQ = false;
           let sk: Skill | undefined;
           if (loaded >= 0) {
             const s = skills[loaded];
-            const ready = s.move.tier === 'ultimate' ? !sideOf(0).ultUsed[s.slot] : !(me.cd[s.move.name] > 0);
-            if (ready) { sk = s; loaded = -1; } else { pop(me.pos, '아직 못 쓴다', 'info'); loaded = -1; }
+            if (usable(loaded)) { sk = s; loaded = -1; } else { pop(me.pos, '아직 못 쓴다', 'info'); loaded = -1; }
           }
           const d = toFoe(0);
           me.yaw = d.length() < 8 && camF.angleTo(d.clone().normalize()) < 1.3 ? Math.atan2(d.x, d.z) : Math.atan2(camF.x, camF.z);
@@ -471,9 +544,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         // ── 적 (쓰러진 적은 누워 있다)
         for (let i = 1; i <= N && !b.done; i++) {
           if (!alive(i)) { A[i].act = null; A[i].down = 99; A[i].hurt = 0; A[i].block = false; continue; }
-          const { move } = think(i, dt);
-          if (qgs[i].tick(dt, A[i].pos.y <= 0.001).stomp) stomp(i);
-          stepActor(i, move, dt, 4.6 * spd(i) * (0.8 + foeSkill[i] * 0.3) * qgs[i].q.runMult * (qgs[i].march > 0 ? MARCH.speed : 1));
+          const { move } = think(i, fdt);
+          if (qgs[i].tick(fdt, A[i].pos.y <= 0.001).stomp) stomp(i);
+          stepActor(i, move, fdt, 4.6 * spd(i) * (0.8 + foeSkill[i] * 0.3) * qgs[i].q.runMult * (qgs[i].march > 0 ? MARCH.speed : 1));
         }
         // 서로 겹치지 않게 (예전 식은 normalize 뒤 길이를 재서 오히려 서로 끌어당겼다). 쓰러진 몸은 밟고 지나간다
         const live = A.filter((a) => a.k === 0 || alive(a.k));
@@ -482,17 +555,20 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       }
       if (endT >= 0 && now - endT > 1.4) { endT = -2; onEnd(); }
       // ── 그리기
-      rigs.forEach((r, i) => drawActor(r, i));
+      rigs.forEach((r, i) => drawActor(r, i, i > 0 && slowFoes ? JUST.foeSlow : 1));
       if (mark.visible) { mark.position.set(A[tgt].pos.x, 0.04, A[tgt].pos.z); (mark.material as THREE.MeshBasicMaterial).color.set(lock ? '#e0503a' : '#d0a040'); mark.visible = N > 1 && alive(tgt) && !b.done; }
       sun.position.set(A[0].pos.x - 5, 10, A[0].pos.z + 6); sun.target.position.copy(A[0].pos);
       // 카메라: 내 인물 뒤
       const me = A[0];
-      const dist = 5.2;
-      const camPos = me.pos.clone().add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * dist, 1.6 + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist));
+      // 반격 연출: 둘 사이를 옆에서 낮게 잡는다
+      const focus = cine > 0 && alive(counterFoe) ? me.pos.clone().lerp(A[counterFoe].pos, 0.5) : me.pos;
+      const dist = cine > 0 ? 4.6 : 5.2;
+      const pt = cine > 0 ? 0.12 : pitch;
+      const camPos = focus.clone().add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pt) * dist, 1.6 + Math.sin(pt) * dist, Math.cos(yaw) * Math.cos(pt) * dist));
       if (cam.position.lengthSq() === 0) cam.position.copy(camPos);
-      cam.position.lerp(camPos, 0.35);
+      cam.position.lerp(camPos, cine > 0 ? 0.25 : 0.35);
       if (kit.shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.15 * kit.shake; cam.position.y += (Math.random() - 0.5) * 0.15 * kit.shake; }
-      cam.lookAt(me.pos.x, me.pos.y + 1.5, me.pos.z);
+      cam.lookAt(focus.x, me.pos.y + (cine > 0 ? 1.2 : 1.5), focus.z);
       stage.render();
       hudT -= raw;
       if (hudT <= 0) {
@@ -510,9 +586,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       // 공격 진행: 키프레임의 앞으로 나감(f)을 실제 이동으로 쓴다
       if (a.act) {
         const act = a.act;
-        const k0 = Math.min(1, act.t / act.dur);
+        const k0 = Math.min(1, Math.max(0, act.t) / act.dur);
         act.t += dt;
-        const k1 = Math.min(1, act.t / act.dur);
+        const k1 = Math.min(1, Math.max(0, act.t) / act.dur);
         const df = sample(act.motion, k1).f - sample(act.motion, k0).f;
         const fwd = facing(i);
         const d = toFoe(i);
@@ -556,12 +632,12 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       clampArena(a.pos, ARENA - 0.5);
     }
 
-    function drawActor(r: Body, i: number) {
+    function drawActor(r: Body, i: number, tscale = 1) {
       const a = A[i];
       let up = 0, spin = 0, swinging = false;
       let st: BodyState = { mode: 'idle' };
       if (a.act) {
-        const k = Math.min(1, a.act.t / a.act.dur);
+        const k = Math.min(1, Math.max(0, a.act.t) / a.act.dur);
         const s = sample(a.act.motion, k);
         up = s.up; spin = s.spin; swinging = k > 0.1 && k < 0.8;
         st = { mode: 'attack', k, motion: a.act.motion, kind: kinds[i], step: Math.max(0, a.act.step), big: a.act.big };
@@ -575,7 +651,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
       if (down) st = { mode: 'ko' }; else if (b.done) st = { mode: 'idle' };
       r.root.position.set(a.pos.x, a.pos.y + up, a.pos.z);
       r.root.rotation.y = a.yaw + spin;
-      r.set(st, frameDt, now);
+      r.set(st, frameDt * tscale, now);
       if (r.ghostable && (a.dash > 0 || (i === 0 && gliding) || (a.act?.big && a.act.t / a.act.dur < 0.7)) && ghostNow) kit.ghost(r.root, trails[i].color.clone().lerp(new THREE.Color('#ffffff'), 0.3));
       r.root.updateMatrixWorld(true);
       trails[i].update(r.tip.getWorldPosition(v), r.base.getWorldPosition(v2), swinging);
@@ -584,12 +660,17 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         else if (mindFlavor[i] && !r.beast && !down) kit.ambient(mindFlavor[i]!, a.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.7)), 1);
       }
       const red = a.hurt > 0.15;
+      const winding = i > 0 && !!a.act && a.act.t < 0; // 적의 예비 동작: 붉게 번쩍인다
       const glow = a.act?.big ? 0.5 : a.dodge > 0 ? 0.3 : 0;
-      r.tint(red ? '#c0281c' : glow ? '#e0b040' : null, red ? 0.6 : glow);
+      if (winding) r.tint('#ff4a1c', 0.45 + 0.3 * Math.sin(now * 40));
+      else if (i === 0 && (just > 0 || counterHold)) r.tint('#8fc8ff', 0.4);
+      else r.tint(red ? '#c0281c' : glow ? '#e0b040' : null, red ? 0.6 : glow);
       (r.aura.material as THREE.MeshBasicMaterial).opacity = a.act?.big ? 0.85 : 0;
       r.aura.scale.setScalar(1 + ((now * 1.5) % 1) * 0.6);
     }
 
+    // 개발 서버에서만: 브라우저 자동 확인용으로 저스트 회피 상태를 들여다본다
+    if (import.meta.env.DEV) (window as unknown as { __action?: unknown }).__action = { A, justFrom, state: () => ({ just, counterHold, cine, justCd }) };
     loop();
     return () => {
       cancelAnimationFrame(raf);
@@ -623,7 +704,9 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
           ))}
         </div>
       </div>
-      {hud.banner && <div className="abanner">{hud.banner}</div>}
+      {hud.just && <div className="ajust"><span>간발의 차 · <kbd>1</kbd>~<kbd>4</kbd> 기술로 반격</span></div>}
+      {hud.flash > 0 && <div key={hud.flash} className="aflash" />}
+      {hud.banner && <div className={`abanner ${hud.banner.startsWith('반격') ? 'counter' : ''}`}>{hud.banner}</div>}
       {([0, 1] as const).map((i) => says[i] && <div key={says[i]!.id} className={`asay ${i ? 'foe' : 'me'} ${i && N > 1 ? 'low' : ''}`}><b>{says[i]!.who}</b> “{says[i]!.text}”</div>)}
       <div className="crosshair" />
       {pops.map((p) => <span key={p.id} className={`apop pop ${p.kind}`} style={{ left: p.x, top: p.y }}>{p.text}</span>)}
@@ -631,7 +714,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
         {skills.map((s, n) => {
           const cd = hud.cds[n] ?? 0;
           return (
-            <div key={n} className={`askill ${s.move.tier} ${hud.loaded === n ? 'loaded' : ''} ${cd !== 0 ? 'cool' : ''}`}>
+            <div key={n} className={`askill ${s.move.tier} ${hud.loaded === n ? 'loaded' : ''} ${hud.just && cd >= 0 ? 'ready-counter' : cd !== 0 ? 'cool' : ''}`}>
               <kbd>{n + 1}</kbd>
               <span className="move-name">{s.move.name}</span>
               <span className="small">{cd < 0 ? '사용함' : cd > 0 ? `${cd.toFixed(1)}초` : s.move.tier === 'ultimate' ? '비기' : s.move.tier === 'finisher' ? '절초' : sideOf(0).d.arts[s.slot]?.art.name ?? ''}</span>
@@ -655,6 +738,7 @@ export default function ActionBattle({ b, looks, names, barks, lines, onEnd, onT
               <tr><td>왼클릭</td><td>공격</td><td>오른클릭</td><td>방어 (누르는 동안)</td></tr>
               <tr><td>Shift</td><td>대시 (무적)</td><td>Space</td><td>점프</td></tr>
               <tr><td>1~4</td><td colSpan={3}>절초·비기 장전 → 왼클릭으로 발동</td></tr>
+              <tr><td>간발</td><td colSpan={3}>적이 붉게 번쩍이면 공격이 온다. 닿기 직전에 Shift로 피하면 적이 느려지고, 그사이 1~4를 누르면 파고들어 반드시 맞힌다</td></tr>
               {N > 1 && <tr><td>Tab</td><td colSpan={3}>노릴 적 고정·바꾸기 (안 누르면 보는 쪽의 가까운 적)</td></tr>}
               <tr><td>경공</td><td colSpan={3}>{qgInfo.name ? `${qgInfo.name}: ` : ''}{qgInfo.label}</td></tr>
             </tbody></table>

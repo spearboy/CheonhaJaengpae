@@ -202,6 +202,8 @@ export interface Side {
   stepUlt: boolean;
   shieldHits: number;
   sureEvade: boolean;
+  /** 액션 저스트 회피 반격: 이번 행동은 빗나가지 않고 막기·회피 자세를 무시한다 */
+  sureHit: boolean;
   stance: 'evade' | 'defend' | null;
   items: Record<string, number>;
 }
@@ -228,7 +230,7 @@ export class Battle {
       const d = derive(f, foe);
       return {
         f, d, hp: d.hp, gauge: rng.range(0, 500), recovers: 0, burn: 0, poison: 0, bleed: 0, conds: f.loadout.conds.slice(0, 3), fired: new Set(),
-        moveIdx: [0, 0], ultUsed: [false, false], cooldown: {}, mindUlt: false, stepUlt: false, shieldHits: 0, sureEvade: false, stance: null, items,
+        moveIdx: [0, 0], ultUsed: [false, false], cooldown: {}, mindUlt: false, stepUlt: false, shieldHits: 0, sureEvade: false, sureHit: false, stance: null, items,
       };
     };
     this.S = [mk(a, b, { ...(opts.items ?? {}) }), mk(b, a, { ...(opts.foeItems ?? {}) })];
@@ -343,7 +345,8 @@ export class Battle {
     if (tr === 'heavy') acc -= 0.08;
     // 회피 자세는 크게 휘두르는 절초·비기를 더 잘 흘린다
     const evade = (foe.d.evade + (foe.stance === 'evade' ? this.stanceValue((1 - i) as 0 | 1, 'evade') * (heavy ? 1.5 : 1) : 0)) / 100 * (tr === 'sure' ? 0.5 : 1);
-    if (foe.sureEvade || !rng.chance(acc) || (!ignoreEvade && rng.chance(Math.min(0.85, evade)))) {
+    const sure = me.sureHit;
+    if (!sure && (foe.sureEvade || !rng.chance(acc) || (!ignoreEvade && rng.chance(Math.min(0.85, evade))))) {
       foe.sureEvade = false;
       const step = foe.d.move ? rng.pick(movesOf(foe.d.move.art).moves) : undefined;
       const dodged = foe.stance === 'evade';
@@ -367,7 +370,7 @@ export class Battle {
     if (legend?.type === 'demonsword' && foe.hp / foe.d.hp <= 0.3) dmg *= 1.2;
     if (me.f.constitution === 'berserk' && me.hp / me.d.hp <= 0.35) { dmg *= 1.2; extra = extra ?? '광혈'; }
     const brk = tr === 'breaker' ? 0.5 : 1; // 파진: 방어·호신강기를 절반만
-    if (foe.stance === 'defend') {
+    if (foe.stance === 'defend' && !sure) {
       dmg *= 1 - (this.stanceValue((1 - i) as 0 | 1, 'defend') / 100) * brk;
       // 예고된 절초·비기를 받아내면 피해를 절반 더 줄이고, 흐트러진 상대보다 먼저 움직인다
       if (heavy) { dmg *= 1 - 0.5 * brk; foe.gauge += 500 * brk; extra = brk < 1 ? '방어를 깨뜨림' : '받아내고 틈을 봄'; }
@@ -394,17 +397,19 @@ export class Battle {
   }
 
   /** 행동 실행. 끝나면 다음 초식을 미리 정해 둔다 (예고) */
-  act(i: 0 | 1, a: Action, allout = false) {
+  /** mult: 공격 위력 배율 (액션 저스트 회피 반격 등). 기본 1 */
+  act(i: 0 | 1, a: Action, allout = false, mult = 1) {
     const me = this.S[i];
     if (me.f.constitution === 'nine_yang' && me.hp > 0 && me.hp < me.d.hp) me.hp = Math.min(me.d.hp, me.hp + Math.round(me.d.hp * 0.015)); // 구양신체: 내 차례마다 1.5% 회복
     if (me.d.mind?.art.trait === 'regen' && me.hp > 0 && me.hp < me.d.hp) me.hp = Math.min(me.d.hp, me.hp + Math.round(me.d.hp * 0.008)); // 생생 심법
     this.S[i].stance = null; // 다른 행동을 하면 자세가 풀린다
-    this.doAct(i, a, allout);
+    this.doAct(i, a, allout, mult);
+    this.S[i].sureHit = false;
     this.S[(1 - i) as 0 | 1].stance = null; // 상대의 자세는 내 행동 하나를 받아내면 끝난다
     this.intent[i] = this.planMove(i, 0);
   }
 
-  private doAct(i: 0 | 1, a: Action, allout: boolean) {
+  private doAct(i: 0 | 1, a: Action, allout: boolean, mult = 1) {
     const me = this.S[i], foe = this.S[(1 - i) as 0 | 1];
     if (a.type === 'evade' || a.type === 'defend') {
       me.stance = a.type;
@@ -446,7 +451,7 @@ export class Battle {
     if (m.tier === 'finisher') me.cooldown[m.name] = 2;
     if (m.tier === 'move') me.moveIdx[a.slot]++;
     const focus = a.focus ?? 0;
-    let power = slot.atk * m.power * (allout ? 1.25 : 1) * [1, 1.06, 1.15][focus];
+    let power = slot.atk * m.power * (allout ? 1.25 : 1) * [1, 1.06, 1.15][focus] * mult;
     const acc = Math.min(1, m.acc + [0, 0.06, 0.15][focus]);
     const trait = slot.art.trait;
     this.hit(i, power, acc, slot.art.name, allout ? '전력' : focus === 2 ? '기세 완벽' : focus === 1 ? '기세' : undefined, { move: m.name, tier: m.tier, trait });
