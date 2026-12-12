@@ -420,6 +420,18 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .askill.loaded { transform: translateY(-8px); box-shadow: 0 0 0 3px #e0b040, 0 6px 16px rgba(0, 0, 0, 0.25); }
 .askill.cool { opacity: 0.45; }
 .abanner { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-family: 'Song Myung', serif; font-size: clamp(2rem, 5vw, 3.4rem); color: #f3ead8; background: linear-gradient(90deg, transparent, rgba(110, 20, 14, 0.9) 20%, rgba(110, 20, 14, 0.9) 80%, transparent); padding: 10px; letter-spacing: 0.15em; pointer-events: none; animation: cutin 1.1s ease-out forwards; }
+/* 저스트 회피: 시간이 느려진 동안 화면 가장자리가 푸르게 가라앉는다. 반격하면 흰 섬광 */
+.ajust { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(40, 90, 150, 0.38) 100%); animation: just-in 0.18s ease-out; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 104px; }
+.ajust span { font-family: 'Song Myung', serif; font-size: 1.25rem; letter-spacing: 0.08em; color: #f3ead8; background: rgba(24, 48, 82, 0.82); padding: 6px 16px; border-radius: 999px; animation: just-pulse 0.5s ease-in-out infinite alternate; }
+.ajust kbd { background: #f3ead8; color: #18304f; border: none; opacity: 1; }
+.aflash { position: absolute; inset: 0; pointer-events: none; background: #fffaf0; animation: counter-flash 0.45s ease-out forwards; }
+.abanner.counter { background: linear-gradient(90deg, transparent, rgba(24, 48, 82, 0.92) 20%, rgba(24, 48, 82, 0.92) 80%, transparent); }
+.askill.ready-counter { border-color: #6fa8e0; box-shadow: 0 0 0 3px rgba(111, 168, 224, 0.75), 0 0 14px rgba(111, 168, 224, 0.8); transform: translateY(-4px); }
+.action .apop.just { color: #2a5f9e; font-weight: 700; font-size: 1.6rem; text-shadow: 0 0 2px #fbf6ea, 0 0 6px #fbf6ea, 0 0 12px #fbf6ea; }
+@keyframes just-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes just-pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes counter-flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ajust, .ajust span, .aflash { animation: none; } .aflash { display: none; } }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(29, 24, 19, 0.6); pointer-events: none; }
 .apop { position: absolute; transform: translateX(-50%); }
 .apause { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 14, 6, 0.45); }
