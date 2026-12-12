@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { debugSetRealm } from './debug';
 import { acceptQuest, joinSect, learnArt, learnInfo, resolveQuest, travel } from './game';
 import { newGame } from './meta';
-import { ARTS, SECTS, ageOf, realmName, monthOf } from './rules';
-import { boardOf, stepDay } from './sim';
+import { ARTS, SECTS, ageOf, realmName, monthOf, statCap } from './rules';
+import { boardOf, stepDay, trainMonth } from './sim';
 import type { GameState } from './types';
 
 /** 단순한 자동 플레이어: 의뢰를 받고, 배울 수 있는 무공을 배우고, 시간을 흘린다 */
@@ -70,5 +71,32 @@ describe('초반 난이도', () => {
     console.log('초반 승률', total / 10);
     expect(total / 10).toBeGreaterThan(0.3);
     expect(total / 10).toBeLessThan(0.8);
+  });
+});
+
+describe('최고 경지 수련', () => {
+  const STATS = ['con', 'str', 'agi', 'int', 'qi'] as const;
+  const atStage = (st: number) => {
+    const s = newGame(0, { name: 't', origin: 'commoner', seed: 3 });
+    debugSetRealm(s, st);
+    for (const k of STATS) s.player.stats[k] = 40;
+    return s;
+  };
+  it('능력치가 덜 찬 채 등선 극에 올라도 수련하면 계속 올라 상한까지 찬다', () => {
+    const s = atStage(27);
+    const cap = statCap(27);
+    trainMonth(s, 1);
+    for (const k of STATS) expect(s.player.stats[k]).toBeGreaterThan(40);
+    for (let m = 0; m < 600; m++) trainMonth(s, 1);
+    for (const k of STATS) expect(s.player.stats[k]).toBeCloseTo(cap, 5);
+  });
+  it('등선 초입에서도 오르고, 아래 단계처럼 상한의 95% 부근에서 다음 단계를 기다린다', () => {
+    const s = atStage(25);
+    for (let m = 0; m < 600; m++) { s.player.enlightenProgress = 0; trainMonth(s, 1); } // 단계는 오르지 않게
+    expect(s.player.stage).toBe(25);
+    for (const k of STATS) {
+      expect(s.player.stats[k]).toBeGreaterThan(statCap(25) * 0.94);
+      expect(s.player.stats[k]).toBeLessThan(statCap(25));
+    }
   });
 });
