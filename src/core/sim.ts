@@ -13,6 +13,7 @@ import { makeAffair } from './actions/affairs';
 import { makeAlias, takenNames } from './names';
 import { makePerson } from './people';
 import { makeBoard, makeMission } from './quests';
+import { bandStage } from './foeRealm';
 import {
   ART, BODY, DAYS_PER_MONTH, MASTERY_MONTHS, affinity, SECT, SECTS, STAGE_MONTHS, agingCoef, ageOf, effectiveLifespan, enlightenChance, masteryCap, masteryFactor,
   leaderTitle, monthOf, realmIndex, realmName, statCap, tierOf,
@@ -194,7 +195,8 @@ export function spawnAscended(s: GameState) {
   const p = s.player;
   const exclude = p.membership?.sectId ?? p.pastSects[p.pastSects.length - 1] ?? null;
   const pool = SECTS.filter((x) => x.id !== exclude && !s.world.sects[x.id].destroyed);
-  const n = Math.min(pool.length, withWorldRng(s, (r) => r.int(5, 10)));
+  // 등선은 천하에 손꼽을 만큼만: 한두 명 (예전 5~10명은 생사경보다 많았다)
+  const n = Math.min(pool.length, withWorldRng(s, (r) => r.int(1, 2)));
   const chosen = withWorldRng(s, (r) => r.shuffle([...pool]).slice(0, n));
   for (const sect of chosen) {
     const id = `n${s.world.nextId++}`;
@@ -203,8 +205,8 @@ export function spawnAscended(s: GameState) {
     person.alias = withWorldRng(s, (r) => makeAlias(r, person, s.world.people));
     s.world.people[id] = person;
   }
-  notify(s, '등선 인물 출현', `천지의 기운이 요동친다. ${chosen.map((x) => x.name).join(', ')}에 등선의 경지에 이른 노괴들이 모습을 드러냈다.`, 'event', true);
-  chronicle(s, `등선 경지의 고수들이 ${chosen.length}개 문파에 나타났다.`, true);
+  notify(s, '등선 인물 출현', `천지의 기운이 요동친다. ${chosen.map((x) => x.name).join(', ')}에 등선의 경지에 이른 노괴${chosen.length > 1 ? '들이' : '가'} 모습을 드러냈다.`, 'event', true);
+  chronicle(s, `등선 경지의 고수가 ${chosen.map((x) => x.name).join(', ')}에 나타났다.`, true);
   refreshTop10(s);
 }
 
@@ -239,6 +241,13 @@ export function agePerson(p: Person, a: number) {
   for (const k of BODY) p.stats[k] = p.stats[k] * (1 - rate);
 }
 
+/**
+ * 세상 인물이 큰 경지의 벽을 넘을 때 붙는 배율. 생사경은 강호에 손꼽을 만큼만 있어야 해서 문턱을 크게 높인다 (추정치).
+ * 측정(시드 2개, 60년): 배율 없이 살아 있는 생사경이 1명에서 14명까지 늘었다.
+ */
+export const NPC_WALL: Record<number, number> = { 21: 0.08 };
+const npcWall = (stage: number) => NPC_WALL[stage] ?? 1;
+
 // ───────── 년 ─────────
 function stepYear(s: GameState) {
   const w = s.world;
@@ -255,7 +264,7 @@ function stepYear(s: GameState) {
       continue;
     }
     // NPC 성장: 젊을수록, 재능이 있을수록
-    if (p.stage < 24 && a < 65 && p.role !== 'ascended' && withWorldRng(s, (r) => r.chance(Math.min(0.9, (12 * p.talent) / STAGE_MONTHS[realmIndex(p.stage)] * 0.6)))) {
+    if (p.stage < 24 && a < 65 && p.role !== 'ascended' && withWorldRng(s, (r) => r.chance(Math.min(0.9, (12 * p.talent) / STAGE_MONTHS[realmIndex(p.stage)] * 0.6) * npcWall(p.stage)))) {
       p.stage++;
       const cap = statCap(p.stage);
       for (const k of ['con', 'str', 'agi', 'int', 'qi'] as const) p.stats[k] = Math.min(cap, p.stats[k] * 1.02);
@@ -344,7 +353,7 @@ function tournament(s: GameState) {
   const p = s.player;
   const q: Quest = {
     id: `q${s.world.nextId++}`, type: 'event', title: '무림대회', text: '5년에 한 번 열리는 무림대회가 하남에서 열린다. 세 번을 연달아 이기면 우승이다.', regionId: 'henan', client: '무림맹', target: '무림대회',
-    enemyStage: p.stage, enemyFamily: 'sword', enemySectId: null, enemyKind: 'evil', deadline: s.world.day + DAYS_PER_MONTH, silver: 300, fame: 500, days: 20, eventId: 'tournament',
+    enemyStage: bandStage(p.stage, 0, 'tournament'), enemyFamily: 'sword', enemySectId: null, enemyKind: 'evil', deadline: s.world.day + DAYS_PER_MONTH, silver: 300, fame: 500, days: 20, eventId: 'tournament',
     choices: [{ text: '대회에 나간다 (비무 3연전)', tags: { duel: 3 }, align: 0, fight: true, reward: 1 }, { text: '이번엔 나가지 않는다', tags: {}, align: 0, reward: 0 }],
   };
   p.activeQuests.push(q);

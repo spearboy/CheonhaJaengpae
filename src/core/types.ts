@@ -185,6 +185,8 @@ export interface Quest {
   /** 지역 패자 문파가 직접 청한 부탁 (power.ts): 이루면 그 문파와 가까워진다 */
   patronId?: string;
   enemy?: Person; // 정해진 상대 (수동 전투용)
+  /** 상대가 세상 인물이면 그 id (questEnemy가 세상 인물 그대로를 쓴다) */
+  enemyId?: string;
   bracket?: Person[]; // 무림대회 예선·준결승·결승 상대
   /** 다대일: 상대 수(2~5). 있으면 싸움이 다대일이 된다 (첫째가 우두머리 = enemy) */
   hordeSize?: number;
