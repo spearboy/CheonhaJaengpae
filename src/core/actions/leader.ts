@@ -1,11 +1,12 @@
 import { LEGEND } from '../../data/weapons';
 import { makeAlias } from '../names';
-import { ART, SECT, leaderTitle, realmName } from '../rules';
+import { ART, ARTS, SECT, leaderTitle, realmName } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type GameState, type Person, type Player, type SuccessionOffer, type Weapon } from '../types';
 import { PLAYER_ID } from './player';
 import { applyTags, busy, grantTitle } from './common';
 import { type FightOutcome, fight } from './battle';
+import { teachLeaderArts } from '../people';
 
 /** 문파의 신물: 우두머리 자리와 함께 넘어가는 전설 병기 (문파 이름 → 전설 id) */
 export const SECT_RELIC: Record<string, string> = { 천마신교: 'heavendemon' };
@@ -81,7 +82,8 @@ export function becomeLeader(s: GameState, prev?: Person | null, out?: FightOutc
   const lt = leaderTitle(m.sectId);
   const title = sect.name === '천마신교' ? '천마' : `${sect.name} ${lt}`;
   grantTitle(s, title);
-  notify(s, lt, `${sect.name}의 ${lt}이(가) 되었다. 이제 다른 문파를 복속시킬 수 있다.`, 'good', true);
+  const secret = ARTS.filter((a) => a.leaderOnly && a.sectId === m.sectId).map((a) => a.name);
+  notify(s, lt, `${sect.name}의 ${lt}이(가) 되었다. 이제 다른 문파를 복속시킬 수 있다.${secret.length ? ` ${lt}에게만 전하는 ${secret.join('·')}을(를) 수련 탭에서 전수받을 수 있다.` : ''}`, 'good', true);
   chronicle(s, `${p.name}이(가) ${sect.name}의 ${lt}에 올랐다.`, true, true);
   // 신물은 자리와 함께 넘어온다. 전임자가 죽었으면 유품으로 받는다
   const relic = relicOf(m.sectId);
@@ -95,6 +97,7 @@ export function becomeLeader(s: GameState, prev?: Person | null, out?: FightOutc
 export function installLeader(s: GameState, sectId: string, heir: Person, prev: Person | null) {
   const st = s.world.sects[sectId];
   heir.role = 'leader'; st.leaderId = heir.id;
+  if (heir.id !== s.player.id) teachLeaderArts(heir);
   if (!heir.alias && heir.id !== s.player.id) heir.alias = withWorldRng(s, (r) => makeAlias(r, heir, s.world.people));
   const relic = relicOf(sectId);
   if (prev && relic && heldLegends(prev).some((x) => x.legendId === relic)) moveLegend(s, prev, relic, heir);

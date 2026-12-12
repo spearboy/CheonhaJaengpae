@@ -84,6 +84,7 @@ p { margin: 0.3em 0; }
 .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px 1px 7px; background: var(--paper); white-space: nowrap; font-size: 0.8rem; line-height: 1.5; }
 .chip svg { color: var(--ink-2); }
 .chip.gold { border-color: var(--gold); background: var(--gold-soft); } .chip.gold svg { color: var(--gold); }
+.chip.seal { border-color: var(--seal); color: var(--seal); }
 .chip.warn { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); } .chip.warn svg { color: var(--seal); }
 .chip.good { border-color: var(--jade); color: var(--jade); background: var(--jade-soft); } .chip.good svg { color: var(--jade); }
 .chip.trait { border-color: var(--jade); color: var(--jade); }

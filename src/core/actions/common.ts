@@ -1,6 +1,6 @@
 import { FAMILY_WEAPON, GRADE_NAMES, WEAPON_TYPES, type WeaponGrade } from '../../data/weapons';
 import { TAG_ALIGN, TAG_NAMES, codeOf, judge } from '../discipline';
-import { ART, SECT, ageOf, artsOfSect } from '../rules';
+import { ART, SECT, ageOf, commonArtsOfSect } from '../rules';
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type Expulsion, type GameState, type Person, type Player, type Tag, type Weapon } from '../types';
 import { PLAYER_ID } from './player';
@@ -169,6 +169,6 @@ export function updateRank(s: GameState) {
 
 export function sectMainFamily(sectId: string) {
   const counts: Record<string, number> = {};
-  for (const a of artsOfSect(sectId)) if (a.family !== 'mind' && a.family !== 'movement') counts[a.family] = (counts[a.family] ?? 0) + 1;
+  for (const a of commonArtsOfSect(sectId)) if (a.family !== 'mind' && a.family !== 'movement') counts[a.family] = (counts[a.family] ?? 0) + 1;
   return (Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'sword') as ArtData['family'];
 }

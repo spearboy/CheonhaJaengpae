@@ -93,6 +93,8 @@ export function learnInfo(s: GameState, artId: string): LearnInfo {
   if (m.warnings >= 2) return { ok: false, reason: '근신 중에는 새 무공을 전수받지 못한다' };
   const need = unlockOf(a);
   if (m.sectFame < need) return { ok: false, reason: `문파 명성 ${need} 이상이 필요하다` };
+  if (a.leaderOnly && m.rank < 3) return { ok: false, reason: `${leaderTitle(m.sectId)}의 자리에 오른 자만 전수받는다` };
+  if (a.requires && !p.arts.some((k) => k.artId === a.requires)) return { ok: false, reason: `${ART[a.requires]?.name ?? '바탕 무공'}을(를) 먼저 익혀야 펼칠 수 있다` };
   if (a.grade === 'secret' && m.rank < 2) return { ok: false, reason: '비전은 장로급 이상에게만 전한다' };
   if (SECT[a.sectId].group === 'clan' && a.grade !== 'basic' && m.rank < 1) return { ok: false, reason: '세가의 핵심 무공은 가문이 인정한 사람(핵심 제자 이상)에게만 전한다' };
   return { ok: true, closesDescent: a.grade !== 'basic' && !m.learnedCore, ...conflictOf(s, a) };
@@ -113,7 +115,8 @@ export function learnRaw(s: GameState, artId: string, mastery = 0) {
   const p = s.player;
   p.arts.push({ artId, mastery });
   const a = ART[artId];
-  if (a.family === 'mind') { if (!p.loadout.mind || ART[p.loadout.mind].power < a.power) p.loadout.mind = artId; }
+  if (a.form) { /* 천마강림 같은 변신 무공은 칸에 두지 않는다 */ }
+  else if (a.family === 'mind') { if (!p.loadout.mind || ART[p.loadout.mind].power < a.power) p.loadout.mind = artId; }
   else if (a.family === 'movement') { if (!p.loadout.move || ART[p.loadout.move].power < a.power) p.loadout.move = artId; }
   else if (!p.loadout.attack[0]) p.loadout.attack[0] = artId;
   else if (!p.loadout.attack[1]) p.loadout.attack[1] = artId;
