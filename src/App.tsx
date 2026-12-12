@@ -1,8 +1,11 @@
 import { Suspense, lazy, useState } from 'react';
+import { initCloud } from './cloud/cloud';
 import { GameScreen } from './ui/Game';
 import { Title } from './ui/Title';
-import { getGame } from './ui/store';
+import { getGame, toast } from './ui/store';
 import { AskHost, ToastHost } from './ui/dialog';
+
+void initCloud(toast); // 저장된 로그인 확인 (설정이 없으면 아무것도 안 한다)
 
 const Lab = lazy(() => import('./ui/Lab'));
 const EmblemSheet = lazy(() => import('./ui/EmblemSheet'));

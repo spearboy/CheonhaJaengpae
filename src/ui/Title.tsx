@@ -14,7 +14,28 @@ import { Chip, Icon } from './Icon';
 import './Title.css';
 import { saveErrorText, saveNow, setGame, toast } from './store';
 import { ENDINGS } from '../core/endings';
-import { ask } from './dialog';
+import { ask, askChoice } from './dialog';
+import { CloudPanel } from './CloudPanel';
+import { cloud, flushCloud, syncNow, useCloud } from '../cloud/cloud';
+import type { Conflict } from '../cloud/sync';
+
+const whenText = (ms: number) => ms ? new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '시각 모름';
+function conflictSide(c: Conflict, side: 'local' | 'remote') {
+  const s = side === 'local' ? c.local : c.remote;
+  const at = whenText(side === 'local' ? c.localAt : c.remoteAt);
+  if (!s) return `(지움) · ${at}`;
+  if (c.key === 'cj-hall') return `기록 ${s.count ?? 0}개 · ${at} 저장`;
+  const min = Math.round((s.playMs ?? 0) / 60_000);
+  const hours = s.playMs === undefined ? '' : ` · 플레이 ${min < 60 ? `${min}분` : `${Math.floor(min / 60)}시간 ${min % 60}분`}`;
+  return `${s.name ?? '?'} · ${s.stage !== undefined ? realmName(s.stage) : '?'} · ${s.age ?? '?'}세 · ${s.date ?? ''}${hours} · ${at} 저장`;
+}
+/** 이 기기와 클라우드가 따로 바뀐 저장. 어느 쪽을 쓸지 묻는다 */
+async function askConflict(c: Conflict): Promise<'local' | 'remote' | null> {
+  const what = c.key === 'cj-hall' ? '명예의 전당' : `${Number(c.key.slice(-1)) + 1}번 슬롯`;
+  const r = await askChoice(`${what}이 이 브라우저와 클라우드에서 따로 바뀌었다. 고르지 않은 쪽은 사라진다.\n\n[이 브라우저]\n${conflictSide(c, 'local')}\n\n[클라우드]\n${conflictSide(c, 'remote')}`,
+    { title: '어느 저장을 쓸까', ok: '클라우드 것 쓰기', cancel: '이 브라우저 것 쓰기', icon: 'save' });
+  return r === null ? null : r ? 'remote' : 'local';
+}
 
 const HIDDEN_START = ['천외천', '무명곡', '황실무고'];
 const ORIGIN_ICON: Record<string, string> = { commoner: 'user', clan: 'sect', orphan: 'luck', merchant: 'coin' };
@@ -31,10 +52,16 @@ export function Title({ onStart }: { onStart: () => void }) {
     hallList().then(setHall, (e) => setErr(`명예의 전당을 읽지 못했다: ${saveErrorText(e)}`));
   };
   useEffect(reload, []);
+  const { user } = useCloud();
+  const userId = user?.id;
+  const sync = async () => { await syncNow(askConflict); reload(); };
+  // 로그인돼 있으면 (또는 방금 로그인하면) 클라우드와 맞춘다
+  useEffect(() => { if (userId) void sync(); }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const bg = asset('title');
   const face = asset('portrait-player');
 
   const play = async (slot: number) => {
+    if (cloud.user && cloud.status !== 'syncing') { await syncNow(askConflict); reload(); } // 다른 기기에서 그사이 진행했으면 받아 온다
     let g: GameState | null;
     try { g = await loadGame(slot); } catch (e) { setErr(`${slot + 1}번 슬롯을 불러오지 못했다: ${saveErrorText(e)}`); return; }
     if (!g) return;
@@ -85,7 +112,7 @@ export function Title({ onStart }: { onStart: () => void }) {
                 </div>
                 <div className="slot-acts">
                   <button className="btn" onClick={() => play(i)} aria-label="이어하기"><Icon name="play" size={15} /> 이어하기</button>
-                  <button className="btn sm ghost" aria-label="삭제" title="삭제" onClick={async () => { if (await ask(`${s.name}의 저장을 지운다. 되돌릴 수 없다.`, { title: '저장 지우기', ok: '지운다', danger: true })) { try { await deleteSlot(i); } catch (e) { setErr(`지우지 못했다: ${saveErrorText(e)}`); } reload(); } }}><Icon name="exit" size={15} /></button>
+                  <button className="btn sm ghost" aria-label="삭제" title="삭제" onClick={async () => { if (await ask(`${s.name}의 저장을 지운다.${user ? ' 클라우드에서도 지워진다.' : ''} 되돌릴 수 없다.`, { title: '저장 지우기', ok: '지운다', danger: true })) { try { await deleteSlot(i); void flushCloud(); } catch (e) { setErr(`지우지 못했다: ${saveErrorText(e)}`); } reload(); } }}><Icon name="exit" size={15} /></button>
                 </div>
               </>
             ) : (
@@ -109,11 +136,13 @@ export function Title({ onStart }: { onStart: () => void }) {
           try {
             const g = importSaveText(await f.text(), importSlot.current);
             await saveGame(g);
+            void flushCloud();
             setErr(null);
             reload();
           } catch (x) { setErr(`세이브 파일을 불러오지 못했다: ${saveErrorText(x)}`); }
         }} />
-        <div className="chips title-foot"><Chip icon="trophy">명예의 전당 {hall.length}/10</Chip><Hint>혼자 하는 무협 RPG. 저장은 이 브라우저에 남는다.</Hint></div>
+        <CloudPanel onSync={() => void sync()} />
+        <div className="chips title-foot"><Chip icon="trophy">명예의 전당 {hall.length}/10</Chip><Hint>{user ? '혼자 하는 무협 RPG. 저장은 이 브라우저와 클라우드에 함께 남는다.' : '혼자 하는 무협 RPG. 저장은 이 브라우저에 남는다. 로그인하면 클라우드에도 남는다.'}</Hint></div>
       </div>
     </div>
   );

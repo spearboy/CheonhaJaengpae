@@ -8,6 +8,7 @@ import { ENDINGS } from '../core/endings';
 import { hideGuide, showGuide } from '../core/guide';
 import { EVENT_DEFS } from '../core/events';
 import { exportSaveText, importSaveText, saveGame } from '../core/meta';
+import { flushCloud } from '../cloud/cloud';
 import { moveStats } from '../core/moves';
 import type { ArtData, ArtTrait, EndingId, Tag } from '../core/types';
 import { GRADE_FILTER_NAMES, filterArts, type ArtCategory, type GradeFilter } from '../core/artCategory';
@@ -81,7 +82,7 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
               </button>
             </div>
             <div className="tiles set-tiles">
-              <button className="tile" onClick={() => void saveNow(true)}><Icon name="save" size={22} />저장하기</button>
+              <button className="tile" onClick={async () => { if (await saveNow(true)) void flushCloud(); }}><Icon name="save" size={22} />저장하기</button>
               <button className="tile" onClick={exportSave}><Icon name="arrow" size={22} style={{ transform: 'rotate(90deg)' }} />파일로 내보내기</button>
               <button className="tile" onClick={() => fileRef.current?.click()}><Icon name="arrow" size={22} style={{ transform: 'rotate(-90deg)' }} />파일 불러오기</button>
               <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importSave(f); e.target.value = ''; }} />

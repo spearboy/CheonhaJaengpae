@@ -1,5 +1,4 @@
 // 저장, 명예의 전당, 회차·후속 세계, 무한의 탑 (기획서 '회차 플레이와 후속 세계', '캐릭터 슬롯과 명예의 전당', '무한의 탑')
-import { del, get, set } from 'idb-keyval';
 import { LEGEND } from '../data/weapons';
 import { REGIONS } from '../data/world';
 import { battle } from './combat';
@@ -9,6 +8,7 @@ import { Rng } from './rng';
 import { ART, SECT, ageOf, artsOfSect, leaderTitle, monthOf, realmIndex, realmName, sectByName, statCap } from './rules';
 import { agePerson } from './sim';
 import { hideGuide, initGuide } from './guide';
+import { HALL_KEY, readKey, slotKey, writeKey } from './storage';
 import { chronicle, notify } from './state';
 import type { EndingId, GameState, Person, Player } from './types';
 import { computeTop10, createWorld } from './worldgen';
@@ -50,7 +50,6 @@ export interface SlotMeta {
   savedAt: number;
 }
 
-const slotKey = (n: number) => `cj-slot-${n}`;
 
 /** 저장할 모양으로 바꾼다. 한 번 뿐인 알림과 직전 전투는 남기지 않는다 */
 export function toSaveData(s: GameState): GameState {
@@ -78,20 +77,24 @@ export function importSaveText(text: string, slot: number): GameState {
 }
 
 export async function saveGame(s: GameState) {
-  await set(slotKey(s.slot), toSaveData(s));
+  await writeKey(slotKey(s.slot), toSaveData(s));
 }
 export async function loadGame(slot: number): Promise<GameState | null> {
-  const g = await get(slotKey(slot));
+  const g = await readKey(slotKey(slot));
   return g ? fromSaveData(g) : null;
 }
-export async function deleteSlot(slot: number) { await del(slotKey(slot)); }
+export async function deleteSlot(slot: number) { await writeKey(slotKey(slot), null); }
 export async function slotList(): Promise<(SlotMeta | null)[]> {
   const out: (SlotMeta | null)[] = [];
   for (let i = 0; i < SLOTS; i++) {
-    const g = (await get(slotKey(i))) as GameState | undefined;
-    out.push(g ? { slot: i, name: g.player.name, stage: g.player.stage, age: ageOf(g.player, monthOf(g.world.day)), date: `${g.world.startYear + Math.floor(monthOf(g.world.day) / 12)}년`, alive: g.player.alive && !g.player.retired, savedAt: g.playMs } : null);
+    const g = (await readKey(slotKey(i))) as GameState | undefined;
+    out.push(g ? slotMetaOf(g, i) : null);
   }
   return out;
+}
+/** 슬롯 목록·충돌 창에 보일 요약 */
+export function slotMetaOf(g: GameState, slot = g.slot): SlotMeta {
+  return { slot, name: g.player.name, stage: g.player.stage, age: ageOf(g.player, monthOf(g.world.day)), date: `${g.world.startYear + Math.floor(monthOf(g.world.day) / 12)}년`, alive: g.player.alive && !g.player.retired, savedAt: g.playMs };
 }
 
 /**
@@ -120,13 +123,13 @@ function migrate(g: GameState): GameState {
   return g;
 }
 
-export async function hallList(): Promise<HallEntry[]> { return ((await get('cj-hall')) as HallEntry[] | undefined) ?? []; }
-async function saveHall(h: HallEntry[]) { await set('cj-hall', h); }
+export async function hallList(): Promise<HallEntry[]> { return ((await readKey(HALL_KEY)) as HallEntry[] | undefined) ?? []; }
+async function saveHall(h: HallEntry[]) { await writeKey(HALL_KEY, h); }
 
 /** 진행 중인 후속 세계가 있는 원본은 지우거나 덮어쓸 수 없다 */
 export async function sequelActive(hallId: string) {
   for (let i = 0; i < SLOTS; i++) {
-    const g = (await get(slotKey(i))) as GameState | undefined;
+    const g = (await readKey(slotKey(i))) as GameState | undefined;
     if (g?.player.sequelOf === hallId) return true;
   }
   return false;
