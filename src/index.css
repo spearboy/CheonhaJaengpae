@@ -42,6 +42,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* 두 번 탭 확대 막기 (모바일) */
 body {
   background: var(--paper);
   color: var(--ink);
@@ -373,8 +374,10 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .icon-badge { width: 38px; height: 38px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--paper-3); color: var(--ink-2); }
 
 /* 전투 조작 영역: 높이를 고정해 메뉴가 바뀌어도 무대가 흔들리지 않게 */
-.bctl { flex: none; height: 158px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.bctl { flex: none; min-height: 158px; max-height: 58vh; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .bctl > * { flex: none; }
+.bctl > :first-child { margin-top: auto; } /* 아래에 붙이되, 넘치면 위가 잘리지 않고 스크롤된다 (justify-content: flex-end는 위쪽을 잘라 버린다) */
+.bctl.sp { min-height: 202px; } /* 전용기·천마강림 줄 한 줄만큼. 내용이 더 길면(상대 기세가 두 줄 등) 칸이 늘고 무대가 줄어든다 */
 .mpanel { gap: 6px; }
 .mhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mhead .mtitle { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -391,7 +394,19 @@ body:has(.overlay.full) { overflow: hidden; } /* 전투 중 뒤 화면이 스크
 .mcard.ultimate { border-color: var(--seal); background: var(--seal-soft); } .mcard.ultimate .mcard-tier { border-color: var(--seal); color: var(--seal); }
 .mcard-stat { display: inline-flex; align-items: center; gap: 3px; font-size: 0.72rem; color: var(--ink-2); white-space: nowrap; }
 .mcard-dmg { font-size: 0.72rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-@media (max-width: 600px) { .bctl { height: 152px; } }
+@media (max-width: 600px) { .bctl { min-height: 152px; } .bctl.sp { min-height: 196px; } }
+/* 세로가 짧은 화면(작은 폰, 노트북 브라우저): 내 차례에는 대사를 접고 기록·무대를 줄여 선택지가 화면 안에 들어오게 */
+@media (max-height: 760px) {
+  .battle.choosing > .card { display: none; }
+  .modal.full .blog { height: 72px; }
+  .battle.choosing .stage { min-height: 140px; }
+}
+@media (max-height: 600px) {
+  .modal.full { padding-top: 8px; padding-bottom: 8px; }
+  .modal.full .battle { gap: 6px; }
+  .modal.full .blog { height: 52px; }
+  .battle.choosing .stage { min-height: 110px; }
+}
 
 /* 액션 전투: 화면 전체 */
 .action { position: fixed; inset: 0; z-index: 60; background: #ebe2cd; }
@@ -621,7 +636,11 @@ body:has(.overlay.full) .toasts, body:has(.action) .toasts { z-index: 40; }
 .aftermath-choices .btn.harsh:hover { background: color-mix(in srgb, var(--seal) 10%, transparent); }
 /* 전설 병기 전용기 · 천마강림 */
 .actions-special { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.actions-special .btn { flex: 1 1 180px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.actions-special { flex-wrap: nowrap; }
+.actions-special .btn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.actions-special .sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.actions-special .mcard-tier, .actions-special kbd, .actions-special .small { flex: none; }
+@media (max-width: 600px) { .actions-special .btn { padding: 6px 6px; gap: 4px; font-size: 0.86rem; } }
 .actions-special .mcard-tier { font-size: 0.72rem; padding: 1px 6px; border-radius: 8px; background: rgba(0, 0, 0, 0.18); }
 .btn.sig { background: linear-gradient(135deg, #8a6414, #c89a30); color: #fffaf0; border-color: #8a6414; }
 .btn.demon { background: linear-gradient(135deg, #1a0006, #8a1018 60%, #b0101f); color: #ffe8e0; border-color: #5a0010; box-shadow: 0 0 10px rgba(176, 16, 31, 0.45); }
