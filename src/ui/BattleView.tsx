@@ -315,7 +315,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
           {!b.events.length && <span className="muted">서로 기세를 살핀다…</span>}
         </div>
 
-        <div className="bctl">
+        <div className={`bctl ${hasSpecial(b) ? 'sp' : ''}`}>
         {finished ? (
           <div className="stack">
             <h3 style={{ textAlign: 'center', color: b.winner === 0 ? 'var(--jade)' : 'var(--seal)' }}>{b.winner === 0 ? '승리' : req.lethal ? '패배… 목숨이 다했다' : '패배'}</h3>
@@ -497,18 +497,24 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
         <div className="actions-special">
           {sigInfo && legend && (
             <button className="btn sig" disabled={!sig} title={`${legend.name} 전용기 · 한 전투에 한 번. ${sigInfo.desc}`} onClick={() => doManual(() => b.act(0, { type: 'signature' }))}>
-              <span className="mcard-tier">전용기</span> 「{sigInfo.name}」 {sig ? <kbd>5</kbd> : <span className="small">사용함</span>}
+              <span className="mcard-tier">전용기</span> <span className="sp-name">「{sigInfo.name}」</span> {sig ? <kbd>5</kbd> : <span className="small">사용함</span>}
             </button>
           )}
           {me0.d.avatar && (
             <button className="btn demon" disabled={!canAv} title={`천마강림 · 한 전투에 한 번. ${avatarText(me0.d.avatar.mastery)}`} onClick={() => doManual(() => b.act(0, { type: 'avatar' }))}>
-              <span className="mcard-tier">변신</span> 천마강림 {canAv ? <kbd>6</kbd> : <span className="small">{me0.avatar > 0 ? '강림 중' : '사용함'}</span>}
+              <span className="mcard-tier">변신</span> <span className="sp-name">천마강림</span> {canAv ? <kbd>6</kbd> : <span className="small">{me0.avatar > 0 ? '강림 중' : '사용함'}</span>}
             </button>
           )}
         </div>
       )}
     </div>
   );
+}
+
+/** 전용기·천마강림 줄이 붙는지. 붙으면 조작칸을 한 줄만큼 키워 위쪽 선택지가 잘리지 않게 한다 */
+function hasSpecial(b: Fightable): boolean {
+  const d = b.S[0].d;
+  return !!((d.legend && SIGNATURES[d.legend.id]) || d.avatar);
 }
 
 /** 상대가 다음에 쓰려는 수. 절초·비기는 방어로 받아내거나 회피로 흘려 반격할 때다 */
