@@ -56,6 +56,22 @@ function splatTex() {
 }
 const INK_C = new THREE.Color('#1a1410');
 
+/** 플립북: public/fx/<이름>.png (4×4칸, 흰색 + 투명도). scripts/fx/make_flipbooks.py가 만든다 */
+export type Sheet = 'burst' | 'smoke' | 'flame' | 'arc';
+const sheets = new Map<Sheet, THREE.Texture>();
+function sheetTex(name: Sheet) {
+  let t = sheets.get(name);
+  if (!t) {
+    t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}fx/${name}.png`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(0.25, 0.25);
+    sheets.set(name, t);
+  }
+  const c = t.clone(); // 칸 위치(offset)만 따로 쓴다. 그림은 함께 쓴다
+  c.repeat.set(0.25, 0.25);
+  return c;
+}
+
 /** 무공의 성격: 이름에서 먼저 찾고, 없으면 성질로 정한다. 무공마다 전용 이펙트를 붙인다 */
 export type Flavor = 'dragon' | 'taiji' | 'finger' | 'ice' | 'fire' | 'petal' | 'thunder' | 'sound' | 'lotus' | 'blood' | 'poison' | 'wind';
 const FLAVOR_NAME: [Flavor, RegExp][] = [
@@ -166,6 +182,24 @@ export class FxKit {
 
   clear() { this.list.forEach((f) => f.dispose()); this.list = []; }
 
+  /** 플립북 한 번 재생: 카메라를 보는 판에 16칸을 차례로. add면 빛처럼 더하고(섬광·불꽃), 아니면 덮는다(연기) */
+  flip(name: Sheet, at: THREE.Vector3, c: THREE.Color | string, size = 1, life = 0.4, delay = 0, opts: { add?: boolean; hdr?: number; rot?: number; rise?: number; opacity?: number; loops?: number } = {}) {
+    const { add = true, hdr = 2.2, rot = Math.random() * Math.PI * 2, rise = 0, opacity = 1, loops = 1 } = opts;
+    const tex = sheetTex(name);
+    const col = new THREE.Color(c);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+      map: tex, color: add ? col.multiplyScalar(hdr) : col, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+      blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
+    }));
+    this.add(m, life, (k, o) => {
+      const f = Math.min(15, Math.floor(((k * loops) % 1) * 16));
+      tex.offset.set((f % 4) * 0.25, 0.75 - Math.floor(f / 4) * 0.25);
+      o.position.copy(at).add(new THREE.Vector3(0, rise * k, 0));
+      o.lookAt(this.cam.position);
+      o.rotateZ(rot);
+    }, delay);
+  }
+
   /** 초승달 검기: 마른 붓으로 그은 기운 + 먹빛 그림자 */
   slash(at: THREE.Vector3, c: THREE.Color, size = 1, delay = 0, tiltZ = Math.random() * Math.PI) {
     const g = new THREE.PlaneGeometry(2.4 * size, 1.2 * size);
@@ -176,6 +210,7 @@ export class FxKit {
     core.scale.set(0.96, 0.9, 1);
     const grp = new THREE.Group();
     grp.add(ink, qi, core);
+    this.flip('arc', at, c, 2.6 * size, 0.3, delay, { rot: tiltZ + Math.PI * 0.25, hdr: 2.6 });
     grp.position.copy(at);
     grp.lookAt(this.cam.position);
     grp.rotateZ(tiltZ);
@@ -190,6 +225,7 @@ export class FxKit {
 
   /** 먹 연기: 묵직한 타격에 피어오르는 먹빛 뭉게 */
   inkPuff(at: THREE.Vector3, size = 1, delay = 0, color = '#2a2420') {
+    for (let i = 0; i < 2; i++) this.flip('smoke', at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.2 * i, (Math.random() - 0.5) * 0.5).multiplyScalar(size)), color, 2.2 * size, 1.0 + i * 0.2, delay + i * 0.06, { add: false, rise: 0.5 * size, opacity: 0.75 });
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, map: smokeTex(), transparent: true, opacity: 0.5, depthWrite: false }));
       const off = new THREE.Vector3((Math.random() - 0.5) * 0.8, Math.random() * 0.6, (Math.random() - 0.5) * 0.8).multiplyScalar(size);
@@ -371,6 +407,7 @@ export class FxKit {
 
   /** 발밑에서 이는 흙먼지 */
   dust(at: THREE.Vector3, size = 1, delay = 0) {
+    this.flip('smoke', at.clone().setY(0.35 * size), '#c9b896', 1.6 * size, 0.8, delay, { add: false, rise: 0.3, opacity: 0.55 });
     this.qi(at.clone().setY(0.15), new THREE.Color('#b9a98a'), 14, 0.9 * size, delay, 0.6);
   }
 
@@ -514,7 +551,8 @@ export class FxKit {
       case 'taiji': this.taiji(from.clone().lerp(to, 0.6), s, at - 0.1); break;
       case 'finger': this.finger(from, to, c, big ? 6 : r.tier === 'finisher' ? 3 : 1, at - 0.08); break;
       case 'ice': this.ice(to, s, at); this.drift(to, ['#ffffff', '#d8f0ff'], Math.round(18 * s), { delay: at, up: 0.4, gravity: 1, size: 0.12, hdr: 1.8 }); this.inkPuff(to, 0.7 * s, at, '#cfe8f5'); break;
-      case 'fire': this.drift(to, ['#ff6a00', '#ffb000', '#ff3000'], Math.round(30 * s), { delay: at, up: 2.4, size: 0.42 * s, life: 0.8, tex: flameTex(), hdr: 3 }); this.inkPuff(to, 0.8 * s, at + 0.1, '#3a2a20'); break;
+      case 'fire': for (let i = 0; i < 3; i++) this.flip('flame', to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3 * s, (Math.random() - 0.5) * 0.6)), i ? '#ff8a1a' : '#ff4a00', 1.6 * s, 0.7, at + i * 0.05, { rot: 0, loops: 2, hdr: 2.6 });
+        this.drift(to, ['#ff6a00', '#ffb000', '#ff3000'], Math.round(30 * s), { delay: at, up: 2.4, size: 0.42 * s, life: 0.8, tex: flameTex(), hdr: 3 }); this.inkPuff(to, 0.8 * s, at + 0.1, '#3a2a20'); break;
       case 'petal': this.drift(to, ['#f4a7b9', '#ffd1dc', '#e8708c'], Math.round(30 * s), { delay: at, up: 1.2, spread: 1.6, size: 0.14, life: 1.4, gravity: 0.8, spin: true }); break;
       case 'thunder': this.thunder(from, to, new THREE.Color('#ffe14a'), at - 0.02); break;
       case 'sound': this.sound(from, dir, c, at - 0.2); break;
@@ -584,6 +622,8 @@ export class FxKit {
     this.dust(from.clone().addScaledVector(dir, -0.3), big ? 1.4 : 0.8, Math.max(0, impact - 0.15));
     if (!r.miss || big) this.flavor(flavorOf(r.art, r.natures), r, from, to, impact, big);
     if (!r.miss) {
+      this.flip('burst', to, r.crit ? '#ff3a2a' : c, (big ? 3.2 : r.crit || fin ? 2.4 : 1.7), big ? 0.5 : 0.34, impact, { hdr: 2.4 });
+      this.flip('burst', to, '#fff6e0', (big ? 1.6 : 1.0), 0.2, impact, { hdr: 3 });
       this.sparks(to, r.crit ? new THREE.Color('#d01818') : c, r.crit || big ? 60 : 30, r.crit || big ? 1.5 : 1, impact);
       this.qi(to, c, big ? 40 : 18, big ? 1.6 : 0.9, impact);
       this.ink(to, dir, big ? 40 : r.crit || fin ? 28 : 16, big ? 1.4 : 1, impact);

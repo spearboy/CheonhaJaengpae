@@ -16,7 +16,7 @@ import { createBody, type Body, type BodyState, type Mode } from './three/avatar
 import { kindOf } from './three/motion';
 import { COMBOS, scenery } from './three/motion';
 import { createStage, platform } from './three/render';
-import { loadKit } from './three/kit';
+import { loadKit, type Kit } from './three/kit';
 import { BattleView, canAction, type BattleRequest } from './BattleView';
 import { GROUP_COLOR } from './common';
 import { setGame, ui, useVersion } from './store';
@@ -30,6 +30,7 @@ const ITEMS: Item[] = [
   { id: 'figure', label: '인물: 예전 도형 ↔ Blender', group: '한눈에' },
   { id: 'arena', label: '전투 무대 배경', group: '한눈에' },
   ...WEAPONS.map((w) => ({ id: `w_${w}`, label: WEAPON_TYPES[w].name, group: '병기' })),
+  ...LEGENDS.map((l) => ({ id: `L_${l.id}`, label: l.name, group: '전설 병기' })),
   { id: 'hat', label: '삿갓', group: '장신구' },
   { id: 'pine_a', label: '소나무 1', group: '배경' },
   { id: 'pine_b', label: '소나무 2', group: '배경' },
@@ -41,6 +42,17 @@ const ITEMS: Item[] = [
 ];
 const MODES: [Mode, string][] = [['idle', '서기'], ['run', '달리기'], ['attack', '공격'], ['block', '막기'], ['dash', '돌진'], ['jump', '도약'], ['charge', '기 모으기'], ['hurt', '맞음'], ['ko', '쓰러짐']];
 const ROBES = Object.entries(GROUP_COLOR);
+const FLAT = ['tonfa', 'gauntlet', 'shield'];
+/** 소품 이름 → 병기 종류 (w_sword → sword, L_azure → sword) */
+const kindOfItem = (id: string): WeaponKind | null => (id.startsWith('w_') ? (id.slice(2) as WeaponKind) : id.startsWith('L_') ? LEGENDS.find((l) => `L_${l.id}` === id)?.kind ?? null : null);
+/** 소품 이름으로 복제 (간장막야는 한 쌍) */
+const getItem = (kit: Kit, id: string): THREE.Object3D | null => {
+  if (id !== 'L_ganjiang') return kit.get(id);
+  const a = kit.get('L_ganjiang_a'), b = kit.get('L_ganjiang_b');
+  if (!a || !b) return null;
+  const g = new THREE.Group(); a.position.x = -0.09; b.position.x = 0.09; g.add(a, b);
+  return g;
+};
 
 export default function TestPage() {
   const [tab, setTab] = useState<'models' | 'battle'>(() => (location.hash === '#battle' ? 'battle' : 'models'));
@@ -63,7 +75,7 @@ export default function TestPage() {
 }
 
 // ───────── 모델 보기 ─────────
-interface FigOpts { weapon: WeaponKind | null; gender: 'm' | 'f'; hat: boolean; robe: string; mode: Mode }
+interface FigOpts { weapon: string | null; gender: 'm' | 'f'; hat: boolean; robe: string; mode: Mode }
 
 function ModelViewer() {
   const [sel, setSel] = useState('all');
@@ -117,7 +129,9 @@ function ModelViewer() {
       bodies = [];
       if (id === 'figure') {
         for (const [i, plain] of [[0, true], [1, false]] as const) {
-          const b = createBody({ gender: f.gender, robe: f.robe, weapon: f.weapon, beast: false, hat: f.hat, plain });
+          const lg = f.weapon?.startsWith('legend:') ? LEGENDS.find((l) => l.id === f.weapon!.slice(7)) : undefined;
+          const wk = f.weapon === 'palm' ? null : lg ? lg.kind : (f.weapon as WeaponKind | null);
+          const b = createBody({ gender: f.gender, robe: f.robe, weapon: wk, legend: lg?.id, beast: false, hat: f.hat, plain });
           b.root.position.set(i ? 1.1 : -1.1, 0, 0);
           b.root.rotation.y = i ? -0.35 : 0.35;
           const plat = platform(0.9, 1.0); plat.position.set(b.root.position.x, -0.02, 0);
@@ -149,8 +163,15 @@ function ModelViewer() {
         WEAPONS.forEach((w, i) => {
           const o = kit.get(`w_${w}`);
           if (!o) return;
-          const s = stand(o, !['tonfa', 'gauntlet', 'shield'].includes(w));
+          const s = stand(o, !FLAT.includes(w));
           s.position.set((i - (WEAPONS.length - 1) / 2) * 0.62, 0, 1.2);
+          row.add(s);
+        });
+        LEGENDS.forEach((l, i) => {
+          const o = getItem(kit, `L_${l.id}`);
+          if (!o) return;
+          const s = stand(o, !FLAT.includes(l.kind));
+          s.position.set((i - (LEGENDS.length - 1) / 2) * 0.62, 0, 2.6);
           row.add(s);
         });
         const hat = kit.get('hat');
@@ -161,15 +182,16 @@ function ModelViewer() {
         frame(row, new THREE.Vector3(0, 0.45, 1), 1.05);
         return;
       }
-      const o = kit.get(id);
+      const o = getItem(kit, id);
       if (!o) return;
-      const w = id.startsWith('w_') ? id.slice(2) : null;
-      const s = stand(o, !!w && !['tonfa', 'gauntlet', 'shield'].includes(w));
+      const w = kindOfItem(id);
+      const up = !!w && !FLAT.includes(w);
+      const s = stand(o, up);
       content.add(s);
-      const up = !!w && !['tonfa', 'gauntlet', 'shield'].includes(w);
       frame(s, w ? new THREE.Vector3(0.25, 0.15, 1) : undefined, up ? 1.15 : 1.9);
     };
     api.current = { show: (id, f) => void show(id, f), spin: true };
+    (window as unknown as { __tp: unknown }).__tp = { cam, ctl, bodies: () => bodies.map((x) => x.b) }; // 자동 확인용
 
     const clock = new THREE.Clock();
     let raf = 0, t = 0;
@@ -180,7 +202,8 @@ function ModelViewer() {
       if (api.current?.spin && !bodies.length) content.rotation.y += dt * 0.35;
       for (const { b } of bodies) {
         const f = opts!;
-        const kind = kindOf(f.weapon ? 'sword' : 'fist', f.weapon);
+        const wk = f.weapon === 'palm' ? null : f.weapon?.startsWith('legend:') ? LEGENDS.find((l) => l.id === f.weapon!.slice(7))?.kind ?? null : (f.weapon as WeaponKind | null);
+        const kind = kindOf(f.weapon === 'palm' ? 'palm' : wk ? 'sword' : 'fist', wk);
         const k = (t * 0.7) % 1;
         const st: BodyState = f.mode === 'attack' ? { mode: 'attack', k, kind, step: Math.floor(t * 0.7) % COMBOS[kind].length, motion: COMBOS[kind][Math.floor(t * 0.7) % COMBOS[kind].length] } : { mode: f.mode, k, kind };
         b.set(st, dt, t);
@@ -203,7 +226,7 @@ function ModelViewer() {
           <section key={g}>
             <h4>{g}</h4>
             {ITEMS.filter((i) => i.group === g).map((i) => (
-              <button key={i.id} className={sel === i.id ? 'on' : ''} disabled={!!names && !['all', 'figure', 'arena'].includes(i.id) && !names.includes(i.id)} onClick={() => setSel(i.id)}>{i.label}</button>
+              <button key={i.id} className={sel === i.id ? 'on' : ''} disabled={!!names && !['all', 'figure', 'arena'].includes(i.id) && !names.includes(i.id) && !names.includes(`${i.id}_a`)} onClick={() => setSel(i.id)}>{i.label}</button>
             ))}
           </section>
         ))}
@@ -216,9 +239,11 @@ function ModelViewer() {
           {sel === 'figure' ? (
             <>
               <span className="muted small">왼쪽 예전 도형 · 오른쪽 Blender</span>
-              <select value={fig.weapon ?? ''} onChange={(e) => setFig({ ...fig, weapon: (e.target.value || null) as WeaponKind | null })}>
-                <option value="">맨손</option>
+              <select value={fig.weapon ?? ''} onChange={(e) => setFig({ ...fig, weapon: e.target.value || null })}>
+                <option value="">맨손 (권법)</option>
+                <option value="palm">맨손 (장법)</option>
                 {WEAPONS.map((w) => <option key={w} value={w}>{WEAPON_TYPES[w].name}</option>)}
+                {LEGENDS.map((l) => <option key={l.id} value={`legend:${l.id}`}>전설: {l.name}</option>)}
               </select>
               <select value={fig.mode} onChange={(e) => setFig({ ...fig, mode: e.target.value as Mode })}>
                 {MODES.map(([m, n]) => <option key={m} value={m}>{n}</option>)}

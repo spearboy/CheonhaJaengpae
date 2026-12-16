@@ -31,6 +31,8 @@ export interface Look {
   hat: boolean; // 삿갓
   /** Blender 소품(병기·삿갓)을 쓰지 않고 예전 도형으로 (비교용) */
   plain?: boolean;
+  /** 전설 병기 id: 전용 모델(L_<id>)이 있으면 그것을 쥔다 */
+  legend?: string;
 }
 
 export interface Limb { root: THREE.Group; mid: THREE.Group; end: THREE.Group } // 어깨/엉덩이 → 팔꿈치/무릎 → 손/발
@@ -244,31 +246,32 @@ export function makeAura(root: THREE.Group) {
 }
 
 /** 병기: 장착한 종류대로 손에 쥔다 (팔을 앞으로 들면 날이 앞을 향한다) */
-export function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part, grp: Grp, thin: THREE.Material, kit?: Kit | null): { tip: THREE.Object3D; base: THREE.Object3D } | null {
+export function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part, grp: Grp, thin: THREE.Material, kit?: Kit | null, legend?: string): { tip: THREE.Object3D; base: THREE.Object3D } | null {
   const steel = '#dde1e6', wood = '#6b4a2b', gold = '#b08a2b', wrap = '#7a2a22';
   const grip = (L: Limb) => { const h = grp(L.end, 0, 0, 0.02); h.rotation.x = -1.3; return h; };
   const [aL, aR] = arm;
   // Blender 모델이 있으면 그것을 쥔다 (원점 = 쥐는 자리, 날은 -Y. tip·base 빈 노드가 들어 있다)
   if (kit && w) {
     const ends = (m: THREE.Object3D) => ({ tip: node(m, 'tip') ?? m, base: node(m, 'base') ?? m });
+    const named = (n: string) => (legend && kit.get(`L_${legend}${n}`)) || null;
     switch (w) {
       case 'dualsword': {
-        const a = kit.get('w_dualsword'), b = kit.get('w_dualsword');
+        const a = named('_a') ?? kit.get('w_dualsword'), b = named('_b') ?? kit.get('w_dualsword');
         if (a && b) { grip(aL).add(a); grip(aR).add(b); return ends(b); }
         break;
       }
       case 'tonfa': case 'gauntlet': {
-        const ms = arm.map(() => kit.get(`w_${w}`));
+        const ms = arm.map(() => named('') ?? kit.get(`w_${w}`));
         if (ms.every(Boolean)) { arm.forEach((L, i) => L.mid.add(ms[i]!)); return null; }
         break;
       }
       case 'shield': {
-        const m = kit.get('w_shield');
+        const m = named('') ?? kit.get('w_shield');
         if (m) { aL.mid.add(m); return null; }
         break;
       }
       default: {
-        const m = kit.get(`w_${w}`);
+        const m = named('') ?? kit.get(`w_${w}`);
         if (m) { grip(aR).add(m); return ends(m); }
       }
     }

@@ -1,8 +1,10 @@
-"""천하쟁패 3D 소품을 Blender로 만든다: 병기 13종, 삿갓, 배경(소나무·바위·석등·패루).
+"""천하쟁패 3D 소품을 Blender로 만든다: 병기 13종, 전설 병기 15종(L_<id>), 삿갓, 배경(소나무·바위·석등·패루).
 
 실행 (Blender 4.2 이상, 또는 pip의 bpy 모듈):
     blender -b -P scripts/blender/build_models.py
     python3.11 scripts/blender/build_models.py        # pip install bpy 로 깐 경우
+
+    npx @gltf-transform/cli meshopt public/models/kit.glb public/models/kit.glb   # 압축 (1.45MB → 0.6MB)
 
 결과: public/models/kit.glb  (최상위 노드 이름이 곧 소품 이름. 병기에는 tip·base 빈 노드가 들어 있다)
 
@@ -156,14 +158,14 @@ def box(sx, sy, sz, at=(0, 0, 0), bevel=0.0):
     return bm
 
 
-def blade(length, width, *, curve=0.0, thick=0.022, single=False, tip=0.12, start=-0.1, n=22, flare=0.0):
+def blade(length, width, *, curve=0.0, thick=0.022, single=False, tip=0.12, start=-0.1, n=22, flare=0.0, wave=(0.0, 0.0)):
     """칼날: 손잡이 쪽(start)에서 -Y로 length만큼. 양날은 마름모 단면(가운데 등줄), 외날(single)은 등이 두꺼운 쐐기.
     curve: 끝으로 갈수록 +X로 휘는 정도. flare: 끝 쪽이 넓어지는 정도(언월도)"""
     rings = []
     for i in range(n + 1):
         t = i / n
         y = start - t * length
-        cx = curve * t * t
+        cx = curve * t * t + wave[0] * math.sin(t * wave[1] * math.pi) * (1 - t)
         w = width / 2 * (1 + flare * math.sin(t * math.pi * 0.85))
         w0 = w
         if t > 1 - tip:  # 끝: 뾰족하게
@@ -238,8 +240,10 @@ def root(name):
 
 
 # ───────── 병기 ─────────
-def hilt(r, *, handle=0.24, guard='jian', pommel='jian', ring=False, guard_w=0.17):
+def hilt(r, *, handle=0.24, guard='jian', pommel='jian', ring=False, guard_w=0.17, metal=None, wrap=None, tcol=None, guard_mat=None):
     """칼자루: 감은 손잡이(마름모 감기 무늬 대신 마디 굴곡), 코등이, 칼자루 끝"""
+    BR = metal or BRASS()
+    GM = guard_mat or BR
     prof = []
     segs = 9
     for i in range(segs * 2 + 1):
@@ -247,23 +251,23 @@ def hilt(r, *, handle=0.24, guard='jian', pommel='jian', ring=False, guard_w=0.1
         y = -0.06 + t * handle
         bulge = 0.026 + (0.004 if i % 2 else 0) + 0.003 * math.sin(t * math.pi)
         prof.append((bulge, y))
-    new_obj('grip', lathe(prof, seg=10), WRAP())
+    new_obj('grip', lathe(prof, seg=10), wrap or WRAP(), parent=r)
     top = -0.06 + handle
     # 손잡이 양 끝 쇠테
-    new_obj('ferrule', lathe([(0.031, -0.075), (0.033, -0.06), (0.03, -0.05)], seg=12), BRASS(), parent=r)
+    new_obj('ferrule', lathe([(0.031, -0.075), (0.033, -0.06), (0.03, -0.05)], seg=12), BR, parent=r)
     if pommel == 'jian':
-        new_obj('pommel', lathe([(0.028, top - 0.005), (0.036, top + 0.01), (0.04, top + 0.03), (0.026, top + 0.05), (0, top + 0.056)], seg=12), BRASS(), parent=r)
-        tassel(r, (0, top + 0.07, 0), length=0.22, up=1)
+        new_obj('pommel', lathe([(0.028, top - 0.005), (0.036, top + 0.01), (0.04, top + 0.03), (0.026, top + 0.05), (0, top + 0.056)], seg=12), BR, parent=r)
+        tassel(r, (0, top + 0.07, 0), length=0.22, up=1, color=tcol)
     elif pommel == 'ring':
-        new_obj('pommel', lathe([(0.03, top - 0.005), (0.026, top + 0.015)], seg=10), BRASS(), parent=r)
+        new_obj('pommel', lathe([(0.03, top - 0.005), (0.026, top + 0.015)], seg=10), BR, parent=r)
         bm = bmesh.new()
         bmesh.ops.create_circle(bm, segments=1, radius=0)
         bm.free()
         ringpts = [(math.cos(a) * 0.05, top + 0.06 + math.sin(a) * 0.05, 0) for a in [i * 2 * math.pi / 18 for i in range(18)]]
-        new_obj('ring', tube_path(ringpts, 0.009, seg=6, closed=True), BRASS(), parent=r)
-        tassel(r, (0, top + 0.012, 0.0), length=0.18)
+        new_obj('ring', tube_path(ringpts, 0.009, seg=6, closed=True), BR, parent=r)
+        tassel(r, (0, top + 0.012, 0.0), length=0.18, color=tcol)
     else:  # 'cap'
-        new_obj('pommel', lathe([(0.03, top - 0.005), (0.034, top + 0.01), (0, top + 0.03)], seg=10), BRASS(), parent=r)
+        new_obj('pommel', lathe([(0.03, top - 0.005), (0.034, top + 0.01), (0, top + 0.03)], seg=10), BR, parent=r)
     gy = -0.085
     if guard == 'jian':  # 검: 가운데가 불룩하고 양 끝이 살짝 들린 날개
         rings = []
@@ -276,9 +280,9 @@ def hilt(r, *, handle=0.24, guard='jian', pommel='jian', ring=False, guard_w=0.1
             dy = 0.02 * (1 - abs(t) ** 2)
             rings.append([G(x, gy + up, th), G(x, gy + up, -th), G(x, gy - dy - 0.01, -th * 0.8), G(x, gy - dy - 0.01, th * 0.8)])
         bm = loft(rings)
-        new_obj('guard', bm, BRASS(), parent=r)
+        new_obj('guard', bm, GM, parent=r)
     elif guard == 'disc':  # 도: 둥근 코등이
-        new_obj('guard', lathe([(0.0, gy + 0.012), (0.07, gy + 0.012), (0.075, gy), (0.07, gy - 0.012), (0, gy - 0.012)], seg=20), BRASS(), parent=r)
+        new_obj('guard', lathe([(0.0, gy + 0.012), (0.07, gy + 0.012), (0.075, gy), (0.07, gy - 0.012), (0, gy - 0.012)], seg=20), GM, parent=r)
     elif guard == 'bar':
         new_obj('guard', box(guard_w, 0.03, 0.05, at=(0, gy, 0), bevel=0.008), DSTEEL(), parent=r)
     return r
@@ -292,8 +296,6 @@ def ends(r, tip, base):
 def w_sword(name='w_sword', length=1.0, width=0.058):
     r = root(name)
     hilt(r)
-    bpy.data.objects['grip'].parent = r
-    bpy.data.objects['grip'].name = 'grip_' + name
     new_obj('blade', blade(length, width, thick=0.02, start=-0.1, tip=0.1), STEEL(), sharp=0.5, parent=r)
     # 혈조(가운데 홈)는 생략하고 날 밑동에 장식 판
     new_obj('collar', box(width + 0.012, 0.05, 0.026, at=(0, -0.12, 0), bevel=0.004), BRASS(), parent=r)
@@ -304,8 +306,6 @@ def w_sword(name='w_sword', length=1.0, width=0.058):
 def w_greatsword():
     r = root('w_greatsword')
     hilt(r, handle=0.36, guard='bar', pommel='cap', guard_w=0.32)
-    bpy.data.objects['grip'].parent = r
-    bpy.data.objects['grip'].name = 'grip_great'
     length, width = 1.35, 0.15
     new_obj('blade', blade(length, width, thick=0.032, start=-0.1, tip=0.08), STEEL(), sharp=0.5, parent=r)
     for z in (-1, 1):  # 가운데 홈(혈조): 양면에 어두운 띠
@@ -322,8 +322,6 @@ def w_greatsword():
 def w_blade():
     r = root('w_blade')
     hilt(r, guard='disc', pommel='ring')
-    bpy.data.objects['grip'].parent = r
-    bpy.data.objects['grip'].name = 'grip_dao'
     length, width, curve = 0.95, 0.1, 0.09
     new_obj('blade', blade(length, width, curve=curve, thick=0.028, single=True, tip=0.18, start=-0.1, flare=0.25), STEEL(), sharp=0.5, parent=r)
     ends(r, (curve, -0.1 - length * 0.95, 0), (0, -0.16, 0))
@@ -333,22 +331,21 @@ def w_blade():
 def w_dagger():
     r = root('w_dagger')
     hilt(r, handle=0.13, guard='jian', pommel='cap', guard_w=0.11)
-    bpy.data.objects['grip'].parent = r
-    bpy.data.objects['grip'].name = 'grip_dagger'
     new_obj('blade', blade(0.36, 0.064, thick=0.02, start=-0.1, tip=0.3), STEEL(), sharp=0.5, parent=r)
     ends(r, (0, -0.1 - 0.36 * 0.95, 0), (0, -0.16, 0))
     return r
 
 
-def pole(r, length, wood=None, bands=True):
+def pole(r, length, wood=None, bands=True, metal=None):
     """자루: 그립 원점에서 +0.28L ~ -0.72L. 끝마다 쇠테"""
     y0, y1 = length * 0.28, -length * 0.72
     prof = [(0.028, y0), (0.031, y0 - 0.06), (0.032, (y0 + y1) / 2), (0.03, y1 + 0.05), (0.027, y1)]
+    BR = metal or BRASS()
     new_obj('shaft', lathe(prof, seg=10), wood or LACQ(), parent=r)
-    new_obj('butt', lathe([(0.034, y0 - 0.06), (0.036, y0 - 0.02), (0.03, y0 + 0.01), (0, y0 + 0.02)], seg=10), BRASS(), parent=r)
+    new_obj('butt', lathe([(0.034, y0 - 0.06), (0.036, y0 - 0.02), (0.03, y0 + 0.01), (0, y0 + 0.02)], seg=10), BR, parent=r)
     if bands:
         for y in (y1 + 0.02, y1 + 0.12):
-            new_obj('band', lathe([(0.034, y - 0.015), (0.036, y), (0.034, y + 0.015)], seg=10), BRASS(), parent=r)
+            new_obj('band', lathe([(0.034, y - 0.015), (0.036, y), (0.034, y + 0.015)], seg=10), BR, parent=r)
     return y1
 
 
@@ -537,6 +534,308 @@ def w_shield():
         bmesh.ops.translate(st, vec=G(x, y, c[2] + 0.05 * (1 - 0.75 ** 2) + 0.005), verts=st.verts)
         new_obj('stud', st, BRASS(), parent=r)
     return r
+
+
+# ───────── 전설 병기 (L_<id>) ─────────
+JADE = lambda: mat('jade', '#5fa58a', 0.1, 0.25)
+AZURE = lambda: mat('azure_steel', '#9fc4d8', 0.95, 0.22)
+AZGLOW = lambda: mat('azure_glow', '#5fd0ff', 0.0, 0.4, emit=2.5)
+BLACK = lambda: mat('black_steel', '#24222a', 0.9, 0.35)
+REDGLOW = lambda: mat('red_glow', '#ff2a1a', 0.0, 0.4, emit=3.0)
+GOLD = lambda: mat('gold', '#e0b440', 1.0, 0.25)
+FIRE = lambda: mat('fire_steel', '#ff8a3a', 0.6, 0.3, emit=1.4)
+CRIMSON = lambda: mat('crimson', '#a3201a', 0.2, 0.4)
+WHITE = lambda: mat('white_steel', '#f1f3f5', 0.85, 0.2)
+SHELL = lambda: mat('shell', '#2f4a3a', 0.3, 0.45)
+BRONZE = lambda: mat('bronze', '#9a6b38', 0.9, 0.35)
+PALE = lambda: mat('pale_steel', '#e8eef2', 0.95, 0.18)
+SHADOW = lambda: mat('shadow', '#1a1420', 0.7, 0.3)
+VIOLET = lambda: mat('violet_glow', '#b05cff', 0.0, 0.4, emit=2.5)
+CYAN = lambda: mat('cyan_glow', '#7fe8ff', 0.0, 0.4, emit=3.0)
+FEATHER = lambda: mat('feather', '#f6f1e6', 0.0, 0.8)
+FEATHER2 = lambda: mat('feather_tip', '#a99c8a', 0.0, 0.8)
+WHITE_SILK = lambda: mat('white_silk', '#efeae0', 0.0, 0.6)
+BLUE_SILK = lambda: mat('blue_silk', '#2c6f9e', 0.0, 0.55)
+
+
+def gem(r, at, radius, material):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=radius)
+    bmesh.ops.translate(bm, vec=G(*at), verts=bm.verts)
+    new_obj('gem', bm, material, smooth=False, parent=r)
+
+
+def spike(r, base, direction, length, radius, material, seg=6):
+    """base에서 direction(게임 좌표)으로 뻗은 뿔"""
+    bm = lathe([(radius, 0), (radius * 0.6, length * 0.5), (0, length)], seg=seg)
+    d = G(*direction).normalized()
+    q = Vector((0, 0, 1)).rotation_difference(d)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=Vector(), matrix=q.to_matrix())
+    bmesh.ops.translate(bm, vec=G(*base), verts=bm.verts)
+    new_obj('spike', bm, material, parent=r)
+
+
+def inlay(r, y0, y1, material, width=0.012, z=0.0115, x=0.0):
+    """칼날 양면 가운데 띠 (빛나는 홈·상감)"""
+    for s in (-1, 1):
+        new_obj('inlay', box(width, y1 - y0, 0.003, at=(x, (y0 + y1) / 2, s * z)), material, smooth=False, parent=r)
+
+
+def L_azure():  # 청룡검: 푸른 강철, 옥 코등이에 용 뿔, 푸른 수술, 날에 빛나는 홈
+    r = root('L_azure')
+    hilt(r, metal=JADE(), wrap=BLUE_SILK(), tcol=BLUE_SILK(), guard_w=0.2)
+    new_obj('blade', blade(1.02, 0.062, thick=0.02, start=-0.1, tip=0.1), AZURE(), sharp=0.5, parent=r)
+    inlay(r, -0.85, -0.16, AZGLOW())
+    for s in (-1, 1):  # 용 뿔: 코등이 양끝에서 칼끝 쪽으로 휜다
+        spike(r, (s * 0.09, -0.07, 0), (s * 0.5, -1, 0), 0.12, 0.014, JADE())
+        spike(r, (s * 0.06, -0.09, 0.02), (s * 0.3, -1, 0.4), 0.08, 0.01, JADE())
+    gem(r, (0, -0.09, 0.03), 0.018, AZGLOW())
+    gem(r, (0, -0.09, -0.03), 0.018, AZGLOW())
+    ends(r, (0, -0.1 - 1.02 * 0.95, 0), (0, -0.16, 0))
+
+
+def L_heavendemon():  # 천마검: 검은 날, 붉게 타는 날선, 뿔 달린 코등이, 붉은 보석
+    r = root('L_heavendemon')
+    hilt(r, metal=BLACK(), wrap=CRIMSON(), tcol=CRIMSON(), guard_mat=BLACK(), guard_w=0.22)
+    new_obj('blade', blade(1.05, 0.07, thick=0.022, start=-0.1, tip=0.12), BLACK(), sharp=0.5, parent=r)
+    for s in (-1, 1):
+        pts = [(s * 0.034 * (1 - 0.1 * t), -0.14 - t * 1.05 * 0.86, 0) for t in [i / 10 for i in range(11)]]
+        new_obj('edge', tube_path(pts, 0.004, seg=4), REDGLOW(), parent=r)
+        spike(r, (s * 0.1, -0.08, 0), (s * 0.6, 1, 0), 0.14, 0.016, BLACK())
+    inlay(r, -0.6, -0.16, REDGLOW(), width=0.008)
+    gem(r, (0, -0.085, 0.035), 0.024, REDGLOW())
+    gem(r, (0, -0.085, -0.035), 0.024, REDGLOW())
+    ends(r, (0, -0.1 - 1.05 * 0.95, 0), (0, -0.16, 0))
+
+
+def L_taiqing():  # 태청검: 흰 날, 팔괘 코등이, 흰 수술, 옅은 푸른 빛 홈
+    r = root('L_taiqing')
+    hilt(r, metal=PALE(), wrap=WHITE_SILK(), tcol=WHITE_SILK(), guard='bar', guard_w=0.01)
+    new_obj('blade', blade(1.0, 0.056, thick=0.018, start=-0.1, tip=0.1), PALE(), sharp=0.5, parent=r)
+    inlay(r, -0.95, -0.16, AZGLOW(), width=0.006)
+    # 팔괘 코등이: 팔각 판 + 괘 막대
+    bm = lathe([(0, -0.1), (0.085, -0.1), (0.09, -0.085), (0.085, -0.07), (0, -0.07)], seg=8)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=G(0, -0.085, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
+    new_obj('bagua', bm, PALE(), smooth=False, parent=r)
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        for j, rr in enumerate((0.05, 0.062, 0.074)):
+            broken = (k >> j) & 1
+            for half in ((-1, 1) if broken else (0,)):
+                off = half * 0.006
+                cx, cy = math.cos(a) * rr - math.sin(a) * off, -0.085 + math.sin(a) * rr + math.cos(a) * off
+                b = box(0.007, 0.018 if not broken else 0.007, 0.004, at=(cx, cy, 0.017))
+                bmesh.ops.rotate(b, verts=b.verts, cent=G(cx, cy, 0.017), matrix=Matrix.Rotation(-a, 3, 'Y'))
+                new_obj('gua', b, INKM(), smooth=False, parent=r)
+    ends(r, (0, -0.1 - 0.95, 0), (0, -0.16, 0))
+
+
+def L_ganjiang():  # 간장(검은 청동, 수컷)·막야(흰 강철, 암컷) 한 쌍
+    for name, steel, guardm, wrapm, tc in (('L_ganjiang_a', BRONZE(), BLACK(), CRIMSON(), CRIMSON()), ('L_ganjiang_b', PALE(), GOLD(), WHITE_SILK(), WHITE_SILK())):
+        r = root(name)
+        hilt(r, metal=guardm, wrap=wrapm, tcol=tc, guard_w=0.15)
+        new_obj('blade', blade(0.84, 0.056, thick=0.02, start=-0.1, tip=0.12, wave=(0.008, 6)), steel, sharp=0.5, parent=r)
+        inlay(r, -0.7, -0.16, GOLD() if name.endswith('a') else BLACK(), width=0.007)
+        ends(r, (0, -0.1 - 0.84 * 0.95, 0), (0, -0.16, 0))
+
+
+def L_taia():  # 태아검: 고대 청동 대검, 금 상감, 넓은 날과 무거운 코등이
+    r = root('L_taia')
+    hilt(r, handle=0.38, guard='bar', pommel='cap', guard_w=0.36, metal=GOLD(), wrap=CRIMSON())
+    length, width = 1.4, 0.17
+    new_obj('blade', blade(length, width, thick=0.036, start=-0.1, tip=0.09), BRONZE(), sharp=0.5, parent=r)
+    inlay(r, -0.2 - length * 0.7, -0.2, GOLD(), width=0.03, z=0.016)
+    for k in range(5):  # 금 무늬 마름모
+        y = -0.3 - k * 0.22
+        b = box(0.05, 0.05, 0.004, at=(0, y, 0.018))
+        bmesh.ops.rotate(b, verts=b.verts, cent=G(0, y, 0.018), matrix=Matrix.Rotation(math.pi / 4, 3, 'Y'))
+        new_obj('rune', b, GOLD(), smooth=False, parent=r)
+    for s in (-1, 1):
+        spike(r, (s * 0.18, -0.085, 0), (s, -0.4, 0), 0.08, 0.03, GOLD())
+    ends(r, (0, -0.1 - length * 0.95, 0), (0, -0.16, 0))
+
+
+def L_whitetiger():  # 백호참마도: 흰 넓은 도, 범 줄무늬, 흰 털 수술
+    r = root('L_whitetiger')
+    hilt(r, guard='disc', pommel='ring', metal=PALE(), wrap=INKM(), tcol=WHITE_SILK())
+    length, width, curve = 1.0, 0.13, 0.1
+    new_obj('blade', blade(length, width, curve=curve, thick=0.03, single=True, tip=0.2, start=-0.1, flare=0.35), WHITE(), sharp=0.5, parent=r)
+    for k in range(6):  # 등 쪽 범 줄무늬: 칼등에서 날 쪽으로 뻗은 검은 쐐기
+        t = 0.12 + k * 0.12
+        y = -0.1 - t * length
+        cx = curve * t * t
+        w = width / 2 * (1 + 0.35 * math.sin(t * math.pi * 0.85))
+        for z in (-1, 1):
+            bm = bmesh.new()
+            vs = [bm.verts.new(G(*p)) for p in [(cx - w, y + 0.02, z * 0.0105), (cx - w, y - 0.02, z * 0.0105), (cx - w + w * 0.9, y - 0.03, z * 0.006)]]
+            bm.faces.new(vs if z > 0 else list(reversed(vs)))
+            new_obj('stripe', bm, INKM(), smooth=False, parent=r)
+    ends(r, (curve, -0.1 - length * 0.95, 0), (0, -0.16, 0))
+
+
+def L_ghostshadow():  # 귀영비수: 그림자 같은 검은 물결 날, 보랏빛 날선
+    r = root('L_ghostshadow')
+    hilt(r, handle=0.13, guard='jian', pommel='cap', guard_w=0.1, metal=SHADOW(), wrap=INKM())
+    new_obj('blade', blade(0.4, 0.07, thick=0.02, start=-0.1, tip=0.3, wave=(0.012, 5)), SHADOW(), sharp=0.5, parent=r)
+    inlay(r, -0.42, -0.14, VIOLET(), width=0.006)
+    gem(r, (0, 0.08, 0), 0.02, VIOLET())
+    ends(r, (0, -0.1 - 0.4 * 0.95, 0), (0, -0.16, 0))
+
+
+def L_ruyi():  # 여의: 검붉은 쇠 몸통, 양끝 굵은 금 고리와 새김
+    r = root('L_ruyi')
+    length = 2.1
+    y0, y1 = length * 0.28, -length * 0.72
+    new_obj('shaft', lathe([(0.032, y0), (0.034, (y0 + y1) / 2), (0.032, y1)], seg=12), CRIMSON(), parent=r)
+    for y, s in ((y0, 1), (y1, -1)):
+        new_obj('cap', lathe([(0.045, y - s * 0.2), (0.05, y - s * 0.17), (0.05, y - s * 0.02), (0.04, y), (0, y + s * 0.01)], seg=14), GOLD(), parent=r)
+        for k in range(4):  # 구름 새김 대신 볼록한 테
+            yy = y - s * (0.04 + k * 0.04)
+            new_obj('ring', lathe([(0.05, yy - 0.008), (0.056, yy), (0.05, yy + 0.008)], seg=14), GOLD(), parent=r)
+    ends(r, (0, y1 - 0.02, 0), (0, -length * 0.37, 0))
+
+
+def L_vermilion():  # 염왕의창: 불꽃처럼 물결치는 붉은 창날, 금 투겁, 주작 깃털
+    r = root('L_vermilion')
+    y1 = pole(r, 2.4, wood=CRIMSON(), metal=GOLD())
+    new_obj('socket', lathe([(0.038, y1 + 0.01), (0.034, y1 - 0.08), (0.024, y1 - 0.16)], seg=10), GOLD(), parent=r)
+    new_obj('head', blade(0.46, 0.1, thick=0.03, start=y1 - 0.15, tip=0.4, flare=0.4, wave=(0.02, 4)), FIRE(), sharp=0.5, parent=r)
+    for s in (-1, 1):  # 옆 불꽃 갈퀴
+        spike(r, (s * 0.03, y1 - 0.17, 0), (s, 0.5, 0), 0.12, 0.016, FIRE())
+    for k in range(10):  # 주작 깃털
+        a = 2 * math.pi * k / 10
+        dx, dz = math.cos(a), math.sin(a)
+        pts = [(dx * 0.03, y1 - 0.02, dz * 0.03), (dx * 0.1, y1 + 0.1, dz * 0.1), (dx * 0.12, y1 + 0.26, dz * 0.12)]
+        new_obj('feather', tube_path(pts, 0.015, seg=4, radii=[0.012, 0.022, 0.004]), CRIMSON() if k % 2 else GOLD(), parent=r)
+    ends(r, (0, y1 - 0.15 - 0.46, 0), (0, -2.4 * 0.37, 0))
+
+
+def L_yellowdragon():  # 황룡언월도: 금빛 넓은 날, 용 비늘 소켓, 초록 자루
+    r = root('L_yellowdragon')
+    y1 = pole(r, 2.3, wood=mat('dragon_green', '#2f5b3a', 0.2, 0.5), metal=GOLD())
+    new_obj('socket', lathe([(0.04, y1 + 0.04), (0.05, y1 - 0.02), (0.038, y1 - 0.12)], seg=12), GOLD(), parent=r)
+    new_obj('head', blade(0.7, 0.2, curve=0.16, thick=0.032, single=True, tip=0.25, start=y1 - 0.08, flare=0.5), GOLD(), sharp=0.5, parent=r)
+    inlay(r, y1 - 0.6, y1 - 0.15, mat('dragon_red', '#b3261e', 0.3, 0.4), width=0.02, x=0.0)
+    for k in range(5):  # 용 지느러미 같은 등 가시
+        y = y1 - 0.18 - k * 0.09
+        spike(r, (-0.1 - k * 0.004, y, 0), (-1, 0.6, 0), 0.06, 0.012, GOLD())
+    tassel(r, (0.02, y1 + 0.04, 0), length=0.28, strands=9, spread=0.04, color=mat('dragon_red', '#b3261e', 0.3, 0.4))
+    ends(r, (0.16, y1 - 0.08 - 0.7, 0), (0, -2.3 * 0.37, 0))
+
+
+def L_breaksky():  # 파천권갑: 검은 쇠에 금 테, 주먹 쪽 가시
+    r = root('L_breaksky')
+    for k in range(4):
+        y = -0.2 - k * 0.055
+        rr = 0.082 - k * 0.002
+        new_obj('plate', lathe([(rr, y + 0.04), (rr + 0.014, y), (rr + 0.005, y - 0.03)], seg=16), BLACK() if k % 2 else GOLD(), parent=r)
+    for a in range(8):
+        t = 2 * math.pi * a / 8
+        spike(r, (math.cos(t) * 0.09, -0.39, math.sin(t) * 0.09), (math.cos(t) * 0.5, -1, math.sin(t) * 0.5), 0.06, 0.014, GOLD())
+    gem(r, (0, -0.28, 0.095), 0.02, REDGLOW())
+
+
+def L_thunder():  # 뇌정쌍괴: 검은 쇠 괴에 벼락처럼 꺾인 푸른 빛줄
+    r = root('L_thunder')
+    body = lathe([(0, -0.3), (0.024, -0.295), (0.03, -0.27), (0.032, 0.0), (0.03, 0.27), (0.024, 0.295), (0, 0.3)], seg=12, axis='z', at=(0, -0.28, 0.08))
+    new_obj('body', body, BLACK(), parent=r)
+    new_obj('handle', lathe([(0.02, -0.4), (0.024, -0.37), (0.02, -0.33), (0.022, -0.28)], seg=10, at=(0, 0, 0.08 + 0.2)), CRIMSON(), parent=r)
+    zig = [(0.033 * (1 if i % 2 else -1) * 0.0 + 0.0, -0.28 + 0.033, 0.08 - 0.26 + i * 0.052) for i in range(11)]
+    zig = [(x + (0.012 if i % 2 else -0.012), y, z) for i, (x, y, z) in enumerate(zig)]
+    new_obj('bolt', tube_path(zig, 0.006, seg=4), CYAN(), parent=r)
+    for z in (-0.22, 0.22):
+        new_obj('band', lathe([(0.033, -0.01), (0.036, 0), (0.033, 0.01)], seg=12, axis='z', at=(0, -0.28, 0.08 + z)), GOLD(), parent=r)
+
+
+def L_heavenfan():  # 천기선: 흰 깃털 부채(우선), 옥 손잡이
+    r = root('L_heavenfan')
+    new_obj('handle', lathe([(0.02, 0.14), (0.024, 0.1), (0.024, -0.05), (0.03, -0.08)], seg=10), JADE(), parent=r)
+    new_obj('cap', lathe([(0.03, 0.14), (0.034, 0.155), (0, 0.17)], seg=10), GOLD(), parent=r)
+    n = 13
+    for i in range(n):
+        a = -1.0 + 2.0 * i / (n - 1)
+        L = 0.42 - 0.06 * abs(a) ** 2
+        cx, cy = math.sin(a * 0.75) * 0.02, -0.08
+        dx, dy = math.sin(a * 0.75), -math.cos(a * 0.75)
+        def part(t0, t1, material):
+            rings = []
+            for j in range(7):
+                t = t0 + (t1 - t0) * j / 6
+                w = 0.045 * math.sin(math.pi * min(1, t * 1.05)) ** 0.6 + 0.003
+                px, py = cx + dx * L * t, cy + dy * L * t
+                nx, ny = -dy, dx
+                z = 0.004 * (i - n / 2) * 0.3 + 0.01 * math.sin(t * math.pi)
+                rings.append([G(px + nx * w, py + ny * w, z), G(px, py, z + 0.003), G(px - nx * w, py - ny * w, z), G(px, py, z - 0.003)])
+            bm = loft(rings, cap0=False, cap1=False)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            new_obj('feather', bm, material, parent=r)
+        part(0.0, 0.78, FEATHER())
+        part(0.78, 1.0, FEATHER2())
+        new_obj('quill', tube_path([(cx, cy, 0.006), (cx + dx * L * 0.9, cy + dy * L * 0.9, 0.006)], 0.003, seg=4), FEATHER2(), parent=r)
+    tassel(r, (0, 0.18, 0), length=0.14, strands=5, color=JADE())
+    ends(r, (0, -0.48, 0), (0, -0.1, 0))
+
+
+def L_goldwhip():  # 금사연환편: 촘촘한 금 마디 13개, 금 촉
+    r = root('L_goldwhip')
+    new_obj('handle', lathe([(0.024, 0.16), (0.028, 0.1), (0.028, -0.04), (0.032, -0.06)], seg=10), CRIMSON(), parent=r)
+    new_obj('cap', lathe([(0.032, 0.16), (0.036, 0.17), (0, 0.2)], seg=10), GOLD(), parent=r)
+    curve = [Vector((0, -0.06, 0)), Vector((0.12, -0.55, 0.12)), Vector((-0.18, -1.05, 0.28)), Vector((0.12, -1.6, 0.1))]
+
+    def at(t):
+        p0, p1, p2, p3 = curve
+        u = 1 - t
+        return p0 * u ** 3 + p1 * 3 * u * u * t + p2 * 3 * u * t * t + p3 * t ** 3
+    segs = 14
+    for i in range(segs):
+        a, b = at(i / segs + 0.004), at((i + 1) / segs - 0.004)
+        d = b - a
+        L = d.length
+        mid = (a + b) / 2
+        bm = lathe([(0.01, -L / 2), (0.016, -L / 4), (0.016, L / 4), (0.01, L / 2)], seg=6)
+        q = Vector((0, 0, 1)).rotation_difference(G(d.x, d.y, d.z).normalized())
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=Vector(), matrix=q.to_matrix())
+        bmesh.ops.translate(bm, vec=G(mid.x, mid.y, mid.z), verts=bm.verts)
+        new_obj('link', bm, GOLD(), smooth=False, parent=r)
+    e = at(1.0)
+    d = (at(1.0) - at(0.95)).normalized()
+    bm = lathe([(0.022, 0), (0.026, 0.03), (0, 0.12)], seg=8)
+    q = Vector((0, 0, 1)).rotation_difference(G(d.x, d.y, d.z).normalized())
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=Vector(), matrix=q.to_matrix())
+    bmesh.ops.translate(bm, vec=G(e.x, e.y, e.z), verts=bm.verts)
+    new_obj('dart', bm, GOLD(), parent=r)
+    ends(r, (0.12, -1.6, 0.1), (0, -0.4, 0.1))
+
+
+def L_blacktortoise():  # 현무순: 거북 등껍질 육각 판, 금 테, 뱀 머리 징
+    r = root('L_blacktortoise')
+    c = (0, -0.25, 0.14)
+    R = 0.38
+    rings = []
+    for i in range(7):
+        rr = R * (i / 6) if i else 0.001
+        bulge = 0.09 * (1 - (i / 6) ** 2)
+        rings.append([G(c[0] + math.cos(2 * math.pi * k / 32) * rr, c[1] + math.sin(2 * math.pi * k / 32) * rr * 1.1, c[2] + bulge) for k in range(32)])
+    back = [G(c[0] + math.cos(2 * math.pi * k / 32) * R, c[1] + math.sin(2 * math.pi * k / 32) * R * 1.1, c[2] - 0.03) for k in range(32)]
+    bm = loft(rings + [back], cap0=False, cap1=True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3)
+    new_obj('shell', bm, SHELL(), parent=r)
+    # 육각 판: 가운데 하나 + 둘레 여섯
+    hexes = [(0, 0)] + [(math.cos(a) * 0.19, math.sin(a) * 0.19 * 1.1) for a in [k * math.pi / 3 + math.pi / 6 for k in range(6)]]
+    for hx, hy in hexes:
+        d = math.hypot(hx / R, hy / (R * 1.1))
+        z = c[2] + 0.09 * (1 - d * d) + 0.008
+        prof = [(0, -0.01), (0.085, -0.01), (0.085, 0.004), (0.07, 0.014), (0, 0.016)]
+        hb = lathe(prof, seg=6)
+        bmesh.ops.rotate(hb, verts=hb.verts, cent=Vector(), matrix=Matrix.Rotation(math.pi / 2, 3, 'X'))
+        bmesh.ops.translate(hb, vec=G(c[0] + hx, c[1] + hy, z), verts=hb.verts)
+        new_obj('scute', hb, mat('shell_light', '#4f6b52', 0.3, 0.4), smooth=False, parent=r)
+    ring = [(c[0] + math.cos(a) * R, c[1] + math.sin(a) * R * 1.1, c[2] - 0.005) for a in [i * 2 * math.pi / 36 for i in range(36)]]
+    new_obj('rim', tube_path(ring, 0.024, seg=6, closed=True), GOLD(), parent=r)
+    gem(r, (c[0], c[1], c[2] + 0.12), 0.03, mat('jade_glow', '#62e0a8', 0.0, 0.4, emit=1.5))
+
+
+LEGEND_BUILDERS = [L_azure, L_heavendemon, L_taiqing, L_ganjiang, L_taia, L_whitetiger, L_ghostshadow, L_ruyi, L_vermilion, L_yellowdragon, L_breaksky, L_thunder, L_heavenfan, L_goldwhip, L_blacktortoise]
 
 
 # ───────── 삿갓 ─────────
@@ -762,6 +1061,8 @@ def build():
     w_fan()
     w_whip()
     w_shield()
+    for b in LEGEND_BUILDERS:
+        b()
     hat()
     pine('pine_a', 1, 4.2, 0.6)
     pine('pine_b', 5, 3.4, -0.4)
@@ -772,7 +1073,7 @@ def build():
     gate()
     # 이름이 겹친 손잡이 조각(grip) 정리: 부모 없는 것은 없어야 한다
     for o in bpy.data.objects:
-        if o.parent is None and not o.name.startswith(('w_', 'hat', 'pine', 'rock', 'lantern', 'gate')):
+        if o.parent is None and not o.name.startswith(('w_', 'L_', 'hat', 'pine', 'rock', 'lantern', 'gate')):
             raise SystemExit(f'부모 없는 조각: {o.name}')
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', export_apply=True, export_yup=True,

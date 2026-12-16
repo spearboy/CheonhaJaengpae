@@ -1,7 +1,8 @@
 // Blender로 만든 소품 묶음(public/models/kit.glb): 병기 13종·삿갓·배경(소나무·바위·석등·패루).
-// 원본 스크립트는 scripts/blender/build_models.py. 파일을 못 읽으면 null을 돌려주고, 부르는 쪽은 예전 도형으로 그린다.
+// 원본 스크립트는 scripts/blender/build_models.py (meshopt로 압축해 둔다). 파일을 못 읽으면 null을 돌려주고, 부르는 쪽은 예전 도형으로 그린다.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export interface Kit {
   /** 이름으로 소품 하나를 복제해 돌려준다. 재질도 복제하므로 인물마다 따로 물들일 수 있다 */
@@ -13,7 +14,7 @@ let pending: Promise<Kit | null> | null = null;
 let ready: Kit | null = null;
 
 export function loadKit(): Promise<Kit | null> {
-  return (pending ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/kit.glb`).then((g) => {
+  return (pending ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}models/kit.glb`).then((g) => {
     const byName = new Map<string, THREE.Object3D>();
     for (const o of g.scene.children) byName.set(o.name, o);
     ready = {
