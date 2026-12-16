@@ -56,7 +56,7 @@ function rawPower(w: World, p: Player, s: SectData) {
   const playerIn = p.alive && p.membership?.sectId === s.id;
   if (playerIn) masters += (p.stage * p.stage * (st.leaderId === PLAYER_ID ? 1.5 : 1)) / 4;
   const top10 = w.top10.filter((id) => (id === PLAYER_ID ? playerIn : w.people[id]?.sectId === s.id)).length;
-  const parts = { size: 300 * sizeOf(s), masters, prestige: st.fame * 0.3, top10: top10 * 150, vassals: 0 };
+  const parts = { size: 300 * sizeOf(s) * (st.scale ?? 1), masters, prestige: st.fame * 0.3, top10: top10 * 150, vassals: 0 };
   let power = parts.size + parts.masters + parts.prestige + parts.top10;
   if (!st.leaderId) power *= 0.8; // 우두머리 공석
   return { power, parts, top10, members: members.length + (playerIn ? 1 : 0) };
@@ -65,15 +65,15 @@ function rawPower(w: World, p: Player, s: SectData) {
 /** 모든 문파의 세력과 순위. 숨은 세력은 빠진다 */
 export function powerTable(w: World, p: Player): SectPower[] {
   const raw = new Map(SECTS.map((s) => [s.id, rawPower(w, p, s)]));
-  // 복속한 문파: 우두머리가 플레이어인 문파가 휘하 문파 세력의 절반을 얻는다 (휘하 문파는 영향력의 절반을 잃는다)
-  const lord = SECTS.find((s) => w.sects[s.id]?.leaderId === PLAYER_ID && !w.sects[s.id].destroyed)?.id ?? null;
-  const vassalsOf = (id: string) => (id === lord ? SECTS.filter((s) => w.sects[s.id]?.vassalOf === PLAYER_ID && s.id !== id).map((s) => s.id) : []);
+  // 복속한 문파: 주군 문파가 휘하 문파 세력의 절반을 얻는다 (휘하 문파는 영향력의 절반을 잃는다)
+  const lordOf = (id: string) => lordSectOf(w, id);
+  const vassalsOf = (id: string) => SECTS.filter((s) => s.id !== id && lordOf(s.id) === id).map((s) => s.id);
   const rows = SECTS.filter((s) => !isHiddenSect(s)).map((s) => {
     const r = raw.get(s.id)!;
     const vassals = vassalsOf(s.id);
     const vp = vassals.reduce((a, v) => a + raw.get(v)!.power * 0.5, 0);
     // 영향력은 세력에 비례하지 않고 더 가파르게 커진다 (큰 문파에 사람이 몰린다): (세력/500)² × 500
-    const own = Math.pow(r.power / 500, 2) * 500 * reachOf(s) * (w.sects[s.id]?.vassalOf === PLAYER_ID && s.id !== lord ? 0.5 : 1);
+    const own = Math.pow(r.power / 500, 2) * 500 * reachOf(s) * (lordOf(s.id) ? 0.5 : 1);
     return { sectId: s.id, power: r.power + vp, influence: own + vp, share: 0, rank: 0, tier: 'minor' as Tier, parts: { ...r.parts, vassals: vp }, top10: r.top10, vassals, members: r.members };
   });
   const total = rows.reduce((a, x) => a + x.influence, 0) || 1;
@@ -84,6 +84,18 @@ export function powerTable(w: World, p: Player): SectPower[] {
     x.tier = w.sects[x.sectId].destroyed ? 'fallen' : i < 5 ? 'hegemon' : i < 15 ? 'great' : i < 35 ? 'regional' : 'minor';
   });
   return rows;
+}
+
+/** 후속 세계에서 원본 인물의 문파에 복속한 문파의 vassalOf 값 */
+export const sectLord = (sectId: string) => `sect:${sectId}`;
+
+/** 이 문파를 휘하에 둔 문파 (없으면 null). 플레이어가 우두머리인 문파, 또는 후속 세계의 원본 문파 */
+export function lordSectOf(w: World, sectId: string): string | null {
+  const v = w.sects[sectId]?.vassalOf;
+  if (!v || w.sects[sectId].destroyed) return null;
+  const lord = v === PLAYER_ID ? SECTS.find((s) => w.sects[s.id]?.leaderId === PLAYER_ID)?.id : v.startsWith('sect:') ? v.slice(5) : undefined;
+  if (!lord || lord === sectId || !w.sects[lord] || w.sects[lord].destroyed) return null;
+  return lord;
 }
 
 export const powerOf = (w: World, p: Player, sectId: string) => powerTable(w, p).find((x) => x.sectId === sectId) ?? null;

@@ -326,6 +326,8 @@ function succession(s: GameState) {
       if (members.length === 0) withWorldRng(s, (r) => populateSect(w, r, sect, curMonth(s)));
     }
     st.fame = Math.min(1000, st.fame + 10);
+    // 명맥만 남은 문파(후속 세계)는 해마다 조금씩 문도를 다시 모은다. 플레이어가 몸담으면 더 빠르다 (설계 추정치)
+    if (st.scale !== undefined && st.scale < 1) st.scale = Math.min(1, st.scale + (p.membership?.sectId === sect.id ? 0.06 : 0.03));
   }
 }
 
