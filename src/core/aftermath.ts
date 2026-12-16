@@ -21,6 +21,8 @@ export interface AfterSpec {
   fate?: Fate;
   /** 다대일이면 상대 수 */
   group?: number;
+  /** 공성전의 마지막 판: 우두머리 처분과 함께 이 문파를 복속·흡수·봉문한다 (conquest.ts) */
+  siegeOf?: string;
 }
 
 export interface PendingAftermath {
@@ -34,6 +36,8 @@ export interface PendingAftermath {
   /** 의뢰가 미뤄 둔 살생 태그: 숨통을 끊을 때만 붙는다 */
   killTags?: Partial<Record<Tag, number>>;
   group?: number;
+  /** 공성전으로 정복한 문파 id: 처분과 함께 문파의 처리를 고른다 */
+  siegeOf?: string;
   month: number;
 }
 
@@ -68,7 +72,7 @@ export function beginAftermath(s: GameState, foe: Person, spec: AfterSpec): stri
   const world = s.world.people[foe.id] === foe;
   const pend: PendingAftermath = {
     kind: spec.kind, foeKind: spec.foeKind ?? foeKindOf(s, foe), title: spec.title ?? '승부의 끝',
-    worldId: world ? foe.id : undefined, foe: world ? undefined : copy(foe), group: spec.group, month: curMonth(s),
+    worldId: world ? foe.id : undefined, foe: world ? undefined : copy(foe), group: spec.group, siegeOf: spec.siegeOf, month: curMonth(s),
   };
   if (spec.fate) return applyFate(s, pend, spec.fate, { fixed: true });
   s.player.aftermath = pend;

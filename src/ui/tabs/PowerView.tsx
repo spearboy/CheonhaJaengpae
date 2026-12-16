@@ -133,7 +133,10 @@ function RankRow({ row, top, table }: { row: SectPower; top: number; table: Sect
           <b>{s.name}</b>
           <span className={`pw-tier ${row.tier}`}>{TIER_NAME[row.tier]}</span>
           {row.top10 > 0 && <Chip icon="fame" tone="gold">십대고수 {row.top10}</Chip>}
-          {row.vassals.length > 0 && <Chip icon="crown" tone="gold">휘하 {row.vassals.length}</Chip>}
+          {row.vassals.length > 0 && <Chip icon="crown" tone="gold" title={row.vassals.map((v) => SECT[v].name).join(', ')}>휘하 {row.vassals.length}</Chip>}
+          {row.absorbed.length > 0 && <Chip icon="people" tone="gold" title={row.absorbed.map((v) => SECT[v].name).join(', ')}>흡수 {row.absorbed.length}</Chip>}
+          {row.lordId && <Chip icon="crown">{SECT[row.lordId].name} 휘하</Chip>}
+          {st.conquest && st.destroyed && <Chip icon="lock" tone="warn">{st.conquest.how === 'absorb' ? `${SECT[st.conquest.by].name}에 흡수` : `${SECT[st.conquest.by].name}에 봉문`}</Chip>}
         </div>
         <div className="pw-meter" title={`영향력 ${Math.round(row.influence)} (세력 ${Math.round(row.power)})`}>
           <div className="bar"><i style={{ width: `${(row.influence / top) * 100}%`, background: GROUP_COLOR[s.group] }} /></div>

@@ -223,6 +223,25 @@ export interface SectState {
   vassalOf?: string; // 복속시킨 세력: 'player'(플레이어) 또는 'sect:문파id'(후속 세계에서 원본 인물의 문파)
   /** 문도 규모 배율 (없으면 1). 후속 세계에서 명맥만 남은 문파가 작게 시작해 해마다 회복한다 */
   scale?: number;
+  /**
+   * 공성전으로 정복된 결과 (src/core/conquest.ts). 정복한 쪽을 인물이 아닌 문파 id로 남겨,
+   * 정복한 우두머리가 죽거나 물러나도, 후속 세계로 넘어가도 누가 이 땅을 쥐었는지 이어진다.
+   */
+  conquest?: Conquest;
+}
+
+/** 정복 뒤 처리: 복속(우두머리를 살려 두고 휘하로) · 흡수(문도를 내 문파로) · 봉문(문을 닫게 함) */
+export type ConquestHow = 'vassal' | 'absorb' | 'seal';
+export interface Conquest {
+  how: ConquestHow;
+  /** 정복한 문파 id */
+  by: string;
+  /** 정복한 우두머리의 이름 (기록용) */
+  byName: string;
+  /** 절대 개월 */
+  month: number;
+  /** 흡수할 때 그 문파의 제 힘 (지역 패자를 가릴 때 흡수한 쪽 몫으로 쓴다) */
+  power?: number;
 }
 
 export interface World {

@@ -5,7 +5,7 @@ import { EVENT } from '../../core/events';
 import {
   ITEMS, buyItem, buyWeapon, doctorCost, healAtDoctor, isInjured, itemCost, joinCheck, joinSect, learnArt, learnInfo, rejoinStatus, route, shopStock, travel, weaponCost,
 } from '../../core/game';
-import { ATTITUDE_NAME, TIER_NAME, powerTable, regionPowers, regionTreatment, stanceOf, talkKindOf, type RegionTreatment } from '../../core/power';
+import { ATTITUDE_NAME, TIER_NAME, powerTable, regionLeader, regionPowers, regionTreatment, stanceOf, talkKindOf, type RegionTreatment } from '../../core/power';
 import { AttitudeChip, BLOC_COLOR, PowerView } from './PowerView';
 import { ALIGN_NAMES, MISC_ARTS, SECT, SECTS, curMonthOf, fmtMoney, gradeLabel } from '../uiRules';
 import { asset } from '../assets';
@@ -89,7 +89,9 @@ function MapView({ aside }: { aside?: ReactNode }) {
           }))}
           {REGIONS.map((x) => {
             const here = x.id === p.regionId;
-            const lead = overlay ? regionPowers(g.world, p, x.id, table)[0] : undefined;
+            // 그 땅을 쥔 문파: 복속한 문파의 땅은 주인 문파의 것으로, 흡수한 문파의 땅은 흡수한 쪽의 것으로 잡힌다
+            const leadId = overlay ? regionLeader(g.world, p, x.id, table) : null;
+            const lead = leadId ? table.find((y) => y.sectId === leadId) : undefined;
             const leadSect = lead ? SECT[lead.sectId] : null;
             return (
               <g key={x.id} className="region-dot" onClick={() => setSel(x.id)} role="button" aria-label={leadSect ? `${x.name}, ${leadSect.name}의 땅` : x.name}>
@@ -140,17 +142,31 @@ function MapView({ aside }: { aside?: ReactNode }) {
 function RegionPowers({ regionId, table }: { regionId: string; table: ReturnType<typeof powerTable> }) {
   const g = useGame()!;
   const rows = regionPowers(g.world, g.player, regionId, table);
-  if (!rows.length) return null;
-  const top = rows[0].power;
+  const holder = regionLeader(g.world, g.player, regionId, table);
+  // 그 땅을 쥔 문파가 이 지역 본산이 아니면(복속·흡수로 얻은 땅) 맨 위에 따로 보인다
+  const outside = holder && !rows.some((x) => x.sectId === holder) ? table.find((x) => x.sectId === holder) : undefined;
+  const absorbedHere = table.flatMap((x) => x.absorbed.filter((a) => g.world.sects[a].regionId === regionId).map((a) => ({ a, by: x.sectId })));
+  if (!rows.length && !outside) return null;
+  const top = Math.max(1, ...rows.map((x) => x.base));
   const t = regionTreatment(g.world, g.player, regionId, table);
   return (
     <div className="pw-region">
-      {rows.map((x, i) => (
+      {outside && (
+        <div className="pw-region-row">
+          <Emblem sectId={outside.sectId} size={22} />
+          <div>
+            <span>{SECT[outside.sectId].name}</span> <span className="muted small">패자 · 천하 {outside.rank}위</span>
+            <div className="small muted">{[...rows.filter((x) => x.lordId === outside.sectId).map((x) => `${SECT[x.sectId].name} 복속`), ...absorbedHere.filter((x) => x.by === outside.sectId).map((x) => `${SECT[x.a].name} 흡수`)].join(' · ')}</div>
+          </div>
+          {g.player.membership?.sectId === outside.sectId ? <Chip icon="check" tone="good">내 문파</Chip> : <AttitudeChip stance={stanceOf(g.world, g.player, outside.sectId, table)} />}
+        </div>
+      )}
+      {rows.map((x) => (
         <div key={x.sectId} className="pw-region-row">
           <Emblem sectId={x.sectId} size={22} />
           <div>
-            <span>{SECT[x.sectId].name}</span> <span className="muted small">{i === 0 ? '패자 · ' : ''}천하 {x.rank}위</span>
-            <div className="bar"><i style={{ width: `${(x.power / top) * 100}%`, background: BLOC_COLOR[SECT[x.sectId].align] }} /></div>
+            <span>{SECT[x.sectId].name}</span> <span className="muted small">{x.sectId === holder ? '패자 · ' : ''}{x.lordId ? `${SECT[x.lordId].name} 휘하` : `천하 ${x.rank}위`}</span>
+            <div className="bar"><i style={{ width: `${(x.base / top) * 100}%`, background: BLOC_COLOR[SECT[x.lordId ?? x.sectId].align] }} /></div>
           </div>
           {g.player.membership?.sectId === x.sectId ? <Chip icon="check" tone="good">내 문파</Chip> : <AttitudeChip stance={stanceOf(g.world, g.player, x.sectId, table)} />}
         </div>

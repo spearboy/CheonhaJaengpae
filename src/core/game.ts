@@ -8,4 +8,6 @@ export { travelSpeed, route, travel } from './actions/travel';
 export { type FightOutcome, type HordeKind, trainedFill, makeEnemy, makeHorde, startMelee, groupFight, withPreset, battleItems, startBattle, TOURNEY_HEAL, nextRoundHp, fight, killPlayer, strongestOf } from './actions/battle';
 export { acceptQuest, type QuestResult, resolveQuest, ROUND_NAMES, tournamentBracket, questEnemy, questHorde, abandonQuest, fortune } from './actions/quest';
 export { SECT_RELIC, heldLegends, moveLegend, legendChoiceChance, becomeLeader, installLeader, offerSuccession, successionChoices, resolveSuccession } from './actions/leader';
-export { duelNeedFame, challenge, conquer, challengeLeader, rejoinStatus, startRejoin, retire, refreshTop10 } from './actions/duel';
+export { duelNeedFame, challenge, challengeLeader, rejoinStatus, startRejoin, retire, refreshTop10 } from './actions/duel';
+export { GATE_SIZE, SIEGE_HEAL, sectHead, siegeBlock, siegeLadder, siegeNextHp, siegeRun, type SiegeOutcome, type SiegeStep } from './actions/siege';
+export { HOW_NAME, applyConquest, conquestOptions, keepsLeader, resolveSiegeAftermath } from './conquest';
