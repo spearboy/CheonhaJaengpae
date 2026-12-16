@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { WeaponKind } from '../../data/weapons';
 import type { Nature } from '../../core/types';
 import { clothMap, clothNormal, hairMap, hairNormal, skinMap, steelMap, steelRough, trimMap, woodMap, woodNormal } from './textures';
+import { node, type Kit } from './kit';
 
 // 색으로 재질을 고른다: 비단·피부·머리카락·쇠·금·나무·가죽·수놓은 테두리
 const STEEL = new Set(['#dde1e6', '#8d9096']), GOLD = new Set(['#b08a2b', '#c9a227']), WOOD = new Set(['#6b4a2b', '#7a5a3a', '#8a6d3a', '#c2a066']);
@@ -28,6 +29,8 @@ export interface Look {
   weapon: WeaponKind | null;
   beast: boolean;
   hat: boolean; // 삿갓
+  /** Blender 소품(병기·삿갓)을 쓰지 않고 예전 도형으로 (비교용) */
+  plain?: boolean;
 }
 
 export interface Limb { root: THREE.Group; mid: THREE.Group; end: THREE.Group } // 어깨/엉덩이 → 팔꿈치/무릎 → 손/발
@@ -241,9 +244,35 @@ export function makeAura(root: THREE.Group) {
 }
 
 /** 병기: 장착한 종류대로 손에 쥔다 (팔을 앞으로 들면 날이 앞을 향한다) */
-export function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part, grp: Grp, thin: THREE.Material): { tip: THREE.Object3D; base: THREE.Object3D } | null {
+export function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part, grp: Grp, thin: THREE.Material, kit?: Kit | null): { tip: THREE.Object3D; base: THREE.Object3D } | null {
   const steel = '#dde1e6', wood = '#6b4a2b', gold = '#b08a2b', wrap = '#7a2a22';
   const grip = (L: Limb) => { const h = grp(L.end, 0, 0, 0.02); h.rotation.x = -1.3; return h; };
+  const [aL, aR] = arm;
+  // Blender 모델이 있으면 그것을 쥔다 (원점 = 쥐는 자리, 날은 -Y. tip·base 빈 노드가 들어 있다)
+  if (kit && w) {
+    const ends = (m: THREE.Object3D) => ({ tip: node(m, 'tip') ?? m, base: node(m, 'base') ?? m });
+    switch (w) {
+      case 'dualsword': {
+        const a = kit.get('w_dualsword'), b = kit.get('w_dualsword');
+        if (a && b) { grip(aL).add(a); grip(aR).add(b); return ends(b); }
+        break;
+      }
+      case 'tonfa': case 'gauntlet': {
+        const ms = arm.map(() => kit.get(`w_${w}`));
+        if (ms.every(Boolean)) { arm.forEach((L, i) => L.mid.add(ms[i]!)); return null; }
+        break;
+      }
+      case 'shield': {
+        const m = kit.get('w_shield');
+        if (m) { aL.mid.add(m); return null; }
+        break;
+      }
+      default: {
+        const m = kit.get(`w_${w}`);
+        if (m) { grip(aR).add(m); return ends(m); }
+      }
+    }
+  }
   /** 칼날: 끝이 뾰족한 납작한 모양 (휘면 도) */
   const bladeGeo = (len: number, wid: number, curve: number) => {
     const s = new THREE.Shape();
@@ -266,7 +295,6 @@ export function attachWeapon(w: WeaponKind | null, arm: [Limb, Limb], part: Part
   };
   let ends: { tip: THREE.Object3D; base: THREE.Object3D } | null = null;
   const pole = (L: Limb, len: number) => { const h = grip(L); const p = part(new THREE.CylinderGeometry(0.03, 0.03, len, 8), wood, h, 0, -len * 0.22, 0, thin); ends = { tip: grp(p, 0, -len / 2 - 0.1, 0), base: grp(p, 0, -len * 0.15, 0) }; return p; };
-  const [aL, aR] = arm;
   switch (w) {
     case 'sword': return sword(aR, 1.0, 0.055);
     case 'dualsword': sword(aL, 0.82, 0.05); return sword(aR, 0.82, 0.05);

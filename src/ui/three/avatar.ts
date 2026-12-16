@@ -7,6 +7,7 @@ import { INK, SKIN, attachWeapon, buildFigure, makeAura, surface, toonGradient, 
 import { CHARGE, Cloth, HURT, P, PoseSpring, STANCE, animateTiger, applyPose, guardOf, mix, sample, type Kind, type Motion } from './motion';
 import { clothMap, clothNormal } from './textures';
 import { retargetClips } from './retarget';
+import { loadKit, standardMats, type Kit } from './kit';
 import { HAND, handGuard, sampleHand, type HKey } from './handmotion';
 
 /** 창·봉을 두 손으로 잡는 자세: 오른손은 허리 앞, 왼손은 자루 앞쪽, 끝은 상대를 향해 비스듬히 */
@@ -108,13 +109,13 @@ class AvatarBody implements Body {
     this.tip.position.set(0.3, 1.3, 0.3); this.base.position.set(0.3, 1.1, 0);
     this.root.add(this.tip, this.base);
     this.aura = makeAura(this.root);
-    load().then(({ g, clips }) => this.build(g, clips)).catch(() => { // 모델을 못 읽으면 도형 인물로
+    Promise.all([load(), look.plain ? null : loadKit()]).then(([{ g, clips }, kit]) => this.build(g, clips, kit)).catch(() => { // 모델을 못 읽으면 도형 인물로
       this.fallback = new ProcBody(look, this.root);
       this.tip = this.fallback.tip; this.base = this.fallback.base;
     });
   }
 
-  private build(g: GLTF, clips: THREE.AnimationClip[]) {
+  private build(g: GLTF, clips: THREE.AnimationClip[], kit: Kit | null) {
     const look = this.look, fem = look.gender === 'f';
     const model = cloneSkinned(g.scene);
     model.updateMatrixWorld(true);
@@ -224,7 +225,11 @@ class AvatarBody implements Body {
       p(new THREE.SphereGeometry(0.085 * f, 12, 10), INK, head, 0, hy * 1.12, -0.04 * f);
       p(new THREE.TorusGeometry(0.06 * f, 0.016, 6, 16), '#c9a227', head, 0, hy * 1.0, -0.04 * f).rotation.x = Math.PI / 2;
     }
-    if (look.hat) {
+    const kitHat = look.hat ? kit?.get('hat') : null;
+    if (kitHat) { // Blender 삿갓: 꼭지 0.3, 테두리 -0.06, 반지름 0.58
+      kitHat.scale.setScalar(f); kitHat.position.set(0, hy * 0.95 - 0.15 * f, 0);
+      head.add(kitHat); this.mats.push(...standardMats(kitHat));
+    } else if (look.hat) {
       const hat = p(new THREE.ConeGeometry(0.58 * f, 0.28 * f, 28, 1, true), '#c2a066', head, 0, hy * 0.95, 0);
       (hat.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
     }
@@ -303,7 +308,8 @@ class AvatarBody implements Body {
       const end = holder(bone(`DEF-hand.${s}`), hd.clone().addScaledVector(dir.clone().normalize(), 0.06 * u), dir);
       return { root: mid, mid, end } as unknown as Limb;
     }) as [Limb, Limb];
-    const ends = attachWeapon(look.weapon, limbs, p, grp, null as unknown as THREE.Material);
+    const ends = attachWeapon(look.weapon, limbs, p, grp, null as unknown as THREE.Material, kit);
+    if (kit) for (const L of limbs) for (const o of [L.mid, L.end]) for (const m of standardMats(o)) if (!this.mats.includes(m)) this.mats.push(m);
     this.root.remove(this.tip, this.base);
     this.tip = ends?.tip ?? grp(limbs[1].end, 0, -0.08, 0);
     this.base = ends?.base ?? grp(limbs[1].mid, 0, -0.1, 0);

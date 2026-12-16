@@ -1,5 +1,6 @@
 // 3D 인물의 자세·동작(키프레임)과 배경: 턴제 무대(Stage3D)와 액션 전투(ActionBattle)가 함께 쓴다
 import * as THREE from 'three';
+import { loadKit } from './kit';
 import type { WeaponKind } from '../../data/weapons';
 import type { FxReq } from './fx';
 import type { Rig } from './figure';
@@ -8,7 +9,7 @@ import type { Rig } from './figure';
 export const ATTACK = { normal: { dur: 0.42, hit: 0.43 }, big: { dur: 0.8, hit: 0.62 } };
 
 /** 배경: 겹겹이 옅어지는 먹산, 소나무, 바위 */
-export function scenery(scene: THREE.Scene, spread = 1) { // spread: 소나무·바위를 중심에서 얼마나 멀리 둘지
+export function scenery(scene: THREE.Object3D, spread = 1) { // spread: 소나무·바위를 중심에서 얼마나 멀리 둘지
   const rnd = (i: number) => (Math.sin(i * 91.7) + 1) / 2;
   const layers: [string, number, number][] = [['#6f6b62', -15, 9], ['#9a958a', -22, 12], ['#bdb7a8', -30, 14]];
   layers.forEach(([color, z, count], li) => {
@@ -22,7 +23,10 @@ export function scenery(scene: THREE.Scene, spread = 1) { // spread: 소나무·
     }
   });
   const pineM = new THREE.MeshStandardMaterial({ color: '#3d4a3a', roughness: 0.9 }), trunkM = new THREE.MeshStandardMaterial({ color: '#4a3a2a', roughness: 0.9 });
-  for (const [x, z, s] of [[-6, -5, 1.2], [5.5, -6.5, 1.4], [-4.5, -8, 1], [7.5, -3, 1.1], [-8, -2, 1.3]] as const) {
+  const PINES = [[-6, -5, 1.2], [5.5, -6.5, 1.4], [-4.5, -8, 1], [7.5, -3, 1.1], [-8, -2, 1.3]] as const;
+  const ROCKS = [[-4, 0.5, 0.5], [3.8, 1.5, 0.35], [-0.5, -4, 0.6], [4.5, -2.5, 0.4]] as const;
+  const simple: THREE.Object3D[] = [];
+  for (const [x, z, s] of PINES) {
     const t = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.2, 6), trunkM);
     trunk.position.y = 0.6;
@@ -35,16 +39,33 @@ export function scenery(scene: THREE.Scene, spread = 1) { // spread: 소나무·
     }
     t.position.set(x * spread, 0, z * spread);
     t.scale.setScalar(s);
-    scene.add(t);
+    scene.add(t); simple.push(t);
   }
   const rockM = new THREE.MeshStandardMaterial({ color: '#8b8475', roughness: 0.85, flatShading: true });
-  for (const [x, z, s] of [[-4, 0.5, 0.5], [3.8, 1.5, 0.35], [-0.5, -4, 0.6], [4.5, -2.5, 0.4]] as const) {
+  for (const [x, z, s] of ROCKS) {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM);
     r.position.set(x * spread, s * 0.4, z * spread);
     r.rotation.set(x, z, 0);
     r.castShadow = r.receiveShadow = true;
-    scene.add(r);
+    scene.add(r); simple.push(r);
   }
+  // Blender 소품이 오면 도형 소나무·바위를 바꾸고 석등·산문을 세운다 (못 읽으면 도형 그대로)
+  void loadKit().then((kit) => {
+    if (!kit) return;
+    const put = (name: string, x: number, z: number, s: number, ry: number) => {
+      const o = kit.get(name);
+      if (!o) return null;
+      o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = ry;
+      scene.add(o);
+      return o;
+    };
+    for (const o of simple) scene.remove(o);
+    PINES.forEach(([x, z, s], i) => put(i % 2 ? 'pine_b' : 'pine_a', x * spread, z * spread, s * 0.72, i * 1.7));
+    ROCKS.forEach(([x, z, s], i) => put(['rock_a', 'rock_b', 'rock_c'][i % 3], x * spread, z * spread, s * 1.25, x + z));
+    const gz = -9 - (spread - 1) * 2.4, gx = 2.2;
+    put('gate', gx, gz, 1, -0.3);
+    for (const sx of [-1, 1]) put('lantern', gx + Math.cos(0.3) * 4.1 * sx, gz + 1.4 + Math.sin(0.3) * 4.1 * sx, 1, -0.3);
+  });
 }
 
 // ───────── 자세와 동작 ─────────
