@@ -220,7 +220,9 @@ export interface SectState {
   regionId: string | null;
   relation: number; // 플레이어와의 관계 (−100~100)
   /** 이 문파가 받아주지 않는 파문 사유 */
-  vassalOf?: string; // 천하통일 엔딩용: 복속시킨 세력
+  vassalOf?: string; // 복속시킨 세력: 'player'(플레이어) 또는 'sect:문파id'(후속 세계에서 원본 인물의 문파)
+  /** 문도 규모 배율 (없으면 1). 후속 세계에서 명맥만 남은 문파가 작게 시작해 해마다 회복한다 */
+  scale?: number;
 }
 
 export interface World {

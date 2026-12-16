@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { REGION } from '../data/world';
 import { constitutionView } from '../core/constitution';
 import { ORIGINS, joinSect, rollConstitution } from '../core/game';
-import { deleteSlot, hallList, importSaveText, loadGame, newGame, newSequel, saveGame, slotList, type HallEntry, type SlotMeta } from '../core/meta';
+import { SEQUEL_YEARS, deleteSlot, hallList, importSaveText, loadGame, newGame, newSequel, realmUnified, saveGame, sequelSectState, slotList, type HallEntry, type SlotMeta } from '../core/meta';
 import { Rng } from '../core/rng';
 import type { GameState, Player } from '../core/types';
 import { sectRegion } from '../core/worldgen';
@@ -38,6 +38,8 @@ async function askConflict(c: Conflict): Promise<'local' | 'remote' | null> {
 }
 
 const HIDDEN_START = ['천외천', '무명곡', '황실무고'];
+/** 후속 세계에서 문파가 처한 형편 (그대로 시작하는 문파는 지역을 보여 준다) */
+const SECT_FATE: Record<ReturnType<typeof sequelSectState>, string | null> = { free: null, lord: '원본의 문파', vassal: '휘하 문파', sealed: '봉문', remnant: '명맥만 남음' };
 const ORIGIN_ICON: Record<string, string> = { commoner: 'user', clan: 'sect', orphan: 'luck', merchant: 'coin' };
 
 export function Title({ onStart }: { onStart: () => void }) {
@@ -158,13 +160,15 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
   const [sectId, setSectId] = useState<string | null>(null);
   const [filter, setFilter] = useState('orthodox');
   const c = constitutionView({ constitution: con })!; // 히든 체질은 평범한 체질로 보인다
+  const unified = !!sequel && realmUnified(sequel.realm);
+  const fate = (id: string) => (sequel ? sequelSectState(sequel, id) : 'free');
 
   const start = async () => {
     const nm = name.trim();
     if (!nm) { toast('이름을 지어 주자', 'warn'); return; }
     let g: GameState;
     const region = sectId ? sectRegion(SECTS.find((s) => s.id === sectId)!.name) ?? 'henan' : 'henan';
-    if (sequel) g = newSequel(sequel, slot, { name: nm, origin, constitution: con });
+    if (sequel) g = newSequel(sequel, slot, { name: nm, origin, constitution: con, sectId });
     else g = newGame(slot, { name: nm, origin, constitution: con, seed, regionId: region });
     g.player.gender = gender;
     if (sectId) {
@@ -182,7 +186,9 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
     <div className="app paper-bg">
       <main className="main" style={{ paddingBottom: 24 }}>
         <h2 style={{ marginBottom: 6 }}>{sequel ? `${sequel.name}의 세계, 30년 뒤` : '새 인물'}</h2>
-        <div className="chips"><Chip icon="user">15세</Chip><Chip icon="pin">강호 첫발</Chip></div>
+        <div className="chips"><Chip icon="user">15세</Chip><Chip icon="pin">강호 첫발</Chip>{sequel && <Chip icon="clock">{sequel.alive ? `${sequel.name} ${sequel.age + SEQUEL_YEARS}세` : `${sequel.name} 작고`}</Chip>}</div>
+        {sequel && unified && <p className="muted small">{sequel.name}의 문파가 천하를 모두 손에 넣은 세계다. 다른 문파를 고르면 그 문파는 장문인과 제자 하나만 남은 채 다시 일어서는 데서 시작한다.</p>}
+        {sequel && !sequel.realm && <p className="muted small">예전에 새긴 기록이라 강호 판도(봉문·복속)는 이어지지 않는다. 원본 세이브로 명예의 전당 기록을 다시 덮어쓰면 이어진다.</p>}
         <div className="section">
           <h3>이름</h3>
           <input type="text" value={name} maxLength={8} onChange={(e) => setName(e.target.value)} placeholder="예: 청운" style={{ width: '100%' }} aria-label="이름" />
@@ -224,9 +230,11 @@ function NewCharacter({ slot, sequel, onCancel, onDone }: { slot: number; sequel
             </button>
             {SECTS.filter((s) => s.align === filter && !HIDDEN_START.includes(s.name)).map((s) => {
               const r = sectRegion(s.name);
+              const f = fate(s.id);
+              const tag = SECT_FATE[f];
               return (
-                <button key={s.id} className={`tile ${sectId === s.id ? 'on' : ''}`} aria-pressed={sectId === s.id} onClick={() => setSectId(s.id)}>
-                  <Emblem sectId={s.id} size={40} /><b>{s.name}</b><span className="sub">{r ? REGION[r].name : '떠돎'}</span>
+                <button key={s.id} className={`tile ${sectId === s.id ? 'on' : ''}`} aria-pressed={sectId === s.id} disabled={f === 'sealed'} onClick={() => setSectId(s.id)}>
+                  <Emblem sectId={s.id} size={40} /><b>{s.name}</b><span className="sub">{tag ?? (r ? REGION[r].name : '떠돎')}</span>
                 </button>
               );
             })}

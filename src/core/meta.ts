@@ -5,13 +5,14 @@ import { battle } from './combat';
 import { ENDINGS } from './endings';
 import { PLAYER_ID, createPlayer, rollConstitution } from './game';
 import { Rng } from './rng';
-import { ART, SECT, ageOf, artsOfSect, leaderTitle, monthOf, realmIndex, realmName, sectByName, statCap } from './rules';
+import { ART, SECT, SECTS, START_AGE, ageOf, artsOfSect, leaderTitle, monthOf, realmIndex, realmName, sectByName, statCap } from './rules';
 import { agePerson } from './sim';
 import { hideGuide, initGuide } from './guide';
 import { HALL_KEY, readKey, slotKey, writeKey } from './storage';
 import { chronicle, notify } from './state';
 import type { EndingId, GameState, Person, Player } from './types';
 import { computeTop10, createWorld } from './worldgen';
+import { isHiddenSect, sectLord } from './power';
 
 export const SAVE_VERSION = 1;
 export const SLOTS = 3;
@@ -38,7 +39,26 @@ export interface HallEntry {
   legends: string[];
   alive: boolean;
   tower: number;
+  /** 원본 세계가 끝날 때의 강호 판도 (예전 기록에는 없다) */
+  realm?: RealmLegacy;
 }
+
+/** 후속 세계로 이어지는 원본 세계의 판도 */
+export interface RealmLegacy {
+  /** 기록을 남긴 해 (후속 세계는 이 해로부터 30년 뒤) */
+  endYear: number;
+  /** 원본 인물이 이끌던(또는 속했던) 문파. 휘하 문파는 후속 세계에서 이 문파 밑에 남는다 */
+  lordSectId: string | null;
+  /** 봉문한 문파 */
+  destroyed: string[];
+  /** 원본 인물에게 복속한 문파 */
+  vassals: string[];
+  /** 문파 위상 (0~1000) */
+  fame: Record<string, number>;
+}
+
+/** 후속 세계까지 흐르는 세월 */
+export const SEQUEL_YEARS = 30;
 
 export interface SlotMeta {
   slot: number;
@@ -145,7 +165,47 @@ export function snapshot(s: GameState): Omit<HallEntry, 'id'> {
     person: JSON.parse(JSON.stringify({ ...p, activeQuests: [], inventory: [] })) as Person,
     history: s.world.chronicle.filter((c) => c.player || c.major).slice(0, 40).map((c) => `${s.world.startYear + Math.floor(c.month / 12)}년: ${c.text}`),
     legends: Object.entries(s.world.legendOwner).filter(([, o]) => o === PLAYER_ID).map(([id]) => id), alive: p.alive, tower: p.tower.best,
+    realm: realmOf(s),
   };
+}
+
+/** 지금 강호 판도를 후속 세계에 넘길 모양으로 적는다 */
+function realmOf(s: GameState): RealmLegacy {
+  const w = s.world, p = s.player;
+  const led = SECTS.find((x) => w.sects[x.id].leaderId === PLAYER_ID && !w.sects[x.id].destroyed)?.id ?? null;
+  const ids = SECTS.map((x) => x.id);
+  return {
+    endYear: w.startYear + Math.floor(monthOf(w.day) / 12),
+    lordSectId: led ?? (p.membership && !w.sects[p.membership.sectId].destroyed ? p.membership.sectId : null),
+    destroyed: ids.filter((id) => w.sects[id].destroyed),
+    vassals: ids.filter((id) => w.sects[id].vassalOf === PLAYER_ID && !w.sects[id].destroyed),
+    fame: Object.fromEntries(ids.map((id) => [id, Math.round(w.sects[id].fame)])),
+  };
+}
+
+/** 원본 세계가 천하를 모두 손에 넣었는가: 숨은 세력을 뺀 모든 문파가 원본의 문파이거나, 그 휘하이거나, 봉문했다 */
+export function realmUnified(realm: RealmLegacy | undefined): boolean {
+  if (!realm?.lordSectId) return false;
+  const gone = new Set([...realm.destroyed, ...realm.vassals, realm.lordSectId]);
+  return SECTS.filter((x) => !isHiddenSect(x)).every((x) => gone.has(x.id));
+}
+
+/** 후속 세계에서 이 문파는 어떤 처지로 시작하나 (새 인물 화면에 보여 준다) */
+export function sequelSectState(entry: HallEntry, sectId: string): 'free' | 'lord' | 'vassal' | 'sealed' | 'remnant' {
+  const r = entry.realm;
+  if (!r) return 'free';
+  if (sectId === r.lordSectId) return 'lord';
+  const unified = realmUnified(r);
+  if (r.destroyed.includes(sectId)) return unified ? 'remnant' : 'sealed';
+  if (r.vassals.includes(sectId)) return unified ? 'remnant' : 'vassal';
+  return 'free';
+}
+
+/** 원본이 기록을 남긴 해. 예전 기록은 '1380년 3월' 같은 글에서 읽는다 */
+function endYearOf(entry: HallEntry): number | null {
+  if (entry.realm) return entry.realm.endYear;
+  const m = /^(\d+)년/.exec(entry.registeredAt ?? '');
+  return m ? Number(m[1]) : null;
 }
 
 /** 전당 등록. replaceId가 있으면 그 기록을 갱신 */
@@ -216,8 +276,9 @@ export function newGamePlus(prev: GameState, slot: number, keepArtIds: string[])
   return s;
 }
 
-/** B. 후속 세계: 원본 엔딩 30년 뒤. 원본은 NPC로 등장 */
-export function newSequel(entry: HallEntry, slot: number, opts: { name: string; origin: Player['origin']; constitution?: string }): GameState {
+/** B. 후속 세계: 원본이 기록을 남긴 때로부터 30년 뒤. 원본은 30살 더 먹은 NPC로 등장하고, 강호 판도(봉문·복속)는 그대로 이어진다.
+ *  sectId: 새 인물이 고른 시작 문파. 원본이 천하를 모두 손에 넣은 세계라면 그 문파는 명맥만 남은 채 다시 일어선다 */
+export function newSequel(entry: HallEntry, slot: number, opts: { name: string; origin: Player['origin']; constitution?: string; sectId?: string | null }): GameState {
   const s = newGame(slot, { name: opts.name, origin: opts.origin, constitution: opts.constitution });
   hideGuide(s);
   const w = s.world;
@@ -225,17 +286,20 @@ export function newSequel(entry: HallEntry, slot: number, opts: { name: string; 
   p.generation = 2;
   p.sequelOf = entry.id;
   p.originWorldName = `${entry.name}의 세계`;
-  w.startYear += 30;
+  const endYear = endYearOf(entry);
+  w.startYear = (endYear ?? w.startYear) + SEQUEL_YEARS;
   // 원본을 NPC로 넣는다
   const o: Person = JSON.parse(JSON.stringify(entry.person));
   o.id = `n${w.nextId++}`;
   o.role = 'origin';
   const sect = entry.sectName ? sectByName(entry.sectName.replace(/ 출신$/, '')) : null;
   o.sectId = sect && entry.sectName && !entry.sectName.endsWith('출신') ? sect.id : null;
-  o.birthMonth -= 30 * 12;
+  // 원본이 기록을 남길 때의 나이 + 30살. 예전 기록(나이 없음)은 스냅숏의 출생 달로 셈한다
+  const baseAge = typeof entry.age === 'number' ? entry.age : ageOf(o, 0);
+  o.birthMonth = -(baseAge + SEQUEL_YEARS - START_AGE) * 12;
   o.lifespan = Math.max(o.lifespan, ageOf(o, 0) + 10); // 살아서 등장한다
   if (!entry.alive) { o.alive = false; o.deathMonth = -1; }
-  for (let y = ageOf(o, -360); y < ageOf(o, 0); y++) agePerson(o, y + 1);
+  for (let y = ageOf(o, -SEQUEL_YEARS * 12); y < ageOf(o, 0); y++) agePerson(o, y + 1);
   const ends = entry.endings;
   if (ends.includes('villain')) { o.alignment = -95; o.title = '마두'; }
   else if (ends.includes('hero') || ends.includes('peace')) { o.alignment = Math.max(o.alignment, 80); o.title = '강호의 원로'; }
@@ -274,12 +338,42 @@ export function newSequel(entry: HallEntry, slot: number, opts: { name: string; 
   }
   if (ends.includes('villain')) w.tension = Math.min(100, w.tension + 30);
   if (ends.includes('peace')) w.tension = 0;
-  if (o.sectId && ends.includes('unify')) for (const x of Object.values(w.sects)) x.vassalOf = undefined;
+  if (entry.realm) inheritRealm(s, entry.realm, opts.sectId ?? null);
   w.top10 = computeTop10(w);
   for (const h of entry.history.slice(0, 10)) w.chronicle.push({ month: -360, text: `(30년 전) ${h}`, major: true });
   const where = o.sectId ? w.sects[o.sectId].regionId : REGIONS[0].id;
   notify(s, '후속 세계', `${entry.name}의 시대로부터 30년. ${o.alive ? `${entry.name}은(는) ${where ? REGIONS.find((r) => r.id === where)?.name : '어딘가'}에 ${ageOf(o, 0)}세의 ${o.title ?? '고수'}로 살아 있다.` : `${entry.name}은(는) 이미 세상을 떠났다.`}`, 'event', true);
   return s;
+}
+
+/** 후속 세계 문파가 명맥만 남았을 때의 문도 규모 배율·위상 (설계 추정치) */
+export const REMNANT_SCALE = 0.1;
+export const REMNANT_FAME = 30;
+
+/** 원본 세계의 판도를 후속 세계에 옮긴다 */
+function inheritRealm(s: GameState, realm: RealmLegacy, chosen: string | null) {
+  const w = s.world;
+  for (const [id, f] of Object.entries(realm.fame)) if (w.sects[id]) w.sects[id].fame = Math.max(0, Math.min(1000, f));
+  for (const id of realm.destroyed) if (w.sects[id]) w.sects[id].destroyed = true;
+  const lord = realm.lordSectId && w.sects[realm.lordSectId] && !w.sects[realm.lordSectId].destroyed ? realm.lordSectId : null;
+  if (lord) for (const id of realm.vassals) if (w.sects[id] && id !== lord) w.sects[id].vassalOf = sectLord(lord);
+  // 천하가 모두 원본의 손에 들어갔다면, 새 인물이 고른 문파는 겨우 명맥만 남은 채 홀로 다시 일어선다
+  if (chosen && chosen !== lord && realmUnified(realm) && w.sects[chosen]) {
+    const st = w.sects[chosen];
+    st.destroyed = false;
+    st.vassalOf = undefined;
+    st.fame = REMNANT_FAME;
+    st.scale = REMNANT_SCALE;
+    // 장문인과 제자 하나만 남고 나머지 문도는 흩어졌다
+    const members = Object.values(w.people).filter((x) => x.alive && x.sectId === chosen && x.id !== st.leaderId).sort((a, b) => a.stage - b.stage);
+    for (const m of members.slice(1)) { m.sectId = null; m.role = 'wanderer'; }
+    chronicle(s, `${SECT[chosen].name}이(가) 몇 안 남은 문도로 다시 문을 열었다.`, true);
+  }
+  const vassals = lord ? SECTS.filter((x) => w.sects[x.id].vassalOf === sectLord(lord)).length : 0;
+  const sealed = SECTS.filter((x) => w.sects[x.id].destroyed).length;
+  const parts = [lord && vassals ? `${SECT[lord].name}이(가) 여전히 ${vassals}개 문파를 휘하에 두고 있다` : '', sealed ? `${sealed}개 문파는 봉문한 채다` : ''].filter(Boolean);
+  const remnant = chosen && w.sects[chosen]?.scale !== undefined;
+  if (parts.length || remnant) notify(s, '강호 판도', `${parts.join('. ')}${parts.length ? '.' : ''}${remnant ? ` 천하가 한 깃발 아래 모인 지금, ${SECT[chosen!].name}은(는) 장문인과 제자 하나만 남은 채 다시 일어서려 한다.` : ''}`.trim(), 'event', true);
 }
 
 /** 원본 NPC를 사부로 모시기 */
