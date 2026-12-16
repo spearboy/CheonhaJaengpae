@@ -32,12 +32,18 @@ export function QuestTab() {
   const [open, setOpen] = useState<Quest | null>(null);
   const board = boardOf(g, p.regionId); // 렌더 중 생성: 갱신 신호를 보내지 않는다
   const events = eventBoard(g);
+  // 첫 플레이 가이드가 짚어 줄 의뢰: 의뢰판에서 가장 쉬운 것 (맡은 게 없으면 첫 싸움도 여기서 시작한다)
+  const easiestOf = (qs: Quest[]) => qs.length ? qs.reduce((a, b) => (difficultyOf(p.stage, b.enemyStage) < difficultyOf(p.stage, a.enemyStage) ? b : a)) : null;
+  const easiest = easiestOf(board);
+  // 첫 싸움 단계: 싸움 선택지가 있는 맡은 의뢰가 없으면, 싸움이 붙는 의뢰 중 가장 쉬운 것을 짚는다
+  const fightTarget = p.activeQuests.some((q) => q.choices.some((c) => c.fight)) ? null : easiestOf(board.filter((q) => q.choices.some((c) => c.fight)));
+  const guideOf = (q: Quest) => [q === easiest && 'accept', q === fightTarget && 'fight'].filter(Boolean).join(' ') || undefined;
   return (
     <>
       {p.activeQuests.length > 0 && (
         <div className="section">
           <h3>맡은 의뢰 ({p.activeQuests.length}/5)</h3>
-          {p.activeQuests.map((q) => <QuestCard key={q.id} q={q} onOpen={() => setOpen(q)} mine />)}
+          {p.activeQuests.map((q) => <QuestCard key={q.id} q={q} onOpen={() => setOpen(q)} mine guide={q.choices.some((c) => c.fight) ? 'resolve fight' : 'resolve'} />)}
         </div>
       )}
       {events.length > 0 && (
@@ -48,19 +54,19 @@ export function QuestTab() {
       )}
       <div className="section">
         <h3><Icon name="pin" size={16} />{REGION[p.regionId].name} 의뢰판<Hint>매달 새로 붙는다. 기한이 지나면 일은 저절로 흘러가고 소문으로 남는다.</Hint></h3>
-        {board.map((q) => <QuestCard key={q.id} q={q} onOpen={() => setOpen(q)} />)}
+        {board.map((q) => <QuestCard key={q.id} q={q} onOpen={() => setOpen(q)} guide={guideOf(q)} />)}
       </div>
       {open && <QuestModal q={open} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function QuestCard({ q, onOpen, mine }: { q: Quest; onOpen: () => void; mine?: boolean }) {
+function QuestCard({ q, onOpen, mine, guide }: { q: Quest; onOpen: () => void; mine?: boolean; guide?: string }) {
   const g = useGame()!;
   const d = difficultyOf(g.player.stage, q.enemyStage);
   const daysLeft = Math.max(0, q.deadline - g.world.day);
   return (
-    <div className="card click q-card" onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <div className="card click q-card" data-guide={guide} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <span className="icon-badge" title={QUEST_NAMES[q.type]}><Icon name={TYPE_ICON[q.type] ?? 'scroll'} size={20} /></span>
       <div className="q-body">
         <div className="between"><span className="title q-title">{q.title}</span><Diff d={d} /></div>
@@ -99,6 +105,9 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
   const mine = p.activeQuests.some((x) => x.id === q.id);
   const [twist, setTwist] = useState(false);
   const choices = twist ? TWIST_CHOICES : q.choices;
+  // 가이드가 '여기'를 붙일 싸움 선택지: 계율에 걸리지 않는 것을 먼저 고른다
+  const fightIdx = choices.map((c, i) => (c.fight ? i : -1)).filter((i) => i >= 0);
+  const firstFight = fightIdx.find((i) => !choiceVerdict(g, choices[i])?.tone) ?? fightIdx[0] ?? -1;
   const busy = isBusy(g);
 
   const finish = (res: QuestResult | string, title: string) => {
@@ -162,7 +171,7 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
       <p className="q-text">{twist ? '산적들은 굶주린 농민이었다. 어떻게 하겠는가?' : q.text}</p>
       {!mine ? (
         <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn" onClick={() => { const r = act((s) => acceptQuest(s, q)); if (r) toast(r, 'warn'); }}>의뢰를 맡는다</button>
+          <button className="btn" data-guide="accept" onClick={() => { const r = act((s) => acceptQuest(s, q)); if (r) toast(r, 'warn'); }}>의뢰를 맡는다</button>
           <button className="btn ghost" onClick={onClose}>닫기</button>
         </div>
       ) : (
@@ -172,7 +181,7 @@ function QuestModal({ q, onClose }: { q: Quest; onClose: () => void }) {
             const v = choiceVerdict(g, c);
             const away = q.regionId !== p.regionId && !['mission', 'affair', 'event', 'legend'].includes(q.type);
             return (
-              <button key={i} className={`q-choice ${c.fight ? 'fight' : ''}`} disabled={busy || away} onClick={() => choose(i)}>
+              <button key={i} className={`q-choice ${c.fight ? 'fight' : ''}`} data-guide={c.fight ? 'resolve fight' : 'resolve'} data-guide-mark={[i === 0 && 'resolve', i === firstFight && 'fight'].filter(Boolean).join(' ') || undefined} disabled={busy || away} onClick={() => choose(i)}>
                 <span className="q-choice-main">
                   {c.fight && <Icon name="swords" size={17} title="싸움" />}
                   <span>{c.text}</span>

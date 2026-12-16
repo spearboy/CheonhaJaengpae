@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { codeOf, judge, nextThreshold } from '../core/discipline';
 import { age, isInjured, resolveSuccession, successionChoices, withPreset } from '../core/game';
-import { guideView, hideGuide } from '../core/guide';
+import { guideView, hideGuide, skipGuideStep, type GuideStep } from '../core/guide';
 import { DAYS_PER_MONTH, SECT, effectiveLifespan, fmtDate, fmtMoney, leaderTitle, monthOf } from '../core/rules';
 import { REAL_SECONDS_PER_DAY, stepDay } from '../core/sim';
 import type { GameState } from '../core/types';
@@ -50,6 +50,7 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   const guideTab = gv?.current && gv.current.tab !== 'skip' ? gv.current.tab : null;
   // 큰 경지를 넘었는데 아직 능력치를 안 봤으면 인물 탭에 점
   const breakTab = pendingBreak(g.player) ? 'char' : null;
+  useGuideSpot(gv?.current?.id ?? null);
 
   return (
     <div className="app paper-bg">
@@ -94,6 +95,23 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   );
 }
 
+/** 지금 단계가 짚는 칸(data-guide에 그 단계 이름이 든 요소)에 금빛 테두리를 그린다. 창(모달)도 함께 짚도록 body에 단다 */
+function useGuideSpot(id: string | null) {
+  useEffect(() => {
+    if (!id) return;
+    document.body.dataset.guideNow = id;
+    return () => { delete document.body.dataset.guideNow; };
+  }, [id]);
+}
+
+const TAB_LABEL: Record<Exclude<GuideStep['tab'], 'skip'>, string> = { quest: '의뢰 탭으로', train: '수련 탭으로', world: '강호 탭으로' };
+
+/** 화면에 보이는 짚는 칸 하나를 찾는다 */
+function guideTarget(id: string): HTMLElement | null {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-guide~="${id}"]`)) if (el.offsetParent || el.getClientRects().length) return el;
+  return null;
+}
+
 /** 첫 플레이 가이드: 새 게임에서 할 일을 하나씩 짚어 준다. 설정에서 다시 켤 수 있다 */
 function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: TabId) => void; onSkip: () => void }) {
   const gv = guideView(g);
@@ -101,12 +119,26 @@ function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: T
   const close = () => { act((s) => hideGuide(s)); };
   const cur = gv.current;
   const here = cur && cur.tab === tab;
+  // 짚는 칸으로 화면을 옮기고 한 번 더 번쩍이게 한다. 다른 탭이면 그 탭부터 연다
+  const show = () => {
+    if (!cur) return;
+    if (cur.tab === 'skip') { onSkip(); return; }
+    if (!here) go(cur.tab as TabId);
+    setTimeout(() => {
+      const el = guideTarget(cur.id);
+      if (!el) return;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.classList.remove('guide-flash'); void el.offsetWidth; el.classList.add('guide-flash');
+      setTimeout(() => el.classList.remove('guide-flash'), 1600);
+    }, here ? 0 : 80);
+  };
   return (
-    <section className="card guide-card" aria-label="첫걸음 안내">
+    <section className="card guide-card" aria-label={`${gv.chapterName} 안내`}>
       <div className="between">
-        <b className="guide-title"><Icon name="scroll" size={16} /> 첫걸음 {gv.doneCount}/{gv.steps.length}</b>
-        <button className="btn sm ghost" onClick={close} aria-label="첫걸음 안내 닫기">{cur ? '숨기기' : '닫기'}</button>
+        <b className="guide-title"><Icon name="scroll" size={16} /> {gv.chapterName} {gv.doneCount}/{gv.steps.length}{gv.chapter === 2 && <span className="guide-ch small">2장</span>}</b>
+        <button className="btn sm ghost" onClick={close} aria-label="안내 닫기">{cur ? '숨기기' : '닫기'}</button>
       </div>
+      <div className="guide-track" aria-hidden><i style={{ width: `${(gv.doneCount / gv.steps.length) * 100}%` }} /></div>
       <ol className="guide-steps">
         {gv.steps.map((st) => (
           <li key={st.id} className={st.done ? 'done' : st.id === cur?.id ? 'cur' : ''}>
@@ -117,11 +149,17 @@ function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: T
       {cur ? (
         <div className="guide-now">
           <p className="small">{cur.how}</p>
-          {cur.tab === 'skip' ? <button className="btn sm" onClick={onSkip}><Icon name="ff" size={14} /> 시간 넘기기 열기</button>
-            : !here && <button className="btn sm" onClick={() => go(cur.tab as TabId)}>{cur.tab === 'quest' ? '의뢰 탭으로' : '수련 탭으로'}</button>}
+          <div className="guide-acts">
+            <span className="guide-where small"><span className="guide-swatch" aria-hidden />금빛 테두리: {cur.where}</span>
+            <span className="row">
+              {cur.tab === 'skip' ? <button className="btn sm" onClick={onSkip}><Icon name="ff" size={14} /> 시간 넘기기 열기</button>
+                : <button className="btn sm" onClick={show}>{here ? '어디인지 보기' : TAB_LABEL[cur.tab]}</button>}
+              {cur.chapter === 2 && <button className="btn sm ghost" onClick={() => act((s) => skipGuideStep(s, cur.id))}>건너뛰기</button>}
+            </span>
+          </div>
         </div>
       ) : (
-        <p className="small guide-now">기본은 다 익혔다. 이제 강호 탭의 지도에서 다른 지역으로 떠나거나, '문파'에서 입문할 곳을 찾아보자. 자세한 규칙은 설정 → 도감 → 시스템에 있다.</p>
+        <p className="small guide-now">강호에 나설 채비가 끝났다. 이제 이름을 떨칠 차례다: 의뢰로 명성을 쌓고, 문파에서 무공을 익히고, 지도의 다른 지역을 둘러보자. 경지가 오르면 인물 탭의 능력치를 살핀다. 자세한 규칙은 설정 → 도감 → 시스템에 있다.</p>
       )}
     </section>
   );
@@ -238,7 +276,7 @@ function TopBar({ g, onSettings, onSkip }: { g: GameState; onSettings: () => voi
       <div className="speed" role="group" aria-label="시간">
         <button className={paused ? 'on' : ''} onClick={() => { ui.userPaused = !ui.userPaused; if (ui.userPaused && hasPendingSkip()) { cancelPendingSkip(); toast('남은 시간 넘기기를 그만두었다', 'info'); } if (!ui.userPaused) g.settings.paused = false; refresh(); }} aria-label={paused ? '시간 흐르게' : '일시정지'} title={paused ? '재생' : '일시정지'}><Icon name={paused ? 'play' : 'pause'} size={16} /></button>
         <button onClick={cycle} title="시간 배율 (누를 때마다 바뀐다)" aria-label={`시간 배율 ${g.settings.speed}배`} className="spd">{g.settings.speed}×</button>
-        <button onClick={onSkip} title="시간 넘기기" aria-label="시간 넘기기"><Icon name="ff" size={16} /></button>
+        <button onClick={onSkip} data-guide="month" title="시간 넘기기" aria-label="시간 넘기기"><Icon name="ff" size={16} /></button>
         <button onClick={() => void saveNow(true)} title="저장하기" aria-label="저장하기"><Icon name="save" size={16} /></button>
         <button onClick={onSettings} title="설정·도감" aria-label="설정"><Icon name="gear" size={16} /></button>
       </div>

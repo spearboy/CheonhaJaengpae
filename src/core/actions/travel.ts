@@ -3,6 +3,7 @@ import { ART, tierOf } from '../rules';
 import { curMonth, notify } from '../state';
 import { type GameState, type Player } from '../types';
 import { block } from './common';
+import { markGuide } from '../guide';
 
 // ───────── 이동 ─────────
 export function travelSpeed(p: Player, from: string, to: string, month: number) {
@@ -42,6 +43,7 @@ export function travel(s: GameState, to: string): string | null {
   if (to === p.regionId) return '이미 여기에 있다';
   const r = route(p, p.regionId, to, curMonth(s));
   if (!r) return '갈 길이 없다';
+  markGuide(s, 'travel');
   p.travel = { to, arriveDay: s.world.day + r.days, path: r.path, fromDay: s.world.day };
   notify(s, '출발', `${REGION[to].name}(으)로 떠났다. 약 ${r.days}일 걸린다.`, 'info');
   return null;
