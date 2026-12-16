@@ -587,7 +587,7 @@ select:focus-visible, input:focus-visible { outline: none; border-color: var(--g
 .ask-head h2 { margin: 0; }
 .ask-icon { width: 36px; height: 36px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold); }
 .ask-icon.danger { background: var(--seal-soft); color: var(--seal); }
-.modal.ask p { color: var(--ink-2); margin: 6px 0 16px; }
+.modal.ask p { color: var(--ink-2); margin: 6px 0 16px; white-space: pre-line; }
 .ask-btns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 420px) { .ask-btns .btn { flex: 1; } }
 

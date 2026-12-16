@@ -6,6 +6,7 @@ import { SECT, SECTS } from './rules';
 import type { Align, GameState, Player, SectData, World } from './types';
 
 const PLAYER_ID = 'player';
+
 const bare = (s: SectData) => s.name.replace(/\(.*\)/, '');
 
 /** 문도 규모: 문파 인물 6명 밖에 거느린 문도·분타·상단의 크기 (설계 추정, 1 = 구파 평균) */
@@ -36,19 +37,26 @@ export interface SectPower {
   share: number;
   rank: number;
   tier: Tier;
-  parts: { size: number; masters: number; prestige: number; top10: number; vassals: number };
+  parts: { size: number; masters: number; prestige: number; top10: number; vassals: number; absorbed: number };
   top10: number;
+  /** 이 문파 휘하의 문파 (복속) */
   vassals: string[];
+  /** 이 문파가 흡수해 없어진 문파 */
+  absorbed: string[];
+  /** 이 문파를 쥔 문파 (복속당했으면). 세력도에는 그 문파의 땅·세력으로 잡힌다 */
+  lordId: string | null;
+  /** 제 힘만의 세력 (휘하·흡수 몫을 뺀 것). 지역 패자를 가릴 때 쓴다 */
+  base: number;
   members: number;
 }
 
-export type Tier = 'hegemon' | 'great' | 'regional' | 'minor' | 'fallen';
-export const TIER_NAME: Record<Tier, string> = { hegemon: '천하패권', great: '일대 세력', regional: '일방 세력', minor: '군소 문파', fallen: '봉문' };
+export type Tier = 'hegemon' | 'great' | 'regional' | 'minor' | 'fallen' | 'vassal';
+export const TIER_NAME: Record<Tier, string> = { hegemon: '천하패권', great: '일대 세력', regional: '일방 세력', minor: '군소 문파', fallen: '봉문', vassal: '휘하' };
 
 /** 세력 계산 (설계 추정치: 문도 규모 300 × 규모, 고수 = 경지² 합 ÷ 4 (우두머리 1.5배), 위상 0.3배, 십대고수 1인당 150) */
 function rawPower(w: World, p: Player, s: SectData) {
   const st = w.sects[s.id];
-  const empty = { size: 0, masters: 0, prestige: 0, top10: 0, vassals: 0 };
+  const empty = { size: 0, masters: 0, prestige: 0, top10: 0, vassals: 0, absorbed: 0 };
   if (!st || st.destroyed) return { power: 0, parts: empty, top10: 0, members: 0 };
   const members = Object.values(w.people).filter((x) => x.alive && x.sectId === s.id);
   let masters = 0;
@@ -56,32 +64,53 @@ function rawPower(w: World, p: Player, s: SectData) {
   const playerIn = p.alive && p.membership?.sectId === s.id;
   if (playerIn) masters += (p.stage * p.stage * (st.leaderId === PLAYER_ID ? 1.5 : 1)) / 4;
   const top10 = w.top10.filter((id) => (id === PLAYER_ID ? playerIn : w.people[id]?.sectId === s.id)).length;
-  const parts = { size: 300 * sizeOf(s) * (st.scale ?? 1), masters, prestige: st.fame * 0.3, top10: top10 * 150, vassals: 0 };
+  const parts = { size: 300 * sizeOf(s) * (st.scale ?? 1), masters, prestige: st.fame * 0.3, top10: top10 * 150, vassals: 0, absorbed: 0 };
   let power = parts.size + parts.masters + parts.prestige + parts.top10;
   if (!st.leaderId) power *= 0.8; // 우두머리 공석
   return { power, parts, top10, members: members.length + (playerIn ? 1 : 0) };
 }
 
-/** 모든 문파의 세력과 순위. 숨은 세력은 빠진다 */
+/**
+ * 흡수해 없어진 문파가 정복한 문파에 남기는 몫: 문도 규모의 80%와 위상의 절반 (추정치).
+ * 그 문파의 고수들은 정복한 문파로 옮겨 가므로 '고수' 몫에 이미 들어 있다.
+ */
+export const absorbedPower = (w: World, s: SectData) => 300 * sizeOf(s) * 0.8 + (w.sects[s.id]?.fame ?? 0) * 0.15;
+const absorbedInto = (w: World, s: SectData, lord: string) => {
+  const st = w.sects[s.id];
+  return !!st?.destroyed && st.conquest?.how === 'absorb' && st.conquest.by === lord;
+};
+const influenceOf = (power: number, s: SectData) => Math.pow(power / 500, 2) * 500 * reachOf(s);
+
+/**
+ * 모든 문파의 세력과 순위. 숨은 세력은 빠진다.
+ * 복속한 문파의 세력·영향력은 모두 그 문파를 쥔 문파(lordId)의 것으로 잡힌다: 휘하 문파 자신의 영향력 몫은 0, 등급은 '휘하'.
+ * 흡수한 문파는 문도 규모·위상 일부가 흡수한 문파의 세력에 더해진다.
+ */
 export function powerTable(w: World, p: Player): SectPower[] {
   const raw = new Map(SECTS.map((s) => [s.id, rawPower(w, p, s)]));
-  // 복속한 문파: 주군 문파가 휘하 문파 세력의 절반을 얻는다 (휘하 문파는 영향력의 절반을 잃는다)
-  const lordOf = (id: string) => lordSectOf(w, id);
-  const vassalsOf = (id: string) => SECTS.filter((s) => s.id !== id && lordOf(s.id) === id).map((s) => s.id);
+  const lordMap = new Map(SECTS.map((s) => [s.id, lordSectOf(w, s.id)]));
   const rows = SECTS.filter((s) => !isHiddenSect(s)).map((s) => {
     const r = raw.get(s.id)!;
-    const vassals = vassalsOf(s.id);
-    const vp = vassals.reduce((a, v) => a + raw.get(v)!.power * 0.5, 0);
-    // 영향력은 세력에 비례하지 않고 더 가파르게 커진다 (큰 문파에 사람이 몰린다): (세력/500)² × 500
-    const own = Math.pow(r.power / 500, 2) * 500 * reachOf(s) * (lordOf(s.id) ? 0.5 : 1);
-    return { sectId: s.id, power: r.power + vp, influence: own + vp, share: 0, rank: 0, tier: 'minor' as Tier, parts: { ...r.parts, vassals: vp }, top10: r.top10, vassals, members: r.members };
+    const alive = !w.sects[s.id]?.destroyed;
+    const lordId = lordMap.get(s.id) ?? null;
+    const vassals = alive ? SECTS.filter((v) => lordMap.get(v.id) === s.id).map((v) => v.id) : [];
+    const absorbed = alive ? SECTS.filter((v) => v.id !== s.id && absorbedInto(w, v, s.id)) : [];
+    const ab = absorbed.reduce((a, v) => a + absorbedPower(w, v), 0);
+    const vp = vassals.reduce((a, v) => a + raw.get(v)!.power, 0);
+    const vi = vassals.reduce((a, v) => a + influenceOf(raw.get(v)!.power, SECT[v]), 0);
+    // 영향력은 세력에 비례하지 않고 더 가파르게 커진다 (큰 문파에 사람이 몰린다): (세력/500)² × 500 × 범위
+    const own = lordId ? 0 : influenceOf(r.power + ab, s);
+    return {
+      sectId: s.id, power: r.power + ab + (lordId ? 0 : vp), influence: own + (lordId ? 0 : vi), share: 0, rank: 0, tier: 'minor' as Tier,
+      parts: { ...r.parts, vassals: vp, absorbed: ab }, top10: r.top10, vassals, absorbed: absorbed.map((v) => v.id), lordId, base: r.power, members: r.members,
+    };
   });
   const total = rows.reduce((a, x) => a + x.influence, 0) || 1;
-  rows.sort((a, b) => b.influence - a.influence);
+  rows.sort((a, b) => b.influence - a.influence || b.power - a.power);
   rows.forEach((x, i) => {
     x.share = x.influence / total;
     x.rank = i + 1;
-    x.tier = w.sects[x.sectId].destroyed ? 'fallen' : i < 5 ? 'hegemon' : i < 15 ? 'great' : i < 35 ? 'regional' : 'minor';
+    x.tier = w.sects[x.sectId].destroyed ? 'fallen' : x.lordId ? 'vassal' : i < 5 ? 'hegemon' : i < 15 ? 'great' : i < 35 ? 'regional' : 'minor';
   });
   return rows;
 }
@@ -89,11 +118,18 @@ export function powerTable(w: World, p: Player): SectPower[] {
 /** 후속 세계에서 원본 인물의 문파에 복속한 문파의 vassalOf 값 */
 export const sectLord = (sectId: string) => `sect:${sectId}`;
 
-/** 이 문파를 휘하에 둔 문파 (없으면 null). 플레이어가 우두머리인 문파, 또는 후속 세계의 원본 문파 */
+/** 플레이어가 우두머리인 문파 (없으면 null) */
+export const playerLordSect = (w: World): string | null => SECTS.find((x) => w.sects[x.id]?.leaderId === PLAYER_ID && !w.sects[x.id].destroyed)?.id ?? null;
+
+/**
+ * 이 문파를 휘하에 둔 문파 (없으면 null).
+ * 공성전 복속(conquest.by: 정복한 문파 id, 우두머리가 바뀌어도 이어진다), 플레이어가 우두머리인 문파('player'), 후속 세계의 원본 문파('sect:id').
+ */
 export function lordSectOf(w: World, sectId: string): string | null {
-  const v = w.sects[sectId]?.vassalOf;
-  if (!v || w.sects[sectId].destroyed) return null;
-  const lord = v === PLAYER_ID ? SECTS.find((s) => w.sects[s.id]?.leaderId === PLAYER_ID)?.id : v.startsWith('sect:') ? v.slice(5) : undefined;
+  const st = w.sects[sectId];
+  if (!st || st.destroyed) return null;
+  const v = st.vassalOf;
+  const lord = st.conquest?.how === 'vassal' ? st.conquest.by : v === PLAYER_ID ? playerLordSect(w) : v?.startsWith('sect:') ? v.slice(5) : null;
   if (!lord || lord === sectId || !w.sects[lord] || w.sects[lord].destroyed) return null;
   return lord;
 }
@@ -117,7 +153,20 @@ export function blocShares(w: World, p: Player): { bloc: Bloc; share: number; to
 export function regionPowers(w: World, p: Player, regionId: string, table = powerTable(w, p)) {
   return table.filter((x) => w.sects[x.sectId].regionId === regionId && x.power > 0).sort((a, b) => b.power - a.power);
 }
-export const regionLeader = (w: World, p: Player, regionId: string, table = powerTable(w, p)) => regionPowers(w, p, regionId, table)[0]?.sectId ?? null;
+/**
+ * 그 지역을 쥔 문파. 본산이 그 지역인 문파들의 제 힘(base)을 그 문파를 쥔 쪽(복속이면 주인)에게 모으고,
+ * 흡수해 없어진 그 지역 문파의 몫도 흡수한 문파에게 더한다. 가장 큰 쪽이 패자다.
+ */
+export function regionLeader(w: World, p: Player, regionId: string, table = powerTable(w, p)): string | null {
+  const weight = new Map<string, number>();
+  const add = (id: string, v: number) => weight.set(id, (weight.get(id) ?? 0) + v);
+  for (const x of table) if (w.sects[x.sectId].regionId === regionId && x.base > 0) add(x.lordId ?? x.sectId, x.base);
+  // 흡수한 문파: 흡수할 때의 제 힘 (그 고수들이 이제 흡수한 문파에 있다)
+  for (const x of table) for (const a of x.absorbed) if (w.sects[a].regionId === regionId) add(x.sectId, w.sects[a].conquest?.power ?? absorbedPower(w, SECT[a]));
+  let best: string | null = null, bv = 0;
+  for (const [id, v] of weight) if (v > bv) { best = id; bv = v; }
+  return best;
+}
 
 // ───────── 문파 사이의 관계와 플레이어를 대하는 태도 ─────────
 

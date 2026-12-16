@@ -6,7 +6,7 @@ import { type Expulsion, type GameState } from '../types';
 import { computeTop10 } from '../worldgen';
 import { PLAYER_ID } from './player';
 import { addFame, age, applyTags, block, busy, grantTitle, injuredBlock, isInjured } from './common';
-import { type FightOutcome, fight, makeEnemy, recordStrongest, strongestOf } from './battle';
+import { type FightOutcome, fight, makeEnemy, recordStrongest } from './battle';
 import { bandStage } from '../foeRealm';
 import { becomeLeader, legendChoice } from './leader';
 
@@ -49,29 +49,7 @@ export function challenge(s: GameState, targetId: string): FightOutcome | string
   return out;
 }
 
-/** 장문인이 된 뒤 다른 문파를 복속시킨다 (천하통일 엔딩) */
-export function conquer(s: GameState, sectId: string): FightOutcome | string {
-  const b = block(s) ?? injuredBlock(s); if (b) return b;
-  const p = s.player;
-  if (p.membership?.rank !== 3) return '문파의 우두머리(장문인·교주·가주…)만 다른 문파를 복속시킬 수 있다';
-  const st = s.world.sects[sectId];
-  if (st.vassalOf === PLAYER_ID) return '이미 복속시켰다';
-  if (st.destroyed) return '이미 봉문한 문파다';
-  const leader = st.leaderId ? s.world.people[st.leaderId] : strongestOf(s, sectId);
-  if (!leader) { st.vassalOf = PLAYER_ID; return '주인 없는 문파를 거두었다'; }
-  const out = fight(s, leader, { after: { kind: 'conquer', title: `${SECT[sectId].name} 복속` } });
-  busy(s, 30, '복속 원정');
-  applyTags(s, { expand_power: 1, kill_orthodox: SECT[sectId].align === 'orthodox' ? 1 : 0, kill_evil: SECT[sectId].align !== 'orthodox' ? 1 : 0 }, -2);
-  s.world.tension = Math.min(100, s.world.tension + 3);
-  if (out.won) {
-    st.vassalOf = PLAYER_ID;
-    addFame(s, 250);
-    legendChoice(s, leader, out);
-    notify(s, '복속', `${SECT[sectId].name}이(가) 그대의 깃발 아래 들어왔다.`, 'good');
-    chronicle(s, `${SECT[sectId].name}이(가) ${p.name}에게 복속했다.`, true, true);
-  }
-  return out;
-}
+// 다른 문파 정복은 공성전(actions/siege.ts)으로 옮겼다.
 
 /** 사파·마교·새외는 우두머리(장문인·교주·채주…)에게 도전해 자리를 빼앗을 수 있다 */
 export function challengeLeader(s: GameState): FightOutcome | string {

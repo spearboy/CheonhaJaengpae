@@ -55,6 +55,8 @@ export interface RealmLegacy {
   vassals: string[];
   /** 문파 위상 (0~1000) */
   fame: Record<string, number>;
+  /** 공성전으로 흡수돼 없어진 문파 → 흡수한 문파 (destroyed에도 들어 있다. 예전 기록에는 없다) */
+  absorbed?: Record<string, string>;
 }
 
 /** 후속 세계까지 흐르는 세월 */
@@ -180,6 +182,7 @@ function realmOf(s: GameState): RealmLegacy {
     destroyed: ids.filter((id) => w.sects[id].destroyed),
     vassals: ids.filter((id) => w.sects[id].vassalOf === PLAYER_ID && !w.sects[id].destroyed),
     fame: Object.fromEntries(ids.map((id) => [id, Math.round(w.sects[id].fame)])),
+    absorbed: Object.fromEntries(ids.flatMap((id) => { const c = w.sects[id].conquest; return c?.how === 'absorb' && w.sects[id].destroyed ? [[id, c.by]] : []; })),
   };
 }
 
@@ -357,6 +360,13 @@ function inheritRealm(s: GameState, realm: RealmLegacy, chosen: string | null) {
   for (const id of realm.destroyed) if (w.sects[id]) w.sects[id].destroyed = true;
   const lord = realm.lordSectId && w.sects[realm.lordSectId] && !w.sects[realm.lordSectId].destroyed ? realm.lordSectId : null;
   if (lord) for (const id of realm.vassals) if (w.sects[id] && id !== lord) w.sects[id].vassalOf = sectLord(lord);
+  // 흡수된 문파: 그 땅과 (새로 생긴) 문도는 흡수한 문파의 것으로 남는다
+  for (const [id, by] of Object.entries(realm.absorbed ?? {})) {
+    if (!w.sects[id] || !w.sects[by] || w.sects[by].destroyed || id === chosen) continue;
+    w.sects[id].conquest = { how: 'absorb', by, byName: w.origin?.name ?? '', month: -SEQUEL_YEARS * 12 };
+    w.sects[id].leaderId = null;
+    for (const x of Object.values(w.people)) if (x.alive && x.sectId === id) { x.sectId = by; if (x.role === 'leader') x.role = 'elder'; }
+  }
   // 천하가 모두 원본의 손에 들어갔다면, 새 인물이 고른 문파는 겨우 명맥만 남은 채 홀로 다시 일어선다
   if (chosen && chosen !== lord && realmUnified(realm) && w.sects[chosen]) {
     const st = w.sects[chosen];

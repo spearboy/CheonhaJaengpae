@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BattleResult } from './combat';
 import { aftermathOptions, autoResolveAftermath, dueMarks, MARK_DELAY, resolveAftermath } from './aftermath';
 import { encounterView, resolveEncounter, rollEncounter } from './encounters';
-import { acceptQuest, challenge, challengeLeader, conquer, fight, groupFight, makeEnemy, makeHorde, resolveQuest, withPreset } from './game';
+import { acceptQuest, challenge, challengeLeader, fight, groupFight, makeEnemy, makeHorde, resolveQuest, siegeLadder, siegeRun, withPreset } from './game';
 import { newGame } from './meta';
 import { makeQuest } from './quests';
 import { Rng } from './rng';
@@ -97,12 +97,13 @@ describe('승리 뒤 처분', () => {
     expect(s.player.aftermath).toBeFalsy();
   });
 
-  it('복속 원정에서 우두머리를 베면 그 문파에 새 우두머리가 선다', () => {
+  it('공성전에서 우두머리를 베면 그 문파에 새 우두머리가 선다', () => {
     const s = game();
     const ds = sectId('천마신교');
     s.player.membership = { sectId: sectId('화산파'), joinedMonth: 0, sectFame: 900, learnedCore: true, tags: {}, warnings: 0, missionMonth: 9999, missionRefused: 0, rank: 3 };
     const old = s.world.people[s.world.sects[ds].leaderId!];
-    withPreset(WIN, () => conquer(s, ds));
+    const ladder = siegeLadder(s, ds);
+    withPreset(ladder.map(() => WIN), () => siegeRun(s, ds, ladder));
     expect(s.player.aftermath?.kind).toBe('conquer');
     expect(ids(s)).toContain('kill');
     resolveAftermath(s, 'kill');

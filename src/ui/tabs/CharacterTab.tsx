@@ -4,7 +4,7 @@ import { WEAPON_TYPES, LEGEND } from '../../data/weapons';
 import { STAGE_NAMES, TAG_NAMES, codeOf, nextThreshold } from '../../core/discipline';
 import { ENDINGS } from '../../core/endings';
 import {
-  ORIGINS, PLAYER_ID, age, challenge, challengeLeader, conquer, duelNeedFame, equip, rejoinStatus, sellWeapon, startRejoin, strongestOf, withPreset,
+  HOW_NAME, ORIGINS, PLAYER_ID, age, challenge, challengeLeader, duelNeedFame, sectHead, equip, rejoinStatus, sellWeapon, startRejoin, strongestOf, withPreset,
   type FightOutcome,
 } from '../../core/game';
 import { becomeDisciple, learnFromMaster } from '../../core/meta';
@@ -20,6 +20,7 @@ import { asset } from '../assets';
 import { StatRadar } from '../StatRadar';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import { act, openBattle, refresh, showResult, skipBusy, toast, tryAct, useGame } from '../store';
+import { startSiege } from '../siege';
 
 type Sub = 'me' | 'sect' | 'top' | 'gear' | 'rivals';
 
@@ -150,18 +151,29 @@ function SectView() {
 
       {m?.rank === 3 && (
         <div className="section">
-          <h3>복속 (천하통일) <Hint label="복속">다른 문파의 우두머리(장문인·교주·가주 등)를 꺾으면 그 문파가 휘하에 든다. 세력 확장으로 기록되고 강호의 긴장이 오른다.</Hint></h3>
+          <h3><Icon name="swords" size={16} /> 공성전 (천하통일) <Hint label="공성전">다른 문파의 산문을 깨고 문도들, 서열 3위, 서열 2위, 마지막으로 우두머리(장문인·교주·가주…)를 차례로 꺾는다. 이긴 판 사이에는 체력을 조금 되찾고 물러날 수도 있다. 우두머리를 꺾으면 그 문파를 복속(우두머리를 살려 두고 휘하로, 세력도에는 내 문파의 땅), 흡수(문도를 내 문파로), 봉문(문을 닫게 함) 중 하나로 처리한다. 강호의 긴장이 오른다.</Hint></h3>
           {SECTS.filter((s) => s.id !== m.sectId && !w.sects[s.id].destroyed).map((s) => {
             const st = w.sects[s.id];
-            const leader = st.leaderId && st.leaderId !== PLAYER_ID ? w.people[st.leaderId] : strongestOf(g, s.id);
+            const leader = sectHead(g, s.id);
             return (
               <div key={s.id} className="card rank-row">
                 <Emblem sectId={s.id} size={34} />
                 <div className="rank-main"><b>{s.name}</b><div className="muted small">{leader ? `${nameWithAlias(leader)} · ${personRealm(leader)}` : '주인 없음'}</div></div>
-                {st.vassalOf === PLAYER_ID ? <span className="pill good">휘하</span> : <button className="btn sm" onClick={() => leader ? fightThen(`${s.name} 복속`, leader, () => conquer(g, s.id)) : tryAct((x) => { const r = conquer(x, s.id); return typeof r === 'string' ? r : null; })}>복속</button>}
+                {st.vassalOf === PLAYER_ID ? <span className="pill good">휘하</span> : <button className="btn sm" onClick={() => startSiege(s.id)}><Icon name="swords" size={14} /> 공성</button>}
               </div>
             );
           })}
+          {(() => {
+            const done = SECTS.filter((s) => w.sects[s.id].conquest?.by === m.sectId);
+            return done.length > 0 && (
+              <div className="card" style={{ marginTop: 6 }}>
+                <b className="small">정복 기록</b>
+                <div className="chips" style={{ marginTop: 4 }}>
+                  {done.map((s) => <Chip key={s.id} icon={w.sects[s.id].conquest!.how === 'seal' ? 'lock' : 'crown'} tone={w.sects[s.id].conquest!.how === 'seal' ? 'warn' : 'gold'}>{s.name} {HOW_NAME[w.sects[s.id].conquest!.how]}</Chip>)}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
