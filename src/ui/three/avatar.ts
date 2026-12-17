@@ -7,7 +7,8 @@ import { INK, SKIN, attachWeapon, buildFigure, makeAura, surface, toonGradient, 
 import { CHARGE, Cloth, HURT, P, PoseSpring, STANCE, animateTiger, applyPose, guardOf, mix, sample, type Kind, type Motion } from './motion';
 import { clothMap, clothNormal } from './textures';
 import { retargetClips } from './retarget';
-import { HAND, handGuard, sampleHand, type HKey } from './handmotion';
+import { loadKit, standardMats, type Kit } from './kit';
+import { handGuard, type HKey } from './handmotion';
 
 /** 창·봉을 두 손으로 잡는 자세: 오른손은 허리 앞, 왼손은 자루 앞쪽, 끝은 상대를 향해 비스듬히 */
 const HOLD: HKey = { t: 0, R: [0.3, 1.1, 0.3], D: [-0.05, 0.42, 0.9], grip: 0.55, tw: -0.25 };
@@ -21,7 +22,7 @@ function rotW(b: THREE.Object3D, dq: THREE.Quaternion) {
   b.quaternion.copy(Q1.invert().multiply(QD.copy(dq).multiply(Q2)));
   b.updateWorldMatrix(false, true);
 }
-const AX = new THREE.Quaternion();
+const AX = new THREE.Quaternion(), QF = new THREE.Quaternion(), XA = new THREE.Vector3(1, 0, 0);
 /** 두 마디 IK: 위(어깨·엉덩이)·가운데(팔꿈치·무릎)·끝(손·발)을 목표에 닿게 하고, 굽는 쪽을 pole로 향하게 한다 */
 function ik2(up: THREE.Object3D, mid: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3) {
   up.getWorldPosition(A); mid.getWorldPosition(B); end.getWorldPosition(C);
@@ -101,6 +102,10 @@ class AvatarBody implements Body {
   private armed: boolean;
   private bones: Record<string, THREE.Bone> = {};
   private guardW = 0;
+  /** 손가락 뼈 (검지~새끼 × 세 마디)와 엄지 (둘째·셋째 마디) */
+  private fingers: Record<'L' | 'R', THREE.Bone[][]> = { L: [], R: [] };
+  private thumb: Record<'L' | 'R', THREE.Bone[]> = { L: [], R: [] };
+  private rest = new Map<THREE.Bone, THREE.Quaternion>();
 
   constructor(look: Look) {
     this.look = look;
@@ -108,13 +113,13 @@ class AvatarBody implements Body {
     this.tip.position.set(0.3, 1.3, 0.3); this.base.position.set(0.3, 1.1, 0);
     this.root.add(this.tip, this.base);
     this.aura = makeAura(this.root);
-    load().then(({ g, clips }) => this.build(g, clips)).catch(() => { // 모델을 못 읽으면 도형 인물로
+    Promise.all([load(), look.plain ? null : loadKit()]).then(([{ g, clips }, kit]) => this.build(g, clips, kit)).catch(() => { // 모델을 못 읽으면 도형 인물로
       this.fallback = new ProcBody(look, this.root);
       this.tip = this.fallback.tip; this.base = this.fallback.base;
     });
   }
 
-  private build(g: GLTF, clips: THREE.AnimationClip[]) {
+  private build(g: GLTF, clips: THREE.AnimationClip[], kit: Kit | null) {
     const look = this.look, fem = look.gender === 'f';
     const model = cloneSkinned(g.scene);
     model.updateMatrixWorld(true);
@@ -224,7 +229,11 @@ class AvatarBody implements Body {
       p(new THREE.SphereGeometry(0.085 * f, 12, 10), INK, head, 0, hy * 1.12, -0.04 * f);
       p(new THREE.TorusGeometry(0.06 * f, 0.016, 6, 16), '#c9a227', head, 0, hy * 1.0, -0.04 * f).rotation.x = Math.PI / 2;
     }
-    if (look.hat) {
+    const kitHat = look.hat ? kit?.get('hat') : null;
+    if (kitHat) { // Blender 삿갓: 꼭지 0.3, 테두리 -0.06, 반지름 0.58
+      kitHat.scale.setScalar(f); kitHat.position.set(0, hy * 0.95 - 0.15 * f, 0);
+      head.add(kitHat); this.mats.push(...standardMats(kitHat));
+    } else if (look.hat) {
       const hat = p(new THREE.ConeGeometry(0.58 * f, 0.28 * f, 28, 1, true), '#c2a066', head, 0, hy * 0.95, 0);
       (hat.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
     }
@@ -303,7 +312,8 @@ class AvatarBody implements Body {
       const end = holder(bone(`DEF-hand.${s}`), hd.clone().addScaledVector(dir.clone().normalize(), 0.06 * u), dir);
       return { root: mid, mid, end } as unknown as Limb;
     }) as [Limb, Limb];
-    const ends = attachWeapon(look.weapon, limbs, p, grp, null as unknown as THREE.Material);
+    const ends = attachWeapon(look.weapon, limbs, p, grp, null as unknown as THREE.Material, kit, look.legend);
+    if (kit) for (const L of limbs) for (const o of [L.mid, L.end]) for (const m of standardMats(o)) if (!this.mats.includes(m)) this.mats.push(m);
     this.root.remove(this.tip, this.base);
     this.tip = ends?.tip ?? grp(limbs[1].end, 0, -0.08, 0);
     this.base = ends?.base ?? grp(limbs[1].mid, 0, -0.1, 0);
@@ -313,6 +323,11 @@ class AvatarBody implements Body {
     this.root.add(model);
     this.model = model;
     for (const n of ['spine.002', 'upper_arm.L', 'forearm.L', 'hand.L', 'upper_arm.R', 'forearm.R', 'hand.R', 'thigh.R', 'shin.R', 'foot.R']) this.bones[n] = bone(`DEF-${n}`);
+    for (const s of ['L', 'R'] as const) {
+      this.fingers[s] = ['index', 'middle', 'ring', 'pinky'].map((f) => [1, 2, 3].map((k) => bone(`DEF-f_${f}.0${k}.${s}`)).filter(Boolean));
+      for (const chain of this.fingers[s]) if (chain[0]) this.rest.set(chain[0], chain[0].quaternion.clone()); // 첫 마디의 기본 방향 (굽힘 없음)
+      this.thumb[s] = [2, 3].map((k) => bone(`DEF-thumb.0${k}.${s}`)).filter(Boolean);
+    }
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of clips) this.actions[clip.name] = this.mixer.clipAction(clip);
   }
@@ -329,9 +344,14 @@ class AvatarBody implements Body {
         const reps = Math.min(4, st.motion?.hits.length ?? 1);
         if (blades && (kind === 'sword' || kind === 'blade' || kind === 'dual')) // 검 연속기: 1·2·3타, 비기는 연속 콤보
           return st.big ? { name: 'Sword_Regular_Combo', scrub: k } : { name: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'][step], scrub: k };
-        if (wk === 'spear' || wk === 'staff' || kind === 'palm') return stance; // 창·봉·장은 손으로 짠 동작을 얹는다
-        if (kind === 'hidden') return { name: 'OverhandThrow', scrub: k };
         const rk = (k * reps) % 1, n = Math.floor(k * reps);
+        // 창: 주먹 찌르기 동작을 그대로 찌르기로 쓴다 (뒷손이 밀고 앞손은 자루를 받친다). 비기는 크게 휘두른다
+        if (this.look.weapon === 'spear') return st.big ? { name: 'Sword_Regular_C', scrub: k } : { name: (step + n) % 2 ? 'Punch_Cross' : 'Punch_Jab', scrub: rk };
+        // 봉·대도: 검 연속기의 휘두르기를 두 손으로
+        if (wk === 'spear' || wk === 'staff') return st.big ? { name: 'Sword_Regular_Combo', scrub: k } : { name: ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'][step], scrub: k };
+        // 장법: 손바닥을 편 채 지르고, 비기는 두 손으로 장풍을 민다
+        if (kind === 'palm') return st.big || (step === 2 && reps === 1) ? { name: 'Spell_Simple_Shoot', scrub: k } : { name: (step + n) % 2 ? 'Punch_Cross' : 'Punch_Jab', scrub: rk };
+        if (kind === 'hidden') return { name: 'OverhandThrow', scrub: k };
         if (st.big || (step === 2 && reps === 1)) return { name: 'Melee_Hook', scrub: k };
         return { name: (step + n) % 2 ? 'Punch_Cross' : 'Punch_Jab', scrub: rk };
       }
@@ -368,18 +388,68 @@ class AvatarBody implements Body {
       if (want.scrub !== undefined) a.time = Math.min(0.999, Math.max(0, want.scrub)) * a.getClip().duration;
     }
     this.mixer.update(dt);
+    this.handShape(st);
     // 손으로 짠 동작을 덮어쓴다: 창·봉 연속기와 잡는 자세, 장법, 병기에 맞는 막기
     const wk = weaponKind(this.look.weapon), pole = wk === 'spear' || wk === 'staff';
     const clipBlock = this.look.weapon === 'shield' || wk === 'sword' || wk === 'blade' || wk === 'dual';
     this.guardW += ((st.mode === 'block' && !clipBlock ? 1 : 0) - this.guardW) * Math.min(1, dt * 14);
     const kind = st.kind ?? wk ?? 'fist';
-    if (st.mode === 'attack' && (pole || kind === 'palm')) {
-      const keys = HAND[pole ? wk! : 'palm']?.[Math.min(2, st.big ? 2 : st.step ?? 0)];
-      const h = keys && sampleHand(keys, st.k ?? 0);
-      if (h) { if (pole) this.applyHand(HOLD, 1); this.applyHand(h.key, h.w); }
-    } else if (this.guardW > 0.02) this.applyHand(handGuard(kind, this.look.weapon), this.guardW);
+    if (st.mode === 'attack' && pole) { // 동작은 라이브러리 클립. 창은 날을 팔 뻗는 쪽으로 돌리고, 왼손은 자루에 붙인다
+      if (this.look.weapon === 'spear') this.alignToForearm();
+      this.supportHand();
+    }
+    else if (this.guardW > 0.02) this.applyHand(handGuard(kind, this.look.weapon), this.guardW);
     else if (pole && st.mode !== 'ko' && st.mode !== 'hurt') this.applyHand(st.mode === 'run' || st.mode === 'dash' ? HOLD_RUN : HOLD, 1); // 창은 두 손으로 비스듬히 겨눈다
     this.cloth.update({ root: this.root, sway: this.sway }, dt, now);
+  }
+
+  /** 손 모양: 병기를 쥔 손은 손가락을 말아 자루를 감싸고, 장법을 쓸 때는 손바닥을 편다.
+   *  UAL 동작은 손가락이 늘 반쯤 굽은 한 자세라서, 동작을 돌린 뒤 마디마다 굽힘(로컬 X축)을 덮어쓴다 */
+  private handShape(st: BodyState) {
+    const w = this.look.weapon, wk = weaponKind(w);
+    const twoHands = wk === 'spear' || wk === 'staff' || wk === 'dual' || w === 'greatsword' || w === 'glaive' || w === 'tonfa' || w === 'gauntlet';
+    const palm = (st.kind === 'palm' && (st.mode === 'attack' || st.mode === 'charge')) || (!w && st.mode === 'charge');
+    const shape = (s: 'L' | 'R'): 'grip' | 'open' | null => {
+      if (st.mode === 'ko') return null;
+      if (palm && (s === 'R' || !w || w === 'shield')) return 'open';
+      if (w && w !== 'shield' && (s === 'R' || twoHands)) return 'grip';
+      if (w === 'shield' && s === 'L') return 'grip';
+      return null;
+    };
+    for (const s of ['L', 'R'] as const) {
+      const sh = shape(s);
+      if (!sh) continue;
+      const bend = sh === 'grip' ? [1.15, 1.45, 1.1] : [0.05, 0.08, 0.05];
+      for (const chain of this.fingers[s]) chain.forEach((b, k) => {
+        if (k === 0) b.quaternion.copy(this.rest.get(b) ?? b.quaternion).multiply(QF.setFromAxisAngle(XA, bend[0])); // 첫 마디는 기본 방향에 굽힘을 더한다
+        else b.quaternion.setFromAxisAngle(XA, bend[k]);
+      });
+      this.thumb[s].forEach((b) => b.quaternion.setFromAxisAngle(XA, sh === 'grip' ? 0.7 : 0.05));
+    }
+  }
+
+  /** 찌르기: 창끝이 늘 상대(몸 앞)를 겨누게 손목을 돌린다. 팔이 뻗는 방향을 조금 섞어 지르는 맛을 살린다 */
+  private alignToForearm() {
+    const bn = this.bones;
+    this.root.updateMatrixWorld(true);
+    const fa = bn['forearm.R'].getWorldPosition(new THREE.Vector3()), hd = bn['hand.R'].getWorldPosition(new THREE.Vector3());
+    const fwd = new THREE.Vector3(0, -0.08, 1).transformDirection(this.root.matrixWorld); // 몸 앞쪽(조금 아래)을 주로, 팔 방향을 섞는다
+    const want = hd.sub(fa).normalize().multiplyScalar(0.45).add(fwd).normalize();
+    const cur = this.tip.getWorldPosition(new THREE.Vector3()).sub(this.base.getWorldPosition(new THREE.Vector3())).normalize();
+    rotW(bn['hand.R'], new THREE.Quaternion().setFromUnitVectors(cur, want));
+  }
+
+  /** 긴 자루 병기: 오른손에서 날 쪽으로 자루를 따라 조금 앞을 왼손으로 잡는다 */
+  private supportHand() {
+    const bn = this.bones;
+    this.root.updateMatrixWorld(true);
+    const tip = this.tip.getWorldPosition(new THREE.Vector3()), base = this.base.getWorldPosition(new THREE.Vector3());
+    const dir = tip.sub(base).normalize();
+    const hand = bn['hand.R'].getWorldPosition(new THREE.Vector3());
+    const s = this.root.getWorldScale(new THREE.Vector3()).y;
+    const target = hand.addScaledVector(dir, 0.42 * s);
+    const pole = new THREE.Vector3(-0.6, -0.8, -0.3).transformDirection(this.root.matrixWorld);
+    ik2(bn['upper_arm.L'], bn['forearm.L'], bn['hand.L'], target, pole);
   }
 
   /** 손·발 목표(인물 기준 좌표)를 IK로 풀어 뼈에 입힌다. w는 원래 동작과 섞는 세기 */
