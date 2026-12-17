@@ -714,3 +714,23 @@ body[data-guide-now] .q-choice[data-guide]::after { top: -9px !important; }
 @media (prefers-reduced-motion: reduce) {
   [data-guide], [data-guide]::after, .guide-flash { animation: none !important; }
 }
+
+/* ───────── 지금의 목표 (한평생의 막, core/act.ts) ───────── */
+.goal-bar { margin-bottom: 12px; padding: 8px 12px; border-left: 4px solid var(--seal); display: grid; gap: 6px; }
+.goal-bar.act-0 { border-left-color: var(--ink-3); }
+.goal-bar.act-3 { border-left-color: var(--gold); }
+.goal-head { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.goal-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+.goal-act { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--seal); color: var(--paper); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; }
+.goal-bar.act-0 .goal-act { background: var(--ink-3); }
+.goal-bar.act-3 .goal-act { background: var(--gold); }
+.goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-num { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.goal-how { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.goal-how p { margin: 0; flex: 1 1 240px; color: var(--ink-2); }
+
+/* 전투 머리: 제목 아래 걸린 것 한 줄 */
+.battle-head { display: grid; gap: 2px; min-width: 0; }
+.battle-head h2 { margin: 0; }
+.battle-head .stakes { color: var(--ink-3); }
+.battle-head .stakes.lethal { color: var(--seal); font-weight: 600; }

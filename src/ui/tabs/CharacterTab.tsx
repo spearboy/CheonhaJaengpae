@@ -21,23 +21,24 @@ import { StatRadar } from '../StatRadar';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import { act, openBattle, refresh, showResult, skipBusy, toast, tryAct, useGame } from '../store';
 import { startSiege } from '../siege';
+import { RecordTab } from './RecordTab';
 
-type Sub = 'me' | 'sect' | 'top' | 'gear' | 'rivals';
+type Sub = 'me' | 'top' | 'rivals' | 'record';
 
-export function CharacterTab() {
+/** 인물 탭: 나(능력치·칭호), 천하의 고수들, 생애 기록. 문파 일은 문파 탭, 장비·무공 배치는 수련 탭에 있다 */
+export function CharacterTab({ onExit }: { onExit: () => void }) {
   const [sub, setSub] = useState<Sub>('me');
   return (
     <>
       <div className="subtabs">
-        {([['me', '내 캐릭터'], ['sect', '문파·계율'], ['gear', '장비·무공 배치'], ['top', '천하십대고수'], ['rivals', '최강자 도전']] as [Sub, string][]).map(([id, n]) => (
+        {([['me', '내 캐릭터'], ['top', '천하십대고수'], ['rivals', '최강자 도전'], ['record', '생애 기록']] as [Sub, string][]).map(([id, n]) => (
           <button key={id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}>{n}</button>
         ))}
       </div>
       {sub === 'me' && <Me />}
-      {sub === 'sect' && <SectView />}
-      {sub === 'gear' && <Gear />}
       {sub === 'top' && <Top10 />}
       {sub === 'rivals' && <Rivals />}
+      {sub === 'record' && <RecordTab onExit={onExit} />}
     </>
   );
 }
@@ -105,9 +106,9 @@ function Me() {
   );
 }
 
-function fightThen(title: string, enemy: Person, run: () => FightOutcome | string, lethal = false) {
+function fightThen(title: string, enemy: Person, run: () => FightOutcome | string, lethal = false, stakes?: string) {
   openBattle({
-    enemy, title, lethal,
+    enemy, title, lethal, stakes,
     onDone: (r) => {
       const out = act(() => withPreset(r, run));
       if (typeof out === 'string') toast(out, 'warn');
@@ -116,7 +117,7 @@ function fightThen(title: string, enemy: Person, run: () => FightOutcome | strin
   });
 }
 
-function SectView() {
+export function SectView() {
   const g = useGame()!;
   const p = g.player;
   const m = p.membership;
@@ -143,11 +144,11 @@ function SectView() {
             {['unorthodox', 'demonic', 'outland'].includes(SECT[m.sectId].align) && m.rank < 3 && (() => {
               const lid = w.sects[m.sectId].leaderId;
               const leader = lid && lid !== PLAYER_ID ? w.people[lid] : null;
-              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen(`${leaderTitle(m.sectId)} 도전`, leader, () => challengeLeader(g))}><Icon name="crown" size={15} /> {leaderTitle(m.sectId)} 도전 (명성 600)</button>;
+              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen(`${leaderTitle(m.sectId)} 도전`, leader, () => challengeLeader(g), false, `이기면 ${leaderTitle(m.sectId)} 자리. 지면 중상`)}><Icon name="crown" size={15} /> {leaderTitle(m.sectId)} 도전 (명성 600)</button>;
             })()}
           </div>
         </div>
-      ) : <div className="section"><div className="card hero"><Emblem sectId={null} size={52} /><div className="hero-main"><div className="hero-name">무소속</div><div className="muted small">강호 탭에서 그 지역 문파에 입문한다</div></div></div></div>}
+      ) : <div className="section"><div className="card hero"><Emblem sectId={null} size={52} /><div className="hero-main"><div className="hero-name">무소속</div><div className="muted small">아래 '이곳의 문파'에서 입문하거나, 다른 지역으로 떠나 그곳 문파에 든다</div></div></div></div>}
 
       {m?.rank === 3 && (
         <div className="section">
@@ -261,7 +262,7 @@ function Discipline() {
 const WHEN: [CondWhen, string][] = [['hp30', '생명력 30% 이하'], ['hp50', '생명력 50% 이하'], ['foeHp30', '상대 생명력 30% 이하'], ['start', '항상']];
 const DO: [CondDo, string][] = [['recover', '운기조식 (회복)'], ['guard', '방어'], ['slot2', '두 번째 공격 무공'], ['allout', '전력 공격']];
 
-function Gear() {
+export function Gear() {
   const g = useGame()!;
   const p = g.player;
   const attackArts = p.arts.filter((k) => ART[k.artId] && !['mind', 'movement'].includes(ART[k.artId].family));
@@ -361,7 +362,7 @@ function Top10() {
                 {x.weapon?.legendId && <Chip icon="sword" tone="warn">{LEGEND[x.weapon.legendId].name}</Chip>}
               </div>
             </div>
-            {id !== PLAYER_ID && <button className="btn sm" disabled={p.fame < duelNeedFame(i)} title={`강호 명성 ${duelNeedFame(i)} 필요`} aria-label={`${x.name}에게 비무첩`} onClick={() => fightThen(`비무: ${x.name}`, x, () => challenge(g, id))}><Icon name="swords" size={15} /></button>}
+            {id !== PLAYER_ID && <button className="btn sm" disabled={p.fame < duelNeedFame(i)} title={`강호 명성 ${duelNeedFame(i)} 필요`} aria-label={`${x.name}에게 비무첩`} onClick={() => fightThen(`비무: ${x.name}`, x, () => challenge(g, id), false, `이기면 천하십대고수 ${i + 1}위. 지면 석 달 중상`)}><Icon name="swords" size={15} /></button>}
           </div>
         );
       })}
@@ -387,7 +388,7 @@ function Rivals() {
           <div key={s.id} className={`card rank-row ${done ? 'done' : ''}`}>
             <Emblem sectId={s.id} size={32} />
             <div className="rank-main"><b>{top ? top.name : '없음'}</b><div className="muted small">{s.name}{top ? ` · ${personRealm(top)}` : ''}</div></div>
-            {done ? <Chip icon="check" tone="good">격파</Chip> : top && <button className="btn sm ghost" disabled={p.fame < 200} aria-label={`${top.name}에게 도전`} title="도전" onClick={() => fightThen(`비무: ${top.name}`, top, () => challenge(g, top.id))}><Icon name="swords" size={15} /></button>}
+            {done ? <Chip icon="check" tone="good">격파</Chip> : top && <button className="btn sm ghost" disabled={p.fame < 200} aria-label={`${top.name}에게 도전`} title="도전" onClick={() => fightThen(`비무: ${top.name}`, top, () => challenge(g, top.id), false, '이기면 그 문파 최강자 격파. 지면 석 달 중상')}><Icon name="swords" size={15} /></button>}
           </div>
         );
       })}

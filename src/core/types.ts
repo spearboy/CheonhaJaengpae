@@ -302,6 +302,8 @@ export interface Player extends Person {
   marks?: import('./aftermath').FoeMark[];
   /** 이 달까지는 살아 있는 우두머리가 다시 후계 지명을 하지 않는다 (거절한 뒤) */
   successionCooldown?: number;
+  /** 마지막으로 알린 막 (core/act.ts). 막이 오르면 한 번 알린다 */
+  actSeen?: number;
   silver: number; // 은자
   membership: Membership | null;
   pastSects: string[]; // 하산·파문한 문파
@@ -366,7 +368,7 @@ export interface GameState {
   world: World;
   notices: Notice[];
   log: { month: number; text: string }[];
-  settings: { speed: number; paused: boolean; autosave?: boolean; battleMode?: 'manual' | 'auto' | 'action' }; // 전투 기본: 수동(기본값) 또는 자동
+  settings: { speed: number; paused: boolean; autosave?: boolean; battleMode?: 'manual' | 'auto' | 'action'; autoWeak?: boolean }; // 전투 기본: 수동(기본값) 또는 자동
   playMs: number;
   lastBattle?: { title: string; out: import('./game').FightOutcome } | null;
   guide?: { done: import('./guide').GuideStepId[]; hidden: boolean; startDay: number }; // 첫 플레이 가이드 (옛 저장에는 없다)

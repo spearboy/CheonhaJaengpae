@@ -57,12 +57,17 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
           <div className="set-group">
             <div className="set-row">
               <span className="icon-badge"><Icon name="swords" size={20} /></span>
-              <div className="set-label">전투 기본<Hint>전투 중에도 버튼 하나로 바꿀 수 있다</Hint></div>
+              <div className="set-label">전투 기본<Hint>턴제가 기준이다(난이도는 턴제로 맞춘다). 액션은 마우스가 있는 넓은 화면에서 같은 싸움을 직접 조종하는 방법이고, 자동은 결과만 본다. 전투 중에도 버튼 하나로 바꿀 수 있다.</Hint></div>
               <div className="seg" style={{ flex: 'none' }}>
                 <button className={g.settings.battleMode !== 'auto' && g.settings.battleMode !== 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); void saveNow(); }}>턴제</button>
                 <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); void saveNow(); }}>자동</button>
                 {canAction() && <button className={g.settings.battleMode === 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'action'; refresh(); void saveNow(); }}>액션</button>}
               </div>
+            </div>
+            <div className="set-row">
+              <span className="icon-badge"><Icon name="ff" size={20} /></span>
+              <div className="set-label">약한 상대는 자동<Hint>상대가 모두 내 경지보다 한 경지 이상 아래면 전투 기본과 상관없이 자동으로 싸운다. 생사결은 예외. 싸우는 중에 '수동 전투로'를 누르면 직접 싸울 수 있다.</Hint></div>
+              <button className={`btn sm ${g.settings.autoWeak !== false ? 'jade' : 'ghost'}`} role="switch" aria-checked={g.settings.autoWeak !== false} onClick={() => { g.settings.autoWeak = g.settings.autoWeak === false; refresh(); void saveNow(); }}>{g.settings.autoWeak !== false ? '켜짐' : '꺼짐'}</button>
             </div>
             <div className="set-row">
               <span className="icon-badge"><Icon name="save" size={20} /></span>
@@ -288,12 +293,17 @@ function EventsGuide() {
   );
 }
 
-const SYS_ICON: Record<string, string> = { 시간: 'clock', '경지와 수련': 'qi', 전투: 'swords', '문파·계율·파문': 'sect', '상반 무공과 기연': 'luck', '나이·노화·수명': 'hourglass', '엔딩과 그 뒤': 'crown' };
+const SYS_ICON: Record<string, string> = { '한평생의 세 막': 'scroll', 시간: 'clock', '경지와 수련': 'qi', 전투: 'swords', '문파·계율·파문': 'sect', '상반 무공과 기연': 'luck', '나이·노화·수명': 'hourglass', '엔딩과 그 뒤': 'crown' };
 
 function SystemGuide() {
   const sec = (t: string, body: React.ReactNode) => <div className="section"><h3><Icon name={SYS_ICON[t] ?? 'info'} size={17} /> {t}</h3><div className="small stack">{body}</div></div>;
   return (
     <>
+      {sec('한평생의 세 막', <>
+        <p>이 게임은 이름 없는 무인이 한 문파의 정점에 올라, 그 문파로 천하를 쟁패하는 한평생이다. 화면 위 '지금의 목표' 줄이 지금 막과 할 일을 보여 준다.</p>
+        <p><b>1막 성장</b>: 문파에 들어 문파 명성 200에 핵심 제자, 600에 장로급. <b>2막 계승</b>: 장로급이 되면 우두머리의 후계 후보. 우두머리가 죽거나 70세를 넘으면 장로 가운데 경지가 가장 높은 이에게 자리가 간다. 사파·마교·새외는 힘으로 빼앗을 수 있다. <b>3막 쟁패</b>: 우두머리가 되면 공성으로 다른 문파를 복속해 천하통일에 도전한다.</p>
+        <p>나이와 수명이 세 막을 꿰는 마감이다. 문파 없이 떠돌거나 다른 엔딩을 노려도 된다.</p>
+      </>)}
       {sec('시간', <>
         <p>1배에서 현실 10분이 게임 한 달(하루 약 20초). 배율은 1·3·6·12·18배. 메뉴·선택지·전투 중에는 시간이 멈춘다.</p>
         <p>폐관수련·이동·회복은 기간을 정하고 흘려보내며, 그 사이 큰 사건이 생기면 멈춰서 알린다.</p>
@@ -315,7 +325,7 @@ function SystemGuide() {
       {sec('문파·계율·파문', <>
         <p>문파에 들면 그 문파 무공만 배울 수 있다. 핵심 무공은 문파 명성 100, 핵심 상위 300, 비전 700과 장로급이 필요하다.</p>
         <p>핵심 무공을 배우기 전에는 하산할 수 있다. 배운 뒤에는 떠나는 길이 파문뿐이다.</p>
-        <p>모든 행동에 태그가 붙고 문파마다 금지 태그의 경고·근신·파문·즉시 파문 기준이 있다. 인물 탭 '문파·계율'에서 누적 수치를 볼 수 있다.</p>
+        <p>모든 행동에 태그가 붙고 문파마다 금지 태그의 경고·근신·파문·즉시 파문 기준이 있다. 문파 탭 '내 문파'에서 누적 수치를 볼 수 있다.</p>
         <p>파문되면 그 문파에서 배운 무공과 하사받은 병기를 몰수당한다. 능력치와 경지는 남는다. 재가입은 공덕(속죄)과 시련을 거쳐 같은 문파당 두 번까지.</p>
       </>)}
       {sec('상반 무공과 기연', <>

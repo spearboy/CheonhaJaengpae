@@ -136,7 +136,7 @@ export function debugGiveLegend(s: GameState, input: string | number): { ok: boo
   const before = p.activeQuests.length;
   p.activeQuests = p.activeQuests.filter((q) => q.legendId !== id);
   if (p.activeQuests.length < before) notes.push('진행 중이던 시련 의뢰 정리');
-  notes.push('소지품에 넣음(인물 탭에서 장착)');
+  notes.push('소지품에 넣음(수련 탭 병기·무공 배치에서 장착)');
   if (p.stage < l.reqStage) notes.push(`${realmName(l.reqStage)}부터 봉인 해제`);
   if (l.effect.type === 'demonsword') notes.push('공격력 +8%는 마공 심법을 써야 붙는다');
   notify(s, '전설 병기', `${l.name}을(를) 손에 넣었다. (디버그)`, 'good');
