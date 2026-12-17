@@ -57,12 +57,17 @@ export function SettingsScreen({ onClose, onExit }: { onClose: () => void; onExi
           <div className="set-group">
             <div className="set-row">
               <span className="icon-badge"><Icon name="swords" size={20} /></span>
-              <div className="set-label">전투 기본<Hint>전투 중에도 버튼 하나로 바꿀 수 있다</Hint></div>
+              <div className="set-label">전투 기본<Hint>턴제가 기준이다(난이도는 턴제로 맞춘다). 액션은 마우스가 있는 넓은 화면에서 같은 싸움을 직접 조종하는 방법이고, 자동은 결과만 본다. 전투 중에도 버튼 하나로 바꿀 수 있다.</Hint></div>
               <div className="seg" style={{ flex: 'none' }}>
                 <button className={g.settings.battleMode !== 'auto' && g.settings.battleMode !== 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'manual'; refresh(); void saveNow(); }}>턴제</button>
                 <button className={g.settings.battleMode === 'auto' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'auto'; refresh(); void saveNow(); }}>자동</button>
                 {canAction() && <button className={g.settings.battleMode === 'action' ? 'on' : ''} onClick={() => { g.settings.battleMode = 'action'; refresh(); void saveNow(); }}>액션</button>}
               </div>
+            </div>
+            <div className="set-row">
+              <span className="icon-badge"><Icon name="ff" size={20} /></span>
+              <div className="set-label">약한 상대는 자동<Hint>상대가 모두 내 경지보다 한 경지 이상 아래면 전투 기본과 상관없이 자동으로 싸운다. 생사결은 예외. 싸우는 중에 '수동 전투로'를 누르면 직접 싸울 수 있다.</Hint></div>
+              <button className={`btn sm ${g.settings.autoWeak !== false ? 'jade' : 'ghost'}`} role="switch" aria-checked={g.settings.autoWeak !== false} onClick={() => { g.settings.autoWeak = g.settings.autoWeak === false; refresh(); void saveNow(); }}>{g.settings.autoWeak !== false ? '켜짐' : '꺼짐'}</button>
             </div>
             <div className="set-row">
               <span className="icon-badge"><Icon name="save" size={20} /></span>

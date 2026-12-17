@@ -368,7 +368,7 @@ export interface GameState {
   world: World;
   notices: Notice[];
   log: { month: number; text: string }[];
-  settings: { speed: number; paused: boolean; autosave?: boolean; battleMode?: 'manual' | 'auto' | 'action' }; // 전투 기본: 수동(기본값) 또는 자동
+  settings: { speed: number; paused: boolean; autosave?: boolean; battleMode?: 'manual' | 'auto' | 'action'; autoWeak?: boolean }; // 전투 기본: 수동(기본값) 또는 자동
   playMs: number;
   lastBattle?: { title: string; out: import('./game').FightOutcome } | null;
   guide?: { done: import('./guide').GuideStepId[]; hidden: boolean; startDay: number }; // 첫 플레이 가이드 (옛 저장에는 없다)

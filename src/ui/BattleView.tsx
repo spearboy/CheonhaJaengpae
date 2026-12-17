@@ -6,7 +6,7 @@ import { startBattle, startMelee } from '../core/game';
 import { Melee, type Fightable, type MeleeEvent } from '../core/melee';
 import { battleLines, repOf, seedOf, ultimateShout } from '../core/dialogue';
 import { BarkDirector, playerVoice, voiceOf, type Bark } from '../core/barks';
-import { ART, SECT, monthOf } from '../core/rules';
+import { ART, SECT, monthOf, realmIndex } from '../core/rules';
 import type { Fighter, Person } from '../core/types';
 import { asset } from './assets';
 import type { Look } from './Stage3D';
@@ -27,12 +27,19 @@ const ART_BY_NAME = new Map(Object.values(ART).map((a) => [a.name, a]));
 /** 천마강림을 받아들일 때의 외침 */
 const AVATAR_SHOUT = ['하늘의 마(魔)가 이 몸에 강림한다!', '천마께서 내려오신다. 엎드려라!', '천마강림. 이제부터는 하늘도 나를 막지 못한다!'];
 
+/** 약한 상대 자동 전투 (설정, 기본 켜짐) */
+export const autoWeakOn = (g: { settings: { autoWeak?: boolean } }) => g.settings.autoWeak !== false;
+/** 싸움에 걸린 것: 지면 무엇을 잃는가 */
+export const stakesOf = (req: { stakes?: string; lethal?: boolean }) => req.stakes ?? (req.lethal ? '걸린 것: 목숨. 지면 죽는다' : '지면 중상으로 몇 달을 앓는다 (그동안에도 나이는 든다)');
+
 export interface BattleRequest {
   enemy: Person;
   /** 다대일: 상대 무리 (첫째가 enemy). 둘 이상이면 다대일 전투 */
   enemies?: Person[];
   title: string;
   lethal?: boolean;
+  /** 싸움에 걸린 것 한 줄 (없으면 생사결 여부로 정한다) */
+  stakes?: string;
   allowManual?: boolean;
   self?: Fighter; // 플레이어 대신 쓸 전투 인물 (무한의 탑 특수 조건 등)
   hp0?: number; // 연전: 이 체력으로 시작
@@ -55,8 +62,10 @@ export function BattleView({ req }: { req: BattleRequest }) {
   const [barkLog] = useState(() => new Map<number, Bark[]>()); // 기록 번호 → 그때 한 말
   const [says, setSays] = useState<[{ id: number; text: string } | null, { id: number; text: string } | null]>([null, null]);
   const [, setTick] = useState(0);
-  const [manual, setManual] = useState(() => req.allowManual !== false && g.settings.battleMode !== 'auto');
-  const [action, setAction] = useState(() => req.allowManual !== false && g.settings.battleMode === 'action' && canAction());
+  // 약한 상대(모두 내 경지보다 아래)는 설정에 따라 자동으로 치른다. 턴제가 기준, 자동은 잔챙이용
+  const [weakAuto] = useState(() => req.allowManual !== true && autoWeakOn(g) && !req.lethal && (group ?? [req.enemy]).every((x) => realmIndex(x.stage) < realmIndex(g.player.stage)));
+  const [manual, setManual] = useState(() => req.allowManual !== false && g.settings.battleMode !== 'auto' && !weakAuto);
+  const [action, setAction] = useState(() => req.allowManual !== false && g.settings.battleMode === 'action' && canAction() && !weakAuto);
   const [awaiting, setAwaiting] = useState(false);
   const [menu, setMenu] = useState<Menu>('root');
   const [speed, setSpeed] = useState(1);
@@ -240,7 +249,7 @@ export function BattleView({ req }: { req: BattleRequest }) {
       )}
       <div className={`battle ${shake} ${awaiting ? 'choosing' : ''}`}>
         <div className="between">
-          <h2>{req.title}</h2>
+          <div className="battle-head"><h2>{req.title}</h2><span className={`stakes small${req.lethal ? ' lethal' : ''}`}>{stakesOf(req)}{weakAuto && ' · 약한 상대라 자동으로 싸운다'}</span></div>
           <span className="row">
             {req.lethal && <span className="seal-mark">생사결</span>}
             <button className="btn sm ghost" aria-label={mute ? '소리 켜기' : '소리 끄기'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? '🔇' : '🔊'}</button>

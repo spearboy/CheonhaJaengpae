@@ -106,9 +106,9 @@ function Me() {
   );
 }
 
-function fightThen(title: string, enemy: Person, run: () => FightOutcome | string, lethal = false) {
+function fightThen(title: string, enemy: Person, run: () => FightOutcome | string, lethal = false, stakes?: string) {
   openBattle({
-    enemy, title, lethal,
+    enemy, title, lethal, stakes,
     onDone: (r) => {
       const out = act(() => withPreset(r, run));
       if (typeof out === 'string') toast(out, 'warn');
@@ -144,7 +144,7 @@ export function SectView() {
             {['unorthodox', 'demonic', 'outland'].includes(SECT[m.sectId].align) && m.rank < 3 && (() => {
               const lid = w.sects[m.sectId].leaderId;
               const leader = lid && lid !== PLAYER_ID ? w.people[lid] : null;
-              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen(`${leaderTitle(m.sectId)} 도전`, leader, () => challengeLeader(g))}><Icon name="crown" size={15} /> {leaderTitle(m.sectId)} 도전 (명성 600)</button>;
+              return <button className="btn sm seal" disabled={m.sectFame < 600 || !leader} onClick={() => leader && fightThen(`${leaderTitle(m.sectId)} 도전`, leader, () => challengeLeader(g), false, `이기면 ${leaderTitle(m.sectId)} 자리. 지면 중상`)}><Icon name="crown" size={15} /> {leaderTitle(m.sectId)} 도전 (명성 600)</button>;
             })()}
           </div>
         </div>
@@ -362,7 +362,7 @@ function Top10() {
                 {x.weapon?.legendId && <Chip icon="sword" tone="warn">{LEGEND[x.weapon.legendId].name}</Chip>}
               </div>
             </div>
-            {id !== PLAYER_ID && <button className="btn sm" disabled={p.fame < duelNeedFame(i)} title={`강호 명성 ${duelNeedFame(i)} 필요`} aria-label={`${x.name}에게 비무첩`} onClick={() => fightThen(`비무: ${x.name}`, x, () => challenge(g, id))}><Icon name="swords" size={15} /></button>}
+            {id !== PLAYER_ID && <button className="btn sm" disabled={p.fame < duelNeedFame(i)} title={`강호 명성 ${duelNeedFame(i)} 필요`} aria-label={`${x.name}에게 비무첩`} onClick={() => fightThen(`비무: ${x.name}`, x, () => challenge(g, id), false, `이기면 천하십대고수 ${i + 1}위. 지면 석 달 중상`)}><Icon name="swords" size={15} /></button>}
           </div>
         );
       })}
@@ -388,7 +388,7 @@ function Rivals() {
           <div key={s.id} className={`card rank-row ${done ? 'done' : ''}`}>
             <Emblem sectId={s.id} size={32} />
             <div className="rank-main"><b>{top ? top.name : '없음'}</b><div className="muted small">{s.name}{top ? ` · ${personRealm(top)}` : ''}</div></div>
-            {done ? <Chip icon="check" tone="good">격파</Chip> : top && <button className="btn sm ghost" disabled={p.fame < 200} aria-label={`${top.name}에게 도전`} title="도전" onClick={() => fightThen(`비무: ${top.name}`, top, () => challenge(g, top.id))}><Icon name="swords" size={15} /></button>}
+            {done ? <Chip icon="check" tone="good">격파</Chip> : top && <button className="btn sm ghost" disabled={p.fame < 200} aria-label={`${top.name}에게 도전`} title="도전" onClick={() => fightThen(`비무: ${top.name}`, top, () => challenge(g, top.id), false, '이기면 그 문파 최강자 격파. 지면 석 달 중상')}><Icon name="swords" size={15} /></button>}
           </div>
         );
       })}

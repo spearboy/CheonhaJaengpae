@@ -182,7 +182,7 @@ function SuccessionModal({ g }: { g: GameState }) {
   const choose = (id: 'accept' | 'decline' | 'force') => {
     if (id === 'force' && rival) {
       openBattle({
-        enemy: rival, title: `${lt} 자리 다툼`,
+        enemy: rival, title: `${lt} 자리 다툼`, stakes: `이기면 ${lt} 자리. 지면 중상을 입고 문파 명성을 잃는다`,
         onDone: (r) => {
           const out = act((s) => withPreset(r, () => resolveSuccession(s, 'force')));
           if (typeof out === 'string') toast(out, 'warn');

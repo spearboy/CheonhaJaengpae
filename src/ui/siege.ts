@@ -30,7 +30,7 @@ export async function startSiege(sectId: string) {
   const round = (n: number, hp0?: number) => {
     const step = ladder[n];
     openBattle({
-      enemy: step.foes[0], enemies: step.foes.length > 1 ? step.foes : undefined, title: `${name} 공성전 · ${step.label}`, hp0,
+      enemy: step.foes[0], enemies: step.foes.length > 1 ? step.foes : undefined, title: `${name} 공성전 · ${step.label}`, hp0, stakes: n === ladder.length - 1 ? `이기면 ${name}을(를) 정복한다. 지면 중상, 공성 실패` : '지면 중상을 입고 공성은 실패한다',
       onDone: async (r) => {
         results.push(r);
         if (r.winner !== 0 || n >= ladder.length - 1) { finish(results); return; }
