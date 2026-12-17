@@ -14,6 +14,7 @@ import type { FxReq } from './three/fx';
 import { Icon } from './Icon';
 import { GROUP_COLOR, Bar, Hint, Modal, personRealm, sectName, weaponLabel } from './common';
 import { getGame } from './store';
+import { isGuideDone } from '../core/guide';
 import { LoadGuard } from './LoadGuard';
 import { isMuted, setMuted, sfx } from './sfx';
 import { SIGNATURES, avatarText } from '../core/signature';
@@ -487,6 +488,7 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
     <div className="stack">
       <div className="between"><b>내 차례</b><span className="row">{onAction && <button className="btn sm ghost" onClick={onAction}>액션 전투로</button>}<button className="btn sm ghost" onClick={onAuto}>자동 전투로</button></span></div>
       <IntentLine b={b} />
+      <FirstFightTip />
       <div className="actions4">
         <button className="btn" onClick={() => setMenu('attack')}>공격 <kbd>1</kbd></button>
         <button className="btn ghost" onClick={() => setMenu('item')}>아이템{items.length ? ` (${items.reduce((s, [, n]) => s + n, 0)})` : ''} <kbd>2</kbd></button>
@@ -508,6 +510,15 @@ function ManualMenu({ b, menu, setMenu, doManual, onPick, onAuto, onAction }: { 
         </div>
       )}
     </div>
+  );
+}
+
+/** 첫 플레이 가이드가 켜져 있고 아직 싸워 본 적이 없으면, 내 차례에 한 줄로 조작을 짚어 준다 */
+function FirstFightTip() {
+  const g = getGame();
+  if (!g?.guide || g.guide.hidden || isGuideDone(g, 'fight')) return null;
+  return (
+    <p className="guide-fight small"><b>처음 싸움</b> · 공격 → 초식 고르기 → 금빛 칸에서 누르기. 상대가 절초·비기를 예고하면 방어·회피.</p>
   );
 }
 

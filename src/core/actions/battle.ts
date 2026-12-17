@@ -6,6 +6,7 @@ import { ART, MISC_ARTS, SECT, SECTS, commonArtsOfSect, masteryCap, realmIndex, 
 import { chronicle, curMonth, notify, withWorldRng } from '../state';
 import { type ArtData, type Fighter, type GameState, type Person, type Player, type Quest } from '../types';
 import { age, applyTags } from './common';
+import { markGuide } from '../guide';
 
 // ───────── 전투 공통 ─────────
 export interface FightOutcome {
@@ -71,6 +72,7 @@ export function fight(s: GameState, enemy: Person, opts: { lethal?: boolean; due
   for (const [id, n] of Object.entries(result.itemsUsed)) { const it = p.items.find((x) => x.id === id); if (it) it.count = Math.max(0, it.count - n); }
   p.items = p.items.filter((x) => x.count > 0);
   if (result.itemsUsed.poison) applyTags(s, { poison: result.itemsUsed.poison });
+  markGuide(s, 'fight');
   const won = result.winner === 0;
   let died = false;
   let text: string;

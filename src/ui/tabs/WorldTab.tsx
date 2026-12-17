@@ -45,7 +45,7 @@ export function WorldTab({ go }: { go: (t: TabId) => void }) {
     <>
       <div className="subtabs">
         {([['map', '지도', 'map'], ['power', '세력', 'crown'], ['here', '이 지역', 'pin'], ['shop', '저잣거리', 'shop'], ['sects', '문파', 'sect']] as [Sub, string, string][]).map(([id, n, ic]) => (
-          <button key={id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
+          <button key={id} className={sub === id ? 'on' : ''} data-guide={id === 'here' && sub !== 'here' ? 'sect' : id === 'map' && sub !== 'map' ? 'travel' : undefined} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
         ))}
       </div>
       {sub === 'map' && <MapView aside={events} />}
@@ -74,7 +74,7 @@ function MapView({ aside }: { aside?: ReactNode }) {
   const travelPath = p.travel ? new Set(p.travel.path) : null;
   return (
     <div className="section map-layout">
-      <div className="worldmap" style={{ backgroundImage: bg ? `url(${bg})` : undefined }}>
+      <div className="worldmap" data-guide={sel ? undefined : 'travel'} style={{ backgroundImage: bg ? `url(${bg})` : undefined }}>
         <svg viewBox="-4 -4 108 108" role="img" aria-label="세계 지도">
           {REGIONS.flatMap((a) => Object.entries(a.links).filter(([b]) => a.id < b).map(([b, d]) => {
             const B = REGION[b];
@@ -123,7 +123,7 @@ function MapView({ aside }: { aside?: ReactNode }) {
             <RegionPowers regionId={shown} table={table} />
             {r && r.path.length > 2 && <div className="wt-path small">{r.path.map((id, i) => <span key={id}>{i > 0 && <Icon name="arrow" size={12} />}{REGION[id].name}</span>)}</div>}
             {sel && sel !== p.regionId && r && (
-              <button className="btn seal block" style={{ marginTop: 6 }} disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
+              <button className="btn seal block" data-guide="travel" style={{ marginTop: 6 }} disabled={!!p.travel} onClick={() => { if (tryAct((s) => travel(s, sel)) === null) fastForward((s) => !s.player.travel, r.days + 2); setSel(null); }}>
                 <Icon name="travel" size={16} /> 떠나기 · {r.days}일
               </button>
             )}
@@ -320,7 +320,7 @@ export function SectCard({ sectId, go }: { sectId: string; go?: (t: TabId) => vo
       </div>
       {!member && !st.destroyed && (
         <div className="row" style={{ marginTop: 6 }}>
-          <button className="btn sm seal" disabled={!check.ok} onClick={() => tryAct((x) => joinSect(x, sectId))}>입문</button>
+          <button className="btn sm seal" data-guide={check.ok ? 'sect' : undefined} disabled={!check.ok} onClick={() => tryAct((x) => joinSect(x, sectId))}>입문</button>
           {!check.ok && <span className="muted small"><Icon name="lock" size={13} /> {check.reason}</span>}
           {rj?.possible && go && <button className="btn sm ghost" onClick={() => go('char')}>재가입 ({rj.merit}/{rj.need})</button>}
         </div>

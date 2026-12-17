@@ -63,7 +63,7 @@ export function TrainingTab() {
 
       <div className="section">
         <h3>수련 방향 <Hint>{FOCUS.find((f) => f[0] === p.trainingFocus)![3]}. 일이 없을 때 매달 수련한다. 이동·의뢰 중에는 3분의 1만 오른다.</Hint></h3>
-        <div className="tiles tt-focus">
+        <div className="tiles tt-focus guide-zone" data-guide="focus">
           {FOCUS.map(([id, n, icon, d]) => (
             <button key={id} className={`tile ${p.trainingFocus === id ? 'on' : ''}`} title={d} aria-pressed={p.trainingFocus === id} onClick={() => { p.trainingFocus = id; markGuide(g, 'focus'); refresh(); }}>
               <Icon name={icon} size={22} />{n}
