@@ -3,7 +3,7 @@ import { DAYS_PER_MONTH } from './rules';
 import type { GameState } from './types';
 
 export type GuideStepId = 'accept' | 'resolve' | 'focus' | 'month' | 'sect' | 'fight' | 'travel';
-export type GuideTab = 'quest' | 'train' | 'skip' | 'world';
+export type GuideTab = 'quest' | 'train' | 'skip' | 'world' | 'sect';
 
 export interface GuideStep {
   id: GuideStepId;
@@ -27,8 +27,8 @@ export const GUIDE_STEPS: GuideStep[] = [
     how: '수련 탭에서 수련 방향을 고른다. 일이 없을 때 매달 그 방향으로 능력치가 오른다.' },
   { id: 'month', chapter: 1, title: '한 달 보내기', where: '위쪽 ⏩ 버튼', tab: 'skip',
     how: '시간은 저절로 흐른다(1배에서 하루 약 20초). 위쪽 배율 버튼으로 빠르게 하거나 ⏩ 버튼으로 한 달을 넘긴다.' },
-  { id: 'sect', chapter: 2, title: '문파에 들기', where: '강호 → 이 지역 → 입문', tab: 'world',
-    how: '강호 탭 위쪽의 "이 지역"을 눌러 "이곳의 문파"에서 "입문"을 누른다. 이 지역에 문파가 없거나 마음에 드는 곳이 없으면 다른 지역으로 가서 들어도 된다. 입문하면 기본 심법·무공과 병기를 받는다. 홀로 떠돌 생각이면 건너뛰어도 된다.' },
+  { id: 'sect', chapter: 2, title: '문파에 들기', where: '문파 탭 → 입문', tab: 'sect',
+    how: '아래쪽 문파 탭을 열어 이 지역 문파의 "입문"을 누른다. 이 지역에 문파가 없거나 마음에 드는 곳이 없으면 다른 지역으로 가서 들어도 된다. 입문하면 기본 심법·무공과 병기를 받는다. 홀로 떠돌 생각이면 건너뛰어도 된다.' },
   { id: 'fight', chapter: 2, title: '첫 싸움 치르기', where: '칼 표시 선택지', tab: 'quest',
     how: '의뢰에서 칼 표시(⚔)가 붙은 선택지를 고르면 싸움이 된다. 턴제에서는 "공격"으로 초식을 고르고 금빛 칸에서 눌러 기세를 모은다. 상대가 절초·비기를 예고하면 방어나 회피로 받는다.' },
   { id: 'travel', chapter: 2, title: '다른 지역으로 떠나기', where: '강호 → 지도의 지명', tab: 'world',

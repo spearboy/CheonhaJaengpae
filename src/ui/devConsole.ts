@@ -14,7 +14,7 @@ const HELP = `[천하쟁패 디버그 콘솔]
   dev.age(40)            나이 설정 (15~${MAX_DEBUG_AGE})
   dev.legends()          전설 병기 목록 (번호·효과·봉인 해제 경지·지금 주인·얻는 법)
   dev.legend('천마검')   전설 병기 획득. 이름(한자 생략 가능)·번호 1~15·id
-                         NPC가 들고 있으면 빼앗아 온다. 소지품에 들어가니 인물 탭에서 장착
+                         NPC가 들고 있으면 빼앗아 온다. 소지품에 들어가니 수련 탭 '병기·무공 배치'에서 장착
   dev.encounter('bandits') 이동 중 조우를 바로 띄운다. 이름 없이 부르면 지금 지역에서 무작위
                          종류: ${ENCOUNTERS.map((e) => `${e.id}(${e.title})`).join(', ')}
   dev.aftermath('duel', '무당파') 이긴 뒤 처분 창을 바로 띄운다. 종류: fight(일반)·lethal(생사결)·duel(비무)·usurp(자리 다툼)·conquer(복속)

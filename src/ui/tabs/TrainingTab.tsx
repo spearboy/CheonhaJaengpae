@@ -15,6 +15,7 @@ import { ArtCategoryBar } from '../ArtCategoryBar';
 import { filterArts, validCategory, type ArtCategory } from '../../core/artCategory';
 import { Chip, FAMILY_ICON, Icon, STAT_ICON } from '../Icon';
 import './TrainingTab.css';
+import { Gear } from './CharacterTab';
 import { fastForward, refresh, tryAct, useGame } from '../store';
 import { ask } from '../dialog';
 
@@ -26,7 +27,21 @@ const FOCUS: [Player['trainingFocus'], string, string, string][] = [
   ['study', '독서', 'book', '지식이 빨리 오른다 (깨달음 확률·숙련 속도)'],
 ];
 
+/** 수련 탭: 수련(경지·수련 방향·폐관·무공 습득)과 싸울 채비(병기·무공 배치·조건 명령) */
 export function TrainingTab() {
+  const [sub, setSub] = useState<'train' | 'gear'>('train');
+  return (
+    <>
+      <div className="subtabs">
+        <button className={sub === 'train' ? 'on' : ''} onClick={() => setSub('train')}><Icon name="meditate" size={15} /> 수련</button>
+        <button className={sub === 'gear' ? 'on' : ''} onClick={() => setSub('gear')}><Icon name="sword" size={15} /> 병기·무공 배치</button>
+      </div>
+      {sub === 'train' ? <Training /> : <Gear />}
+    </>
+  );
+}
+
+function Training() {
   const g = useGame()!;
   const p = g.player;
   const [learn, setLearn] = useState<string | null>(null);

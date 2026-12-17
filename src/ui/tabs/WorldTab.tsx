@@ -16,8 +16,9 @@ import './WorldTab.css';
 import { act, fastForward, showResult, skipBusy, toast, tryAct, useGame } from '../store';
 import { LEISURE, leisure, leisurePenalty, type LeisureId } from '../../core/leisure';
 import type { TabId } from '../Game';
+import type { GameState } from '../../core/types';
 
-type Sub = 'map' | 'power' | 'here' | 'shop' | 'sects';
+type Sub = 'map' | 'power' | 'here' | 'shop';
 
 export function WorldTab({ go }: { go: (t: TabId) => void }) {
   const g = useGame()!;
@@ -44,15 +45,14 @@ export function WorldTab({ go }: { go: (t: TabId) => void }) {
   return (
     <>
       <div className="subtabs">
-        {([['map', '지도', 'map'], ['power', '세력', 'crown'], ['here', '이 지역', 'pin'], ['shop', '저잣거리', 'shop'], ['sects', '문파', 'sect']] as [Sub, string, string][]).map(([id, n, ic]) => (
-          <button key={id} className={sub === id ? 'on' : ''} data-guide={id === 'here' && sub !== 'here' ? 'sect' : id === 'map' && sub !== 'map' ? 'travel' : undefined} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
+        {([['map', '지도', 'map'], ['power', '세력', 'crown'], ['here', '이 지역', 'pin'], ['shop', '저잣거리', 'shop']] as [Sub, string, string][]).map(([id, n, ic]) => (
+          <button key={id} className={sub === id ? 'on' : ''} data-guide={id === 'map' && sub !== 'map' ? 'travel' : undefined} onClick={() => setSub(id)}><Icon name={ic} size={15} /> {n}</button>
         ))}
       </div>
       {sub === 'map' && <MapView aside={events} />}
       {sub === 'power' && <PowerView />}
       {sub === 'here' && <Here go={go} />}
       {sub === 'shop' && <Shop />}
-      {sub === 'sects' && <SectList />}
       {sub !== 'map' && events}
     </>
   );
@@ -188,11 +188,18 @@ function TreatLine({ t }: { t: RegionTreatment }) {
   );
 }
 
+/** 지금 있는 지역에서 만날 수 있는 문파 (숨은 문파는 조건이 맞을 때만) */
+export function regionSects(g: GameState) {
+  const p = g.player;
+  const reg = REGION[p.regionId];
+  return SECTS.filter((s) => reg.sects.includes(s.name) || (s.name === '소요파' && g.world.wanderingRegion === p.regionId) || (s.name === '무명곡' && p.secretFound.includes(s.id)) || (s.name === '천외천' && g.world.top10.includes('player')));
+}
+
 function Here({ go }: { go: (t: TabId) => void }) {
   const g = useGame()!;
   const p = g.player;
   const reg = REGION[p.regionId];
-  const here = SECTS.filter((s) => reg.sects.includes(s.name) || (s.name === '소요파' && g.world.wanderingRegion === p.regionId) || (s.name === '무명곡' && p.secretFound.includes(s.id)) || (s.name === '천외천' && g.world.top10.includes('player')));
+  const here = regionSects(g);
   const rumors = g.world.chronicle.filter((c) => !c.player).slice(0, 6);
   return (
     <>
@@ -220,8 +227,10 @@ function Here({ go }: { go: (t: TabId) => void }) {
       </div>
       <div className="section">
         <h3>이곳의 문파</h3>
-        {here.map((s) => <SectCard key={s.id} sectId={s.id} go={go} />)}
-        {!here.length && <p className="muted">이 지역에는 문파가 없다.</p>}
+        <div className="card wt-item">
+          <div className="wt-main wt-chips">{here.length ? here.map((s) => <Chip key={s.id} icon="sect">{s.name}</Chip>) : <span className="muted small">이 지역에는 문파가 없다.</span>}</div>
+          {here.length > 0 && <button className="btn sm" onClick={() => go('sect')}><Icon name="sect" size={14} /> 문파 탭에서 보기</button>}
+        </div>
       </div>
       <div className="section">
         <h3>무관 (잡기)<Hint>문파 밖에서 누구나 배울 수 있는 무공. 파문당해도 몰수되지 않는다.</Hint></h3>
@@ -322,7 +331,7 @@ export function SectCard({ sectId, go }: { sectId: string; go?: (t: TabId) => vo
         <div className="row" style={{ marginTop: 6 }}>
           <button className="btn sm seal" data-guide={check.ok ? 'sect' : undefined} disabled={!check.ok} onClick={() => tryAct((x) => joinSect(x, sectId))}>입문</button>
           {!check.ok && <span className="muted small"><Icon name="lock" size={13} /> {check.reason}</span>}
-          {rj?.possible && go && <button className="btn sm ghost" onClick={() => go('char')}>재가입 ({rj.merit}/{rj.need})</button>}
+          {rj?.possible && go && <button className="btn sm ghost" onClick={() => go('sect')}>재가입 ({rj.merit}/{rj.need})</button>}
         </div>
       )}
       {member && <div style={{ marginTop: 6 }}><Chip icon="check" tone="good">소속 문파</Chip></div>}
@@ -392,7 +401,7 @@ function Shop() {
   );
 }
 
-function SectList() {
+export function SectList() {
   const g = useGame()!;
   const table = powerTable(g.world, g.player);
   const [f, setF] = useState<string>('all');

@@ -302,6 +302,8 @@ export interface Player extends Person {
   marks?: import('./aftermath').FoeMark[];
   /** 이 달까지는 살아 있는 우두머리가 다시 후계 지명을 하지 않는다 (거절한 뒤) */
   successionCooldown?: number;
+  /** 마지막으로 알린 막 (core/act.ts). 막이 오르면 한 번 알린다 */
+  actSeen?: number;
   silver: number; // 은자
   membership: Membership | null;
   pastSects: string[]; // 하산·파문한 문파

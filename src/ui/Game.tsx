@@ -17,7 +17,8 @@ import { SettingsScreen } from './SettingsScreen';
 import { CharacterTab } from './tabs/CharacterTab';
 import { pendingBreak } from '../core/statWalls';
 import { QuestTab } from './tabs/QuestTab';
-import { RecordTab } from './tabs/RecordTab';
+import { SectTab } from './tabs/SectTab';
+import { GoalBar, useActAnnounce } from './GoalBar';
 import { TrainingTab } from './tabs/TrainingTab';
 import { WorldTab } from './tabs/WorldTab';
 
@@ -25,8 +26,8 @@ const TABS = [
   { id: 'world', name: '강호', glyph: '江' },
   { id: 'quest', name: '의뢰', glyph: '依' },
   { id: 'train', name: '수련', glyph: '修' },
+  { id: 'sect', name: '문파', glyph: '門' },
   { id: 'char', name: '인물', glyph: '人' },
-  { id: 'record', name: '기록', glyph: '錄' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
 
@@ -51,22 +52,24 @@ function GameView({ g, onExit }: { g: GameState; onExit: () => void }) {
   // 큰 경지를 넘었는데 아직 능력치를 안 봤으면 인물 탭에 점
   const breakTab = pendingBreak(g.player) ? 'char' : null;
   useGuideSpot(gv?.current?.id ?? null);
+  useActAnnounce(g);
 
   return (
     <div className="app paper-bg">
       <TopBar g={g} onSettings={() => setSettings(true)} onSkip={() => setSkip(true)} />
       {/* 넓은 화면에서 강호 탭은 지도+상세 2열로 넓게, 나머지 탭은 읽기 좋은 폭으로 가운데 */}
       <main className={`main${tab === 'world' ? ' wide' : ''}`}>
+        {!(gv?.current?.chapter === 1) && <GoalBar g={g} tab={tab} go={setTab} />}
         <GuideCard g={g} tab={tab} go={setTab} onSkip={() => setSkip(true)} />
         {tab === 'world' && <WorldTab go={setTab} />}
         {tab === 'quest' && <QuestTab />}
         {tab === 'train' && <TrainingTab />}
-        {tab === 'char' && <CharacterTab />}
-        {tab === 'record' && <RecordTab onExit={onExit} />}
+        {tab === 'sect' && <SectTab go={setTab} />}
+        {tab === 'char' && <CharacterTab onExit={onExit} />}
       </main>
       <nav className="tabs" aria-label="주 메뉴">
         {TABS.map((t) => (
-          <button key={t.id} className={`${tab === t.id ? 'on' : ''} ${(guideTab === t.id || breakTab === t.id) && tab !== t.id ? 'guide-dot' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
+          <button key={t.id} className={`${tab === t.id ? 'on' : ''} ${(guideTab === t.id || breakTab === t.id) && tab !== t.id ? 'guide-dot' : ''}`} data-guide={t.id === 'sect' && tab !== 'sect' ? 'sect' : undefined} onClick={() => setTab(t.id)} aria-current={tab === t.id}>
             <span className="glyph">{t.glyph}</span>{t.name}
           </button>
         ))}
@@ -104,7 +107,7 @@ function useGuideSpot(id: string | null) {
   }, [id]);
 }
 
-const TAB_LABEL: Record<Exclude<GuideStep['tab'], 'skip'>, string> = { quest: '의뢰 탭으로', train: '수련 탭으로', world: '강호 탭으로' };
+const TAB_LABEL: Record<Exclude<GuideStep['tab'], 'skip'>, string> = { quest: '의뢰 탭으로', train: '수련 탭으로', world: '강호 탭으로', sect: '문파 탭으로' };
 
 /** 화면에 보이는 짚는 칸 하나를 찾는다 */
 function guideTarget(id: string): HTMLElement | null {
@@ -159,7 +162,7 @@ function GuideCard({ g, tab, go, onSkip }: { g: GameState; tab: TabId; go: (t: T
           </div>
         </div>
       ) : (
-        <p className="small guide-now">강호에 나설 채비가 끝났다. 이제 이름을 떨칠 차례다: 의뢰로 명성을 쌓고, 문파에서 무공을 익히고, 지도의 다른 지역을 둘러보자. 경지가 오르면 인물 탭의 능력치를 살핀다. 자세한 규칙은 설정 → 도감 → 시스템에 있다.</p>
+        <p className="small guide-now">강호에 나설 채비가 끝났다. 이제 이름을 떨칠 차례다: 의뢰로 명성을 쌓고, 문파에서 무공을 익히고, 지도의 다른 지역을 둘러보자. 화면 위 '지금의 목표' 줄이 다음에 할 일을 알려 준다. 자세한 규칙은 설정 → 도감 → 시스템에 있다.</p>
       )}
     </section>
   );
